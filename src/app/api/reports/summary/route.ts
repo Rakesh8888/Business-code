@@ -1,0 +1,18 @@
+import { NextRequest,NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { requireSession } from "@/lib/http";
+export const runtime="nodejs";
+export async function GET(request:NextRequest){
+ const {session,response}=await requireSession();if(response)return response;
+ const from=request.nextUrl.searchParams.get("from")||new Date().toISOString().slice(0,10);
+ const to=request.nextUrl.searchParams.get("to")||from;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||from>to)return NextResponse.json({error:"Use valid from/to dates."},{status:400});
+ const sql=db(),tenant=session!.tenantId;
+ const [sales,top,low,expenses]=await Promise.all([
+  sql`SELECT count(*)::int AS bills,coalesce(sum(grand_total),0) AS sales,coalesce(sum(tax_total),0) AS tax,coalesce(sum(discount),0) AS discounts FROM sales WHERE tenant_id=${tenant} AND created_at >= ${from}::date AND created_at < (${to}::date + interval '1 day')`,
+  sql`SELECT si.product_name,sum(si.quantity) AS quantity,sum(si.line_total) AS amount FROM sale_items si JOIN sales s ON s.id=si.sale_id AND s.tenant_id=si.tenant_id WHERE si.tenant_id=${tenant} AND s.created_at >= ${from}::date AND s.created_at < (${to}::date + interval '1 day') GROUP BY si.product_name ORDER BY quantity DESC LIMIT 10`,
+  sql`SELECT id,name,sku,stock,reorder_level FROM products WHERE tenant_id=${tenant} AND active=true AND stock<=reorder_level ORDER BY stock LIMIT 20`,
+  sql`SELECT coalesce(sum(amount),0) AS total FROM expenses WHERE tenant_id=${tenant} AND spent_on BETWEEN ${from}::date AND ${to}::date`
+ ]);
+ return NextResponse.json({from,to,sales:sales[0],topProducts:top,lowStock:low,expenses:expenses[0]});
+}
