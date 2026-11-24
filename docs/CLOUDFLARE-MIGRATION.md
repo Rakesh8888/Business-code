@@ -32,13 +32,13 @@ Required before connecting the app:
 ]
 ```
 
-4. Update the database adapter to read `env.HYPERDRIVE.connectionString` through `getCloudflareContext()` in Cloudflare, while continuing to use `DATABASE_URL` for local development.
-5. Confirm the installed OpenNext adapter and Hyperdrive runtime support the existing `postgres` driver before merging. Do not assume a passing package build proves a working database connection.
+4. The database adapter now reads `env.HYPERDRIVE.connectionString` through `getCloudflareContext()` in Cloudflare and falls back to `DATABASE_URL` for local development. It creates a request-scoped Postgres.js client for Worker requests, disables type introspection, and keeps prepared statements enabled.
+5. The project uses Postgres.js `3.4.7`, which meets Cloudflare Hyperdrive's documented minimum `3.4.5`. Keep `prepare: true`; Cloudflare warns against `prepare: false` with Hyperdrive. Do not assume a passing package build proves a working database connection.
 6. Set `SESSION_SECRET` and any tenant defaults as encrypted Worker secrets or server-side variables. Never put secrets in Git, client-side variables, or this document.
 7. Apply SQL migrations only to the new, empty test database.
 8. Test health, login, product creation, stock updates, billing, partial payments, due collection and reports against that isolated database.
 
-No Hyperdrive ID, database URL, Cloudflare account binding or tenant secret is present in this branch yet. These cannot safely be fabricated. The application database adapter is not marked Cloudflare-ready until its runtime behavior is verified.
+No Hyperdrive ID, database URL, Cloudflare account binding or tenant secret is present in this branch yet. These cannot safely be fabricated. The adapter code is prepared to consume the binding, but it is not operational until a real Hyperdrive ID and dedicated test database are configured and the Worker database connection is verified.
 
 ## GitHub Actions checks
 
