@@ -1,40 +1,45 @@
-# SIVA ERP setup and deployment
+# SIVA Billing ERP setup and deployment
 
-This repository contains the application source. It is **not live or production-ready** until the checklist below has been completed and tested.
+This is the Siva-specific application source. GitHub Actions currently passes schema validation, TypeScript typecheck and the Next.js production build. This does not prove database connectivity, hosting compatibility or end-to-end business flows. Do not use it for live billing until the checklist below is complete.
 
-## Required server secrets
-- `DATABASE_URL`: connection string for a dedicated PostgreSQL database. For Cloudflare, use Hyperdrive and its connection string at runtime.
-- `SESSION_SECRET`: at least 32 random characters. Never commit this value.
-- `DEFAULT_TENANT_ID`: UUID of the tenant row for this deployment.
-- `NODE_ENV=production` in production.
+## Required configuration
+- `DATABASE_URL`: dedicated PostgreSQL database connection string.
+- `SESSION_SECRET`: unique random secret with at least 32 characters.
+- `DEFAULT_TENANT_ID`: UUID of this deployment's tenant row.
+- `NODE_ENV=production` on the production host.
 
-## Database bootstrap
+Keep all secrets server-side. Never put credentials in source files, browser variables or GitHub commits.
 
-The initial migration enforces tenant matching for purchase headers, purchase lines and products with composite foreign keys. The CI schema check guards these cross-tenant constraints from accidental removal.
+## Database setup
+Only use a brand-new, dedicated database for this Siva ERP instance. Never run these migrations against an existing database containing important records.
 
-1. Create a new, dedicated PostgreSQL database for this Siva ERP instance.
-2. Apply `database/migrations/001_initial.sql` to that database using a trusted SQL console.
-3. Insert the tenant and record its UUID:
+1. Create a PostgreSQL database.
+2. Apply `database/migrations/001_initial.sql`.
+3. Insert the Siva tenant:
    `INSERT INTO tenants(name,slug,currency,locale,tax_mode) VALUES ('Siva Billing ERP','siva-billing','INR','en-IN','non-gst') RETURNING id;`
-4. Set `DEFAULT_TENANT_ID` to that UUID.
-5. Set `DATABASE_URL` and `SESSION_SECRET` in the hosting provider's server-side secret manager.
-6. Create the owner account from a secure local environment:
-   `OWNER_EMAIL=... OWNER_NAME=... OWNER_PASSWORD=... DEFAULT_TENANT_ID=... DATABASE_URL=... node scripts/create-owner.mjs`
-   Use a unique password of at least 10 characters. Do not share it in chat or commit it.
-7. Deploy only after running build, type checks, API tests and a database backup/restore test.
+4. Save the returned UUID as `DEFAULT_TENANT_ID`.
+5. Apply `database/migrations/002_customer_due_ledger.sql`.
+6. Configure `DATABASE_URL`, `SESSION_SECRET` and `DEFAULT_TENANT_ID` as server-side environment secrets.
+7. Create the first owner from a trusted secure environment using `scripts/create-owner.mjs`. Set `OWNER_EMAIL`, `OWNER_NAME`, `OWNER_PASSWORD`, `DEFAULT_TENANT_ID` and `DATABASE_URL` only in that environment. Use a unique password of at least 10 characters. Never send the password in chat or commit it.
 
-## Cloudflare notes
-Use Cloudflare Workers with the OpenNext adapter and a Hyperdrive binding to PostgreSQL. Bind Hyperdrive as a server-side runtime secret/configuration. Do not expose database URLs, session secrets or tenant IDs in browser code. Configure Node.js compatibility as required by the selected OpenNext release.
+## Features in source
+- Login and signed HttpOnly sessions.
+- Product, customer and supplier management APIs.
+- Purchase entry and stock increase.
+- Billing/sales and stock decrease.
+- Paid, partial and due sale tracking.
+- Customer due ledger, payment collection and payment history.
+- Expense entry and date-based sales summary.
+- Responsive billing interface.
 
-## Security and operating checklist
-- HTTPS only; keep the session cookie HttpOnly, Secure and SameSite=Lax.
-- Restrict database credentials to this tenant's database. Each customer deployment must have its own database and secrets.
-- Add rate limiting/WAF protection to login before public launch.
-- Set up automated encrypted backups and test restoration.
-- Configure email/password reset only after an email provider and verification flow are selected.
-- Verify timezone and tax settings with a qualified accountant before issuing real invoices.
-- Test concurrent checkout, refunds/returns, due balances, stock adjustments, barcode scanning, print layout and role permissions before live shop use.
-- Never use demo products or browser-only session data for real transactions.
+## Before live use
+- Confirm the selected host supports the required Next.js runtime and PostgreSQL driver. Cloudflare deployment requires a verified OpenNext/Workers setup and a working PostgreSQL connection path such as Hyperdrive; do not assume a standard Node.js deployment works unchanged.
+- Run migrations on the dedicated database and verify the tenant UUID.
+- Test login, product creation, purchase, stock calculation, checkout, partial payment, due collection, payment history, reports and logout against the real database.
+- Add login rate limiting, password recovery, audit logging, automated encrypted backups and a tested restore process.
+- Test concurrent checkout, refunds/returns, stock adjustments, barcode scanning, invoice printing and role permissions before using for real transactions.
+- Confirm invoice/tax settings with a qualified accountant. Current tenant is configured as non-GST by default.
+- Never enter real customer data until security and backup checks pass.
 
-## Current known limits
-The current implementation includes session login, tenant-scoped product/customer/supplier/purchase/sales/expense APIs and summary reporting. It does not yet include password reset, rate limiting, refunds/returns, customer due ledger/payment collection, barcode UI, receipt printer integration, full user administration, audit log, automated backups, or complete automated test coverage. Medical batch/expiry tracking needs a separate batch-level inventory design before use in a pharmacy.
+## Not yet implemented / not verified
+Password reset, login rate limiting, refunds/returns, barcode scanner UI, receipt-printer integration, complete user administration, audit logs, automated backups and full automated end-to-end tests are not included. Pharmacy batch/expiry tracking requires a separate batch-level inventory design. No production database has been provisioned or migrated, no server secrets have been configured, and no live deployment has been verified.
