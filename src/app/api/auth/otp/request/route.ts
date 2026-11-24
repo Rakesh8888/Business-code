@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
     const otpHash = createHash("sha256").update(tenantId + ":" + phone + ":" + otp + ":" + (process.env.OTP_HASH_SECRET || process.env.SESSION_SECRET || "")).digest("hex");
     await sql`INSERT INTO login_otp_challenges(tenant_id, phone, otp_hash, expires_at) VALUES(${tenantId}, ${phone}, ${otpHash}, now() + interval '5 minutes')`;
 
-    const graphVersion = process.env.WHATSAPP_GRAPH_VERSION || "v23.0";
+    const graphVersion = process.env.WHATSAPP_GRAPH_VERSION || "v27.0";
     const response = await fetch(`https://graph.facebook.com/${graphVersion}/${phoneNumberId}/messages`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
