@@ -93,7 +93,8 @@ CREATE TABLE IF NOT EXISTS restaurant_reservations (
   UNIQUE (id, tenant_id),
   FOREIGN KEY (table_id, tenant_id) REFERENCES restaurant_tables(id, tenant_id),
   CHECK (ends_at > starts_at),
-  CHECK (deposit_paid <= deposit_required)
+  CHECK (deposit_paid <= deposit_required),
+  CHECK (status NOT IN ('payment_hold','pending_payment') OR hold_expires_at IS NOT NULL)
 );
 
 -- Serialize reservations for a given table and prevent overlapping active bookings.
