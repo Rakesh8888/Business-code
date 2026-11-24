@@ -27,7 +27,7 @@ const checks = [
     "users_tenant_phone_unique_idx",
     "CREATE TABLE IF NOT EXISTS login_otp_challenges",
     "expires_at timestamptz NOT NULL",
-    "attempts integer NOT NULL DEFAULT 0",
+    "attempts integer NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 3)",
   ]],
   ["restaurant module", restaurant, [
     "CREATE TABLE IF NOT EXISTS restaurant_settings",
