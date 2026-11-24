@@ -1,0 +1,95 @@
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { requireSession } from "@/lib/http";
+
+export const runtime = "nodejs";
+
+export async function GET(request: NextRequest) {
+  const { session, response } = await requireSession();
+  if (response) return response;
+  const customerId = request.nextUrl.searchParams.get("customerId");
+  const rows = await db()`
+    SELECT s.id AS "saleId", s.invoice_no AS "invoiceNo",
+      s.customer_id AS "customerId", c.name AS "customerName",
+      s.grand_total AS "billTotal",
+      COALESCE(SUM(p.amount), 0)::numeric(14,2) AS "paidAmount",
+      (s.grand_total - COALESCE(SUM(p.amount), 0))::numeric(14,2) AS "balanceDue",
+      s.created_at AS "billDate"
+    FROM sales s
+    LEFT JOIN customers c ON c.id = s.customer_id AND c.tenant_id = s.tenant_id
+    LEFT JOIN sale_payments p ON p.sale_id = s.id AND p.tenant_id = s.tenant_id
+    WHERE s.tenant_id = ${session!.tenantId}
+      AND s.customer_id IS NOT NULL
+      AND (${customerId}::uuid IS NULL OR s.customer_id = ${customerId}::uuid)
+    GROUP BY s.id, c.name
+    HAVING s.grand_total - COALESCE(SUM(p.amount), 0) > 0
+    ORDER BY s.created_at DESC
+    LIMIT 500
+  `;
+  const payments = await db()`
+    SELECT p.id, p.sale_id AS "saleId", s.invoice_no AS "invoiceNo",
+      s.customer_id AS "customerId", c.name AS "customerName",
+      p.amount, p.payment_method AS "paymentMethod",
+      p.reference_no AS "referenceNo", p.received_at AS "receivedAt"
+    FROM sale_payments p
+    JOIN sales s ON s.id = p.sale_id AND s.tenant_id = p.tenant_id
+    LEFT JOIN customers c ON c.id = s.customer_id AND c.tenant_id = s.tenant_id
+    WHERE p.tenant_id = ${session!.tenantId}
+      AND (${customerId}::uuid IS NULL OR s.customer_id = ${customerId}::uuid)
+    ORDER BY p.received_at DESC
+    LIMIT 500
+  `;
+  return NextResponse.json({ outstanding: rows, payments });
+}
+
+export async function POST(request: NextRequest) {
+  const { session, response } = await requireSession();
+  if (response) return response;
+  try {
+    const body = await request.json();
+    const saleId = String(body.saleId || "");
+    const amount = Number(body.amount);
+    const method = String(body.paymentMethod || "cash");
+    const referenceNo = String(body.referenceNo || "").trim() || null;
+    if (!saleId || !Number.isFinite(amount) || amount <= 0 || amount > 1000000000) {
+      return NextResponse.json({ error: "Valid saleId and payment amount are required." }, { status: 400 });
+    }
+    if (!["cash", "upi", "card", "bank", "other"].includes(method)) {
+      return NextResponse.json({ error: "Unsupported payment method." }, { status: 400 });
+    }
+    const result = await db().begin(async tx => {
+      const sales = await tx`
+        SELECT id, grand_total FROM sales
+        WHERE id = ${saleId} AND tenant_id = ${session!.tenantId}
+          AND customer_id IS NOT NULL
+        FOR UPDATE
+      `;
+      if (!sales[0]) throw new Error("Customer bill not found.");
+      const paidRows = await tx`
+        SELECT COALESCE(SUM(amount), 0)::numeric(14,2) AS paid
+        FROM sale_payments WHERE sale_id = ${saleId} AND tenant_id = ${session!.tenantId}
+      `;
+      const due = Math.round((Number(sales[0].grand_total) - Number(paidRows[0].paid)) * 100) / 100;
+      if (amount > due) throw new Error("Payment is greater than the remaining balance.");
+      const inserted = await tx`
+        INSERT INTO sale_payments(tenant_id, sale_id, amount, payment_method, reference_no, received_by)
+        VALUES (${session!.tenantId}, ${saleId}, ${amount}, ${method}, ${referenceNo}, ${session!.userId})
+        RETURNING id, sale_id AS "saleId", amount, payment_method AS "paymentMethod",
+          reference_no AS "referenceNo", received_at AS "receivedAt"
+      `;
+      const newPaid = Math.round((Number(paidRows[0].paid) + amount) * 100) / 100;
+      const newDue = Math.round((Number(sales[0].grand_total) - newPaid) * 100) / 100;
+      await tx`
+        UPDATE sales SET payment_status = ${newDue === 0 ? "paid" : newPaid > 0 ? "partial" : "due"}
+        WHERE id = ${saleId} AND tenant_id = ${session!.tenantId}
+      `;
+      return { payment: inserted[0], paidAmount: newPaid, balanceDue: newDue };
+    });
+    return NextResponse.json(result, { status: 201 });
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Could not record payment." },
+      { status: 400 }
+    );
+  }
+}
