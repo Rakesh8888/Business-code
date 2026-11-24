@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 
 const initial = readFileSync(new URL("../database/migrations/001_initial.sql", import.meta.url), "utf8");
 const ledger = readFileSync(new URL("../database/migrations/002_customer_due_ledger.sql", import.meta.url), "utf8");
+const otp = readFileSync(new URL("../database/migrations/003_mobile_whatsapp_otp.sql", import.meta.url), "utf8");
 const checks = [
   ["initial schema", initial, [
     "UNIQUE (id, tenant_id)",
@@ -18,6 +19,14 @@ const checks = [
     "FOREIGN KEY (sale_id, tenant_id) REFERENCES sales(id, tenant_id)",
     "FOREIGN KEY (received_by, tenant_id) REFERENCES users(id, tenant_id)",
     "sale_payments_tenant_date_idx",
+  ]],
+  ["mobile WhatsApp OTP", otp, [
+    "ALTER TABLE users ALTER COLUMN email DROP NOT NULL",
+    "ADD COLUMN IF NOT EXISTS phone text",
+    "users_tenant_phone_unique_idx",
+    "CREATE TABLE IF NOT EXISTS login_otp_challenges",
+    "expires_at timestamptz NOT NULL",
+    "attempts integer NOT NULL DEFAULT 0",
   ]],
 ];
 const failures = [];
