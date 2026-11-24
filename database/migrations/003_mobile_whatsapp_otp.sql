@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS login_otp_challenges (
   otp_hash text NOT NULL,
   expires_at timestamptz NOT NULL,
   attempts integer NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 3),
+  locked_until timestamptz,
   consumed_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
