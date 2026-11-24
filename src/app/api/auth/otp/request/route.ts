@@ -44,7 +44,10 @@ export async function POST(request: NextRequest) {
         template: {
           name: template,
           language: { code: process.env.WHATSAPP_OTP_LANGUAGE || "en_US" },
-          components: [{ type: "body", parameters: [{ type: "text", text: otp }] }]
+          components: [
+            { type: "body", parameters: [{ type: "text", text: otp }] },
+            { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: otp }] }
+          ]
         }
       })
     });
