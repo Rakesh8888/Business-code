@@ -9,6 +9,9 @@ This repository contains the application source. It is **not live or production-
 - `NODE_ENV=production` in production.
 
 ## Database bootstrap
+
+The initial migration enforces tenant matching for purchase headers, purchase lines and products with composite foreign keys. The CI schema check guards these cross-tenant constraints from accidental removal.
+
 1. Create a new, dedicated PostgreSQL database for this Siva ERP instance.
 2. Apply `database/migrations/001_initial.sql` to that database using a trusted SQL console.
 3. Insert the tenant and record its UUID:
