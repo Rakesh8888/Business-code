@@ -24,6 +24,8 @@ export async function POST(request: NextRequest) {
     const sql = db();
     const users = await sql`SELECT id FROM users WHERE tenant_id = ${tenantId} AND phone = ${phone} AND active = true LIMIT 1`;
     if (!users.length) return NextResponse.json({ error: "This mobile number is not registered for this ERP. Ask the owner/admin to add it." }, { status: 404 });
+    const lock = await sql`SELECT locked_until FROM login_otp_challenges WHERE tenant_id = ${tenantId} AND phone = ${phone} AND locked_until > now() ORDER BY created_at DESC LIMIT 1`;
+    if (lock.length) return NextResponse.json({ error: "Too many incorrect OTP attempts. Try again after 15 minutes." }, { status: 429 });
     const recent = await sql`SELECT created_at FROM login_otp_challenges WHERE tenant_id = ${tenantId} AND phone = ${phone} AND created_at > now() - interval '60 seconds' ORDER BY created_at DESC LIMIT 1`;
     if (recent.length) return NextResponse.json({ error: "Please wait 60 seconds before requesting another OTP." }, { status: 429 });
     const count = await sql`SELECT count(*)::int AS total FROM login_otp_challenges WHERE tenant_id = ${tenantId} AND phone = ${phone} AND created_at > now() - interval '1 hour'`;
