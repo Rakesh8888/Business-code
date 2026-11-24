@@ -12,6 +12,11 @@ Deployment URL: https://siva-billing-erp.vercel.app
 
 ## Required configuration
 - `DATABASE_URL`: dedicated PostgreSQL database connection string.
+- `WHATSAPP_ACCESS_TOKEN`: Meta WhatsApp Cloud API access token (server-side secret).
+- `WHATSAPP_PHONE_NUMBER_ID`: Meta WhatsApp Business phone number ID.
+- `WHATSAPP_OTP_TEMPLATE`: approved Authentication template name (for example, `siva_login_otp`).
+- `WHATSAPP_OTP_LANGUAGE`: approved template language code (default `en_US`).
+- `OTP_HASH_SECRET`: separate random secret used to hash OTPs.
 - `SESSION_SECRET`: already configured in Vercel as a sensitive secret. Rotate it if access is ever exposed.
 - `DEFAULT_TENANT_ID`: UUID of this deployment's tenant row.
 - `NODE_ENV=production` is managed by the hosting platform.
@@ -23,17 +28,20 @@ Only use a brand-new, dedicated database for this Siva ERP instance. Never run t
 
 1. Provision a PostgreSQL database under a provider account with a free plan suitable for testing.
 2. Apply `database/migrations/001_initial.sql`.
-3. Insert the Siva tenant:
+3. Apply `database/migrations/002_customer_due_ledger.sql`.
+4. Apply `database/migrations/003_mobile_whatsapp_otp.sql` to enable mobile-number identities and OTP challenges.
+5. Insert the Siva tenant:
    `INSERT INTO tenants(name,slug,currency,locale,tax_mode) VALUES ('Siva Billing ERP','siva-billing','INR','en-IN','non-gst') RETURNING id;`
-4. Save the returned UUID as `DEFAULT_TENANT_ID`.
-5. Apply `database/migrations/002_customer_due_ledger.sql`.
-6. In Vercel project Settings → Environment Variables, add `DATABASE_URL` and `DEFAULT_TENANT_ID` for Production, Preview and Development. Keep both server-side and encrypted where available.
-7. Redeploy the latest `main` commit.
-8. Verify `https://siva-billing-erp.vercel.app/api/health` returns HTTP 200 with database connected.
-9. Create the first owner from a trusted secure environment using `scripts/create-owner.mjs`. Set `OWNER_EMAIL`, `OWNER_NAME`, `OWNER_PASSWORD`, `DEFAULT_TENANT_ID` and `DATABASE_URL` only in that environment. Use a unique password of at least 10 characters. Never send the password in chat or commit it.
+6. Save the returned UUID as `DEFAULT_TENANT_ID`.
+7. (Already applied above) Confirm all three migrations completed.
+8. In your hosting platform's environment settings, add the database, tenant, WhatsApp API and OTP secrets listed above. Keep every value server-side only.
+9. Redeploy the migration test only after CI and database checks pass.
+10. Verify the health endpoint returns HTTP 200 with database connected.
+11. Create the first owner from a trusted secure environment using `scripts/create-owner.mjs`. Set `OWNER_PHONE`, `OWNER_NAME`, optional `OWNER_EMAIL`, `DEFAULT_TENANT_ID` and `DATABASE_URL` only in that environment. Never send credentials in chat or commit them.
+12. Configure a Meta-approved WhatsApp Authentication template and the WhatsApp Cloud API secrets before attempting a live OTP.
 
 ## Features in source
-- Login and signed HttpOnly sessions.
+- Mobile-number login using WhatsApp OTP and signed HttpOnly sessions (requires Meta WhatsApp Cloud API configuration).
 - Product, customer and supplier management APIs.
 - Purchase entry and stock increase.
 - Billing/sales and stock decrease.
@@ -51,4 +59,4 @@ Only use a brand-new, dedicated database for this Siva ERP instance. Never run t
 - Never enter real customer data until security and backup checks pass.
 
 ## Not yet implemented / not verified
-Password reset, login rate limiting, refunds/returns, barcode scanner UI, receipt-printer integration, complete user administration, audit logs, automated backups and full automated end-to-end tests are not included. Pharmacy batch/expiry tracking requires a separate batch-level inventory design. A real database has not been provisioned or migrated, the owner account has not been created, and end-to-end tests have not been completed.
+Email/password login is disabled. WhatsApp OTP delivery is not active until Meta Business verification, an approved Authentication template, API credentials and database migration 003 are configured. Customer-facing portal and customer-role permission isolation are not implemented. Login rate limiting, refunds/returns, barcode scanner UI, receipt-printer integration, complete user administration, audit logs, automated backups and full automated end-to-end tests are not included. Pharmacy batch/expiry tracking requires a separate batch-level inventory design. A real database has not been provisioned or migrated, the owner account has not been created, and end-to-end tests have not been completed.

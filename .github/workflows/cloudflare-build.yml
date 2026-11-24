@@ -1,0 +1,32 @@
+name: Cloudflare migration build
+
+on:
+  push:
+    branches:
+      - cloudflare-migration-test
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout private source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Validate database schema
+        run: npm run check:schema
+      - name: TypeScript check
+        run: npm run typecheck
+      - name: Build Next.js for Cloudflare
+        run: npm run cf:build

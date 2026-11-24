@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 
 const initial = readFileSync(new URL("../database/migrations/001_initial.sql", import.meta.url), "utf8");
 const ledger = readFileSync(new URL("../database/migrations/002_customer_due_ledger.sql", import.meta.url), "utf8");
+const otp = readFileSync(new URL("../database/migrations/003_mobile_whatsapp_otp.sql", import.meta.url), "utf8");
+const restaurant = readFileSync(new URL("../database/migrations/004_restaurant_core.sql", import.meta.url), "utf8");
 const checks = [
   ["initial schema", initial, [
     "UNIQUE (id, tenant_id)",
@@ -19,6 +21,29 @@ const checks = [
     "FOREIGN KEY (received_by, tenant_id) REFERENCES users(id, tenant_id)",
     "sale_payments_tenant_date_idx",
   ]],
+  ["mobile WhatsApp OTP", otp, [
+    "ALTER TABLE users ALTER COLUMN email DROP NOT NULL",
+    "ADD COLUMN IF NOT EXISTS phone text",
+    "users_tenant_phone_unique_idx",
+    "CREATE TABLE IF NOT EXISTS login_otp_challenges",
+    "expires_at timestamptz NOT NULL",
+    "attempts integer NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 3)",
+    "locked_until timestamptz",
+  ]],
+  ["restaurant module", restaurant, [
+    "CREATE TABLE IF NOT EXISTS restaurant_settings",
+    "CREATE TABLE IF NOT EXISTS restaurant_tables",
+    "CREATE TABLE IF NOT EXISTS restaurant_reservations",
+    "siva_guard_restaurant_reservation_overlap",
+    "CREATE TABLE IF NOT EXISTS restaurant_table_sessions",
+    "CREATE TABLE IF NOT EXISTS restaurant_orders",
+    "CREATE TABLE IF NOT EXISTS restaurant_order_items",
+    "CREATE TABLE IF NOT EXISTS restaurant_kitchen_tickets",
+    "CREATE TABLE IF NOT EXISTS restaurant_waiter_calls",
+    "CREATE TABLE IF NOT EXISTS restaurant_payments",
+    "FOREIGN KEY (table_id, tenant_id) REFERENCES restaurant_tables(id, tenant_id)",
+    "FOREIGN KEY (order_id, tenant_id) REFERENCES restaurant_orders(id, tenant_id)",
+  ]],
 ];
 const failures = [];
 for (const [label, source, required] of checks) {
@@ -26,14 +51,10 @@ for (const [label, source, required] of checks) {
     if (!source.includes(fragment)) failures.push(label + ": missing " + fragment);
   }
 }
-if (ledger.includes("FOREIGN KEY (sale_id) REFERENCES sales(id)")) {
-  failures.push("customer due ledger: unsafe single-column sale foreign key found");
-}
-if (initial.includes("purchase_id uuid NOT NULL REFERENCES purchases(id)")) {
-  failures.push("initial schema: unsafe single-column purchase foreign key found");
-}
+if (ledger.includes("FOREIGN KEY (sale_id) REFERENCES sales(id)")) failures.push("customer due ledger: unsafe single-column sale foreign key found");
+if (initial.includes("purchase_id uuid NOT NULL REFERENCES purchases(id)")) failures.push("initial schema: unsafe single-column purchase foreign key found");
 if (failures.length) {
   console.error("Database schema guard failed:\\n" + failures.join("\\n"));
   process.exit(1);
 }
-console.log("Database schema guard passed: tenant-scoped purchase and payment relationships are present.");
+console.log("Database schema guard passed: tenant-scoped retail, payment and restaurant relationships are present.");
