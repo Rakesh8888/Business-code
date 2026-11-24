@@ -15,12 +15,15 @@ export async function POST(request:NextRequest){
   const b=await request.json();const lines=Array.isArray(b.items)?b.items:[];
   if(!lines.length||lines.length>100)return NextResponse.json({error:"A bill must contain 1 to 100 items."},{status:400});
   const discount=Number(b.discount||0);if(!Number.isFinite(discount)||discount<0)return NextResponse.json({error:"Invalid discount."},{status:400});
-  const sql=db();
-  const result=await sql.begin(async tx=>{
+  const paymentStatus=String(b.paymentStatus||"paid");
+  const paymentMethod=String(b.paymentMethod||"cash");
+  if(!["paid","partial","due"].includes(paymentStatus))return NextResponse.json({error:"Invalid payment status."},{status:400});
+  if(!["cash","upi","card","bank","other"].includes(paymentMethod))return NextResponse.json({error:"Invalid payment method."},{status:400});
+  const result=await db().begin(async tx=>{
    let subtotal=0,taxTotal=0;const prepared=[];
    for(const line of lines){
     const id=String(line.productId||"");const qty=Number(line.quantity);
-    if(!id||!Number.isFinite(qty)||qty<=0||qty>100000)return Promise.reject(new Error("Invalid product or quantity."));
+    if(!id||!Number.isFinite(qty)||qty<=0||qty>100000)throw new Error("Invalid product or quantity.");
     const found=await tx`SELECT id,name,selling_price,tax_rate,stock,expiry_date FROM products WHERE id=${id} AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE`;
     const p=found[0];if(!p)throw new Error("A product was not found.");
     if(Number(p.stock)<qty)throw new Error("Insufficient stock for "+p.name+".");
@@ -31,14 +34,17 @@ export async function POST(request:NextRequest){
    }
    if(discount>subtotal+taxTotal)throw new Error("Discount cannot exceed bill total.");
    const grand=money(subtotal+taxTotal-discount);
+   const paidAmount=paymentStatus==="paid"?grand:paymentStatus==="partial"?Number(b.amountPaid||0):0;
+   if(!Number.isFinite(paidAmount)||paidAmount<0||paidAmount>grand||(paymentStatus==="partial"&&(paidAmount<=0||paidAmount>=grand)))throw new Error("Enter a valid amount received for this bill.");
    const invoice="SIVA-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,8).toUpperCase();
-   const saleRows=await tx`INSERT INTO sales(tenant_id,invoice_no,customer_id,subtotal,tax_total,discount,grand_total,payment_method,payment_status,notes,created_by) VALUES(${session!.tenantId},${invoice},${b.customerId||null},${subtotal},${taxTotal},${discount},${grand},${String(b.paymentMethod||"cash")},${String(b.paymentStatus||"paid")},${b.notes||null},${session!.userId}) RETURNING id,invoice_no,grand_total,created_at`;
+   const saleRows=await tx`INSERT INTO sales(tenant_id,invoice_no,customer_id,subtotal,tax_total,discount,grand_total,payment_method,payment_status,notes,created_by) VALUES(${session!.tenantId},${invoice},${b.customerId||null},${subtotal},${taxTotal},${discount},${grand},${paymentMethod},${paymentStatus},${b.notes||null},${session!.userId}) RETURNING id,invoice_no,grand_total,created_at`;
    const sale=saleRows[0];
+   if(paidAmount>0)await tx`INSERT INTO sale_payments(tenant_id,sale_id,amount,payment_method,received_by) VALUES(${session!.tenantId},${sale.id},${paidAmount},${paymentMethod},${session!.userId})`;
    for(const item of prepared){
     await tx`UPDATE products SET stock=stock-${item.qty},updated_at=now() WHERE id=${item.id} AND tenant_id=${session!.tenantId}`;
     await tx`INSERT INTO sale_items(tenant_id,sale_id,product_id,product_name,quantity,unit_price,tax_rate,tax_amount,line_total) VALUES(${session!.tenantId},${sale.id},${item.id},${item.name},${item.qty},${item.price},${item.rate},${item.tax},${item.total})`;
    }
-   return {sale,items:prepared,subtotal,taxTotal,discount,grandTotal:grand};
+   return {sale,items:prepared,subtotal,taxTotal,discount,grandTotal:grand,paidAmount,balanceDue:money(grand-paidAmount)};
   });
   return NextResponse.json(result,{status:201});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Could not complete sale."},{status:400});}
