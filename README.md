@@ -1,13 +1,23 @@
 # SIVA ERP BUILD
 
-Private Siva Billing ERP customer build. This repository is separate from `Siva-Master-code-Source` and is intended for Siva's own shop configuration. Shared reusable architecture belongs in the master repository; Siva-specific branding and settings belong here.
+Private source repository for Siva's own billing and inventory ERP instance.
 
-## Current foundation
-- Mobile-first billing dashboard
-- Product and stock management
-- Cart calculation with GST/non-GST support
-- Sales history and daily summary
-- Tenant branding configuration
+## Implemented in source
+- Next.js 15, React 19 and TypeScript mobile-responsive interface.
+- Email/password login with PBKDF2 password hashes and signed HttpOnly session cookies.
+- PostgreSQL data layer and tenant-scoped records.
+- Product management APIs.
+- Customer and supplier records.
+- Purchase entry with transactional stock increases.
+- Billing/sales with server-side price/tax calculation and transactional stock decreases.
+- Expense entry and date-based sales summary reporting.
+- Initial database migration and first-owner setup script.
+- GitHub Actions typecheck and production-build workflow.
 
-## Development
-Run `npm install` then `npm run dev`. This starter is a frontend foundation only. Connect a secured PostgreSQL backend, authentication, migrations and backups before real business use. Do not enter real customer or financial data until those are complete.
+## Important status
+This is source code in a private repository. It is **not yet a live or production-ready ERP**. No production database has been provisioned or migrated, no server secrets have been configured, and no deployment or end-to-end test has been confirmed.
+
+## Setup
+Read `docs/DEPLOYMENT-SETUP.md` before configuring a dedicated PostgreSQL database and server secrets. API details are in `docs/API-REFERENCE.md`.
+
+Never commit real credentials, customer records or production database URLs. Do not apply the migration to an existing database containing important data.
