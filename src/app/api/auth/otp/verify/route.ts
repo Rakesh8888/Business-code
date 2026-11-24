@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     const tenantId = process.env.DEFAULT_TENANT_ID;
     if (!tenantId) return NextResponse.json({ error: "ERP setup is incomplete." }, { status: 503 });
     const sql = db();
-    const challenges = await sql`SELECT id, otp_hash, attempts FROM login_otp_challenges WHERE tenant_id = ${tenantId} AND phone = ${phone} AND consumed_at IS NULL AND expires_at > now() AND attempts < 5 ORDER BY created_at DESC LIMIT 1`;
+    const challenges = await sql`SELECT id, otp_hash, attempts FROM login_otp_challenges WHERE tenant_id = ${tenantId} AND phone = ${phone} AND consumed_at IS NULL AND expires_at > now() AND attempts < 3 ORDER BY created_at DESC LIMIT 1`;
     const challenge = challenges[0];
     if (!challenge) return NextResponse.json({ error: "OTP expired or not found. Request a new OTP." }, { status: 401 });
     const expected = String(challenge.otp_hash);
