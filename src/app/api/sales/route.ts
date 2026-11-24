@@ -1,0 +1,45 @@
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { requireSession } from "@/lib/http";
+export const runtime = "nodejs";
+const money=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
+export async function GET(request:NextRequest){
+ const {session,response}=await requireSession();if(response)return response;
+ const limit=Math.min(100,Math.max(1,Number(request.nextUrl.searchParams.get("limit")||50)));
+ const rows=await db()`SELECT id,invoice_no,subtotal,tax_total,discount,grand_total,payment_method,payment_status,created_at FROM sales WHERE tenant_id=${session!.tenantId} ORDER BY created_at DESC LIMIT ${limit}`;
+ return NextResponse.json({sales:rows});
+}
+export async function POST(request:NextRequest){
+ const {session,response}=await requireSession();if(response)return response;
+ try{
+  const b=await request.json();const lines=Array.isArray(b.items)?b.items:[];
+  if(!lines.length||lines.length>100)return NextResponse.json({error:"A bill must contain 1 to 100 items."},{status:400});
+  const discount=Number(b.discount||0);if(!Number.isFinite(discount)||discount<0)return NextResponse.json({error:"Invalid discount."},{status:400});
+  const sql=db();
+  const result=await sql.begin(async tx=>{
+   let subtotal=0,taxTotal=0;const prepared=[];
+   for(const line of lines){
+    const id=String(line.productId||"");const qty=Number(line.quantity);
+    if(!id||!Number.isFinite(qty)||qty<=0||qty>100000)return Promise.reject(new Error("Invalid product or quantity."));
+    const found=await tx`SELECT id,name,selling_price,tax_rate,stock,expiry_date FROM products WHERE id=${id} AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE`;
+    const p=found[0];if(!p)throw new Error("A product was not found.");
+    if(Number(p.stock)<qty)throw new Error("Insufficient stock for "+p.name+".");
+    if(p.expiry_date && new Date(String(p.expiry_date))<new Date(new Date().toISOString().slice(0,10)))throw new Error("Expired product cannot be sold: "+p.name+".");
+    const base=money(Number(p.selling_price)*qty),tax=money(base*Number(p.tax_rate)/100);
+    subtotal=money(subtotal+base);taxTotal=money(taxTotal+tax);
+    prepared.push({id,name:String(p.name),qty,price:Number(p.selling_price),rate:Number(p.tax_rate),tax,total:money(base+tax)});
+   }
+   if(discount>subtotal+taxTotal)throw new Error("Discount cannot exceed bill total.");
+   const grand=money(subtotal+taxTotal-discount);
+   const invoice="SIVA-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,8).toUpperCase();
+   const saleRows=await tx`INSERT INTO sales(tenant_id,invoice_no,customer_id,subtotal,tax_total,discount,grand_total,payment_method,payment_status,notes,created_by) VALUES(${session!.tenantId},${invoice},${b.customerId||null},${subtotal},${taxTotal},${discount},${grand},${String(b.paymentMethod||"cash")},${String(b.paymentStatus||"paid")},${b.notes||null},${session!.userId}) RETURNING id,invoice_no,grand_total,created_at`;
+   const sale=saleRows[0];
+   for(const item of prepared){
+    await tx`UPDATE products SET stock=stock-${item.qty},updated_at=now() WHERE id=${item.id} AND tenant_id=${session!.tenantId}`;
+    await tx`INSERT INTO sale_items(tenant_id,sale_id,product_id,product_name,quantity,unit_price,tax_rate,tax_amount,line_total) VALUES(${session!.tenantId},${sale.id},${item.id},${item.name},${item.qty},${item.price},${item.rate},${item.tax},${item.total})`;
+   }
+   return {sale,items:prepared,subtotal,taxTotal,discount,grandTotal:grand};
+  });
+  return NextResponse.json(result,{status:201});
+ }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Could not complete sale."},{status:400});}
+}
