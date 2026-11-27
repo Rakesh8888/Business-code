@@ -5,8 +5,7 @@ import { db } from "@/lib/db";
 export const runtime = "nodejs";
 const normalizePhone = (value: unknown) => {
   const raw = String(value ?? "").trim().replace(/[\s()-]/g, "");
-  if (!/^\+[1-9]\d{7,14}$/.test(raw)) return null;
-  return raw;
+  return /^\+[1-9]\d{7,14}$/.test(raw) ? raw : null;
 };
 
 export async function POST(request: NextRequest) {
@@ -14,16 +13,24 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const phone = normalizePhone(body.phone);
     if (!phone) return NextResponse.json({ error: "Enter mobile number with country code, e.g. +919876543210." }, { status: 400 });
+
     const tenantId = process.env.DEFAULT_TENANT_ID;
+    const otpHashSecret = process.env.OTP_HASH_SECRET;
     const token = process.env.WHATSAPP_ACCESS_TOKEN;
     const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
     const template = process.env.WHATSAPP_OTP_TEMPLATE;
     if (!tenantId) return NextResponse.json({ error: "ERP setup is incomplete." }, { status: 503 });
-    if (!token || !phoneNumberId || !template) return NextResponse.json({ error: "WhatsApp OTP is not configured yet. Admin must add WhatsApp Business API settings." }, { status: 503 });
+    if (!otpHashSecret || otpHashSecret.length < 32) {
+      return NextResponse.json({ error: "Secure OTP configuration is incomplete. Admin must set OTP_HASH_SECRET to a random value of at least 32 characters." }, { status: 503 });
+    }
+    if (!token || !phoneNumberId || !template) {
+      return NextResponse.json({ error: "WhatsApp OTP is not configured yet. Admin must add WhatsApp Business API settings." }, { status: 503 });
+    }
 
     const sql = db();
     const users = await sql`SELECT id FROM users WHERE tenant_id = ${tenantId} AND phone = ${phone} AND active = true LIMIT 1`;
     if (!users.length) return NextResponse.json({ error: "This mobile number is not registered for this ERP. Ask the owner/admin to add it." }, { status: 404 });
+
     const lock = await sql`SELECT locked_until FROM login_otp_challenges WHERE tenant_id = ${tenantId} AND phone = ${phone} AND locked_until > now() ORDER BY created_at DESC LIMIT 1`;
     if (lock.length) return NextResponse.json({ error: "Too many incorrect OTP attempts. Try again after 15 minutes." }, { status: 429 });
     const recent = await sql`SELECT created_at FROM login_otp_challenges WHERE tenant_id = ${tenantId} AND phone = ${phone} AND created_at > now() - interval '60 seconds' ORDER BY created_at DESC LIMIT 1`;
@@ -32,7 +39,7 @@ export async function POST(request: NextRequest) {
     if (Number(count[0]?.total ?? 0) >= 5) return NextResponse.json({ error: "OTP request limit reached. Try again later." }, { status: 429 });
 
     const otp = String(randomInt(0, 1_000_000)).padStart(6, "0");
-    const otpHash = createHash("sha256").update(tenantId + ":" + phone + ":" + otp + ":" + (process.env.OTP_HASH_SECRET || process.env.SESSION_SECRET || "")).digest("hex");
+    const otpHash = createHash("sha256").update(tenantId + ":" + phone + ":" + otp + ":" + otpHashSecret).digest("hex");
     await sql`INSERT INTO login_otp_challenges(tenant_id, phone, otp_hash, expires_at) VALUES(${tenantId}, ${phone}, ${otpHash}, now() + interval '5 minutes')`;
 
     const graphVersion = process.env.WHATSAPP_GRAPH_VERSION || "v27.0";
