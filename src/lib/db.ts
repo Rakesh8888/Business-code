@@ -13,7 +13,7 @@ const connectionString = getConnectionString();
 
 export const sql = postgres(connectionString, {
   prepare: false,
-  max: 1,
+  max: 1
 });
 
 export default sql;
