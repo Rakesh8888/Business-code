@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 const encoder = new TextEncoder();
 const iterations = 210_000;
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
@@ -21,5 +22,5 @@ export async function verifyPassword(password: string, stored: string) {
   if (algorithm !== "pbkdf2-sha256" || Number(count) !== iterations || !saltText || !hashText) return false;
   const actual = await derive(password, fromB64(saltText));
   const expected = fromB64(hashText);
-  return actual.length === expected.length && actual.every((v, i) => v === expected[i]);
+  return actual.length === expected.length && timingSafeEqual(Buffer.from(actual), Buffer.from(expected));
 }
