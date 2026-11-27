@@ -7,6 +7,7 @@ declare global {
     turnstile?: {
       render: (container: HTMLElement, options: {
         sitekey: string;
+        action: string;
         callback: (token: string) => void;
         "expired-callback"?: () => void;
         "error-callback"?: () => void;
@@ -31,6 +32,7 @@ export default function Turnstile({ onVerify, resetKey }: { onVerify: (token: st
       if (!sitekey) return;
       widgetId = window.turnstile.render(container.current, {
         sitekey,
+        action: "login",
         theme: "auto",
         callback: token => callback.current(token),
         "expired-callback": () => callback.current(""),
