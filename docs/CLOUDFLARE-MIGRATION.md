@@ -27,6 +27,25 @@ Setup is still required in the Cloudflare dashboard before login can work:
 
 Turnstile has a free plan. CAPTCHA is an extra bot barrier, not a complete DDoS defence; retain server-side rate limits and Cloudflare's edge security protections.
 
+## Password + OTP two-factor authentication
+
+The sign-in flow now uses:
+1. Turnstile CAPTCHA to reduce automated abuse.
+2. Account password (knowledge factor).
+3. WhatsApp OTP (possession factor).
+
+On a user's first sign-in only, an OTP-verified account with no password is allowed to create its password. Every later login requires the password before an OTP is issued. Passwords are stored using PBKDF2-SHA256 with a unique random salt; they are never stored as plain text. Five incorrect password attempts trigger a 15-minute lock. OTPs retain their separate expiry, attempt and request-rate limits.
+
+Apply `database/migrations/005_password_mfa.sql` after migrations 001-004 on the isolated test database. Existing accounts created before this change have no password; their first successful OTP login must be used to set one. Do not deploy until this migration and the WhatsApp/Turnstile secrets are configured.
+
+## HTTPS / SSL and browser security headers
+
+The app sends HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy and Permissions-Policy headers. These headers do not issue or install a TLS certificate.
+
+For the Cloudflare-hosted `workers.dev` or `pages.dev` hostname, Cloudflare provides HTTPS automatically. For a custom domain, add and activate the domain in Cloudflare, verify Universal SSL is active for the hostname, and enable **Always Use HTTPS** in SSL/TLS → Edge Certificates. Keep TLS 1.2 or newer enabled. If traffic is proxied to a separate origin server, use **Full (strict)** only after that origin has a valid certificate. Do not enable HSTS preload or includeSubDomains until every affected hostname is confirmed HTTPS-ready.
+
+The Cloudflare dashboard settings and certificate status still need to be checked by an account administrator; a code commit cannot activate a certificate or change account-level SSL settings.
+
 ## PostgreSQL and Hyperdrive
 
 The app currently uses the `postgres` npm package in `src/lib/db.ts` and expects `DATABASE_URL`. The health route uses the Node.js runtime. A Cloudflare Worker deployment does not create a database or automatically supply a database connection.
@@ -49,7 +68,7 @@ Required before connecting the app:
 4. The database adapter now reads `env.HYPERDRIVE.connectionString` through `getCloudflareContext()` in Cloudflare and falls back to `DATABASE_URL` for local development. It creates a request-scoped Postgres.js client for Worker requests, disables type introspection, and keeps prepared statements enabled.
 5. The project uses Postgres.js `3.4.7`, which meets Cloudflare Hyperdrive's documented minimum `3.4.5`. Keep `prepare: true`; Cloudflare warns against `prepare: false` with Hyperdrive. Do not assume a passing package build proves a working database connection.
 6. Set `SESSION_SECRET` and any tenant defaults as encrypted Worker secrets or server-side variables. Never put secrets in Git, client-side variables, or this document.
-7. Apply SQL migrations only to the new, empty test database.
+7. Apply SQL migrations 001-005 only to the new, empty test database.
 8. Test health, login, product creation, stock updates, billing, partial payments, due collection and reports against that isolated database.
 
 No Hyperdrive ID, database URL, Cloudflare account binding or tenant secret is present in this branch yet. These cannot safely be fabricated. The adapter code is prepared to consume the binding, but it is not operational until a real Hyperdrive ID and dedicated test database are configured and the Worker database connection is verified.
