@@ -1,17 +1,21 @@
 import postgres from "postgres";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 
-type SqlClient = ReturnType<typeof postgres>;
-let client: SqlClient | undefined;
-
-export function db() {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is not configured. Add it as a server-side secret.");
-  if (!client) client = postgres(url, { max: 1, idle_timeout: 20, connect_timeout: 10, prepare: false });
-  return client;
+function resolveConnectionString(): string {
+  // 1. Cloudflare లో Hyperdrive Binding నుంచి తీసుకో
+  try {
+    const { env } = getCloudflareContext();
+    const cs = (env as any)?.HYPERDRIVE?.connectionString;
+    if (cs) return cs;
+  } catch {}
+  // 2. Local లో DATABASE_URL ఉంటే దానిని వాడు
+  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
+  throw new Error("HYPERDRIVE binding not found and DATABASE_URL missing");
 }
 
-export function getTenantId() {
-  const id = process.env.DEFAULT_TENANT_ID;
-  if (!id) throw new Error("DEFAULT_TENANT_ID is not configured.");
-  return id;
-}
+export const sql = postgres(resolveConnectionString(), {
+  prepare: false,
+  max: 1,
+  idle_timeout: 20,
+  connect_timeout: 10,
+});
