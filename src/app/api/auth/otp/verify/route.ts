@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
       }
 
       const users = await tx`
-        SELECT id, tenant_id, role FROM users
+        SELECT id, tenant_id, role, password_hash FROM users
         WHERE tenant_id = ${tenantId} AND phone = ${phone} AND active = true
         LIMIT 1
       `;
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
       `;
       return {
         kind: "success" as const,
-        user: { id: String(user.id), tenantId: String(user.tenant_id), role: String(user.role) }
+        user: { id: String(user.id), tenantId: String(user.tenant_id), role: String(user.role), passwordSetupRequired: !user.password_hash }
       };
     });
 
@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
     }
 
     await createSession(outcome.user);
-    return NextResponse.json({ success: true, role: outcome.user.role });
+    return NextResponse.json({ success: true, role: outcome.user.role, passwordSetupRequired: outcome.user.passwordSetupRequired });
   } catch {
     return NextResponse.json({ error: "Unable to verify OTP. Check server configuration." }, { status: 500 });
   }
