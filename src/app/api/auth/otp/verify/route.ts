@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { TransactionSql } from "postgres";
 import { db } from "@/lib/db";
 import { createSession } from "@/lib/session";
+import { verifyTurnstile } from "@/lib/turnstile";
 
 export const runtime = "nodejs";
 const normalizePhone = (value: unknown) => {
@@ -13,6 +14,9 @@ const normalizePhone = (value: unknown) => {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+    const captcha = await verifyTurnstile(body.captchaToken, request);
+    if (!captcha.configured) return NextResponse.json({ error: "Security verification is not configured. Ask the admin to add Cloudflare Turnstile keys." }, { status: 503 });
+    if (!captcha.success) return NextResponse.json({ error: "Security verification failed. Please complete the CAPTCHA again." }, { status: 403 });
     const phone = normalizePhone(body.phone);
     const otp = String(body.otp ?? "").trim();
     if (!phone || !/^\d{6}$/.test(otp)) {
