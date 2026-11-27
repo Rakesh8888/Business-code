@@ -13,6 +13,20 @@ This branch is an isolated migration test. The production `main` branch and curr
 - Local Workers preview: `npm run cf:preview`.
 - Deploy command: `npm run cf:deploy`. Do not run until the account, secrets, database and preview checks are ready.
 
+## Free bot protection: Cloudflare Turnstile
+
+The sign-in screen uses Cloudflare Turnstile before both WhatsApp OTP requests and OTP verification. The browser token is verified by the server against Cloudflare Siteverify; a missing server secret or failed verification blocks the request (fail closed). CAPTCHA tokens are single-use, so the widget is refreshed after each attempt.
+
+Setup is still required in the Cloudflare dashboard before login can work:
+
+1. In Cloudflare, open Turnstile and create a widget for the exact test hostname. Choose the Managed mode and allow only the test hostname.
+2. Copy the **Site Key** into the build environment as `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. This is a public key and is used by the browser.
+3. Add the **Secret Key** as an encrypted Worker secret named `TURNSTILE_SECRET_KEY`. Never put this secret in GitHub source, a `NEXT_PUBLIC_*` variable, or browser code.
+4. Rebuild and deploy only the isolated test Worker after the database and other required secrets are ready.
+5. Test both sending an OTP and verifying an OTP. Requests without a valid CAPTCHA token must be rejected.
+
+Turnstile has a free plan. CAPTCHA is an extra bot barrier, not a complete DDoS defence; retain server-side rate limits and Cloudflare's edge security protections.
+
 ## PostgreSQL and Hyperdrive
 
 The app currently uses the `postgres` npm package in `src/lib/db.ts` and expects `DATABASE_URL`. The health route uses the Node.js runtime. A Cloudflare Worker deployment does not create a database or automatically supply a database connection.
