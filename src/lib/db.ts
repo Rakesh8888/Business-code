@@ -8,12 +8,18 @@ function getConnectionString() {
   return process.env.DATABASE_URL || '';
 }
 
-const connectionString = getConnectionString();
-
-export const db = postgres(connectionString, {
+const client = postgres(getConnectionString(), {
   prepare: false,
   max: 1,
 });
 
-export const sql = db;
+// db() అని పిలిచినా పనిచేస్తుంది, db`SELECT` అని వాడినా పనిచేస్తుంది
+export function db(...args: any[]) {
+  if (args.length === 0) {
+    return client;
+  }
+  return (client as any)(...args);
+}
+
+export const sql = client;
 export default db;
