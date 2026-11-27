@@ -1,11 +1,19 @@
 # API reference
 
-All business endpoints require a valid HttpOnly session cookie. All records are scoped to the signed-in tenant. JSON errors use an `error` field.
+All business endpoints require a valid signed HttpOnly session cookie. Business records are scoped to the signed-in tenant. JSON errors use an `error` field.
 
-- `GET /api/health`: database readiness probe.
-- `POST /api/auth/login`: sign in with email/password.
+## Authentication
+
+- `POST /api/auth/otp/request`: sends a 6-digit WhatsApp OTP to a registered, active user. Requires WhatsApp Business API configuration, `DEFAULT_TENANT_ID`, and a separate random `OTP_HASH_SECRET` of at least 32 characters.
+- `POST /api/auth/otp/verify`: verifies the OTP and creates a 12-hour signed HttpOnly session. OTPs expire after 5 minutes, allow at most 3 incorrect attempts, and are consumed under a database row lock so concurrent requests cannot reuse one OTP.
 - `POST /api/auth/logout`: clears the session cookie.
 - `GET /api/auth/me`: current signed-in user and tenant.
+
+The OTP endpoints are not operational until migrations 001-003, a dedicated PostgreSQL database, tenant setup, WhatsApp Business API credentials, `SESSION_SECRET`, and `OTP_HASH_SECRET` are configured. Keep all secrets server-side. Do not commit them to Git.
+
+## Business APIs
+
+- `GET /api/health`: database readiness probe.
 - `GET /api/products`, `POST /api/products`: list/create products.
 - `PATCH /api/products/:id`, `DELETE /api/products/:id`: update/deactivate a product.
 - `GET /api/customers`, `POST /api/customers`: list/create customers.
