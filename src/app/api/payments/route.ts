@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/http";
+import type { TransactionSql } from "postgres";
 
 export const runtime = "nodejs";
 
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
     if (!["cash", "upi", "card", "bank", "other"].includes(method)) {
       return NextResponse.json({ error: "Unsupported payment method." }, { status: 400 });
     }
-    const result = await db().begin(async tx => {
+    const result = await db().begin(async (tx: TransactionSql) => {
       const sales = await tx`
         SELECT id, grand_total FROM sales
         WHERE id = ${saleId} AND tenant_id = ${session!.tenantId}
