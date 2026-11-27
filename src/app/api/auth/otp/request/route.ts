@@ -3,6 +3,7 @@ import { randomInt, createHash } from "node:crypto";
 import type { TransactionSql } from "postgres";
 import { db } from "@/lib/db";
 import { verifyTurnstile } from "@/lib/turnstile";
+import { verifyPassword } from "@/lib/password";
 
 export const runtime = "nodejs";
 const normalizePhone = (value: unknown) => {
@@ -17,6 +18,7 @@ export async function POST(request: NextRequest) {
     if (!captcha.configured) return NextResponse.json({ error: "Security verification is not configured. Admin must add Cloudflare Turnstile keys." }, { status: 503 });
     if (!captcha.success) return NextResponse.json({ error: "Security verification failed. Please complete the CAPTCHA again." }, { status: 403 });
     const phone = normalizePhone(body.phone);
+    const password = typeof body.password === "string" ? body.password : "";
     if (!phone) return NextResponse.json({ error: "Enter mobile number with country code, e.g. +919876543210." }, { status: 400 });
 
     const tenantId = process.env.DEFAULT_TENANT_ID;
@@ -38,11 +40,33 @@ export async function POST(request: NextRequest) {
     // Serialize OTP requests for this account so concurrent calls cannot bypass the limits.
     const outcome = await db().begin(async (tx: TransactionSql) => {
       const users = await tx`
-        SELECT id FROM users
+        SELECT id, password_hash, password_failed_attempts, password_locked_until
+        FROM users
         WHERE tenant_id = ${tenantId} AND phone = ${phone} AND active = true
         LIMIT 1 FOR UPDATE
       `;
       if (!users.length) return { kind: "not_registered" as const };
+      const user = users[0];
+      if (user.password_locked_until && new Date(String(user.password_locked_until)).getTime() > Date.now()) {
+        return { kind: "password_locked" as const };
+      }
+      if (user.password_hash) {
+        if (!password) return { kind: "password_required" as const };
+        const validPassword = await verifyPassword(password, String(user.password_hash));
+        if (!validPassword) {
+          const failed = await tx`
+            UPDATE users
+            SET password_failed_attempts = LEAST(password_failed_attempts + 1, 5),
+                password_locked_until = CASE WHEN password_failed_attempts + 1 >= 5 THEN now() + interval '15 minutes' ELSE password_locked_until END
+            WHERE id = ${user.id}
+            RETURNING password_failed_attempts
+          `;
+          return { kind: "bad_password" as const, attempts: Number(failed[0]?.password_failed_attempts ?? 0) };
+        }
+        await tx`UPDATE users SET password_failed_attempts = 0, password_locked_until = NULL WHERE id = ${user.id}`;
+      } else if (password) {
+        return { kind: "setup_required" as const };
+      }
 
       const lock = await tx`
         SELECT locked_until FROM login_otp_challenges
@@ -77,6 +101,10 @@ export async function POST(request: NextRequest) {
     if (outcome.kind === "not_registered") {
       return NextResponse.json({ error: "This mobile number is not registered for this ERP. Ask the owner/admin to add it." }, { status: 404 });
     }
+    if (outcome.kind === "password_required") return NextResponse.json({ error: "Enter your account password before requesting an OTP." }, { status: 400 });
+    if (outcome.kind === "setup_required") return NextResponse.json({ error: "This account needs its first password setup. Sign in with OTP first, then create a password." }, { status: 409 });
+    if (outcome.kind === "bad_password") return NextResponse.json({ error: outcome.attempts >= 5 ? "Too many incorrect passwords. Try again after 15 minutes." : "Incorrect password." }, { status: 401 });
+    if (outcome.kind === "password_locked") return NextResponse.json({ error: "Password login is temporarily locked. Try again after 15 minutes." }, { status: 429 });
     if (outcome.kind === "locked") {
       return NextResponse.json({ error: "Too many incorrect OTP attempts. Try again after 15 minutes." }, { status: 429 });
     }
