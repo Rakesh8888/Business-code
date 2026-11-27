@@ -50,6 +50,9 @@ export async function POST(request: NextRequest) {
       if (user.password_locked_until && new Date(String(user.password_locked_until)).getTime() > Date.now()) {
         return { kind: "password_locked" as const };
       }
+      if (user.password_locked_until) {
+        await tx`UPDATE users SET password_failed_attempts = 0, password_locked_until = NULL WHERE id = ${user.id}`;
+      }
       if (user.password_hash) {
         if (!password) return { kind: "password_required" as const };
         const validPassword = await verifyPassword(password, String(user.password_hash));
