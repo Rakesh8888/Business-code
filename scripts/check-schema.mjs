@@ -4,6 +4,7 @@ const initial = readFileSync(new URL("../database/migrations/001_initial.sql", i
 const ledger = readFileSync(new URL("../database/migrations/002_customer_due_ledger.sql", import.meta.url), "utf8");
 const otp = readFileSync(new URL("../database/migrations/003_mobile_whatsapp_otp.sql", import.meta.url), "utf8");
 const restaurant = readFileSync(new URL("../database/migrations/004_restaurant_core.sql", import.meta.url), "utf8");
+const password = readFileSync(new URL("../database/migrations/005_password_mfa.sql", import.meta.url), "utf8");
 const checks = [
   ["initial schema", initial, [
     "UNIQUE (id, tenant_id)",
@@ -29,6 +30,10 @@ const checks = [
     "expires_at timestamptz NOT NULL",
     "attempts integer NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 3)",
     "locked_until timestamptz",
+  ]],
+  ["password MFA", password, [
+    "password_failed_attempts integer NOT NULL DEFAULT 0",
+    "password_locked_until timestamptz",
   ]],
   ["restaurant module", restaurant, [
     "CREATE TABLE IF NOT EXISTS restaurant_settings",
@@ -57,4 +62,4 @@ if (failures.length) {
   console.error("Database schema guard failed:\\n" + failures.join("\\n"));
   process.exit(1);
 }
-console.log("Database schema guard passed: tenant-scoped retail, payment and restaurant relationships are present.");
+console.log("Database schema guard passed: tenant-scoped data, payment, restaurant and password MFA schema are present.");
