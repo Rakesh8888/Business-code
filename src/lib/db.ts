@@ -1,7 +1,6 @@
 import postgres from 'postgres';
 
 function getConnectionString() {
-  // Hyperdrive ఇస్తే దాన్నే వాడు, లేకపోతే DATABASE_URL వాడు
   const hyperdrive = (globalThis as any).HYPERDRIVE;
   if (hyperdrive?.connectionString) {
     return hyperdrive.connectionString;
@@ -11,9 +10,10 @@ function getConnectionString() {
 
 const connectionString = getConnectionString();
 
-export const sql = postgres(connectionString, {
+export const db = postgres(connectionString, {
   prepare: false,
-  max: 1
+  max: 1,
 });
 
-export default sql;
+export const sql = db;
+export default db;
