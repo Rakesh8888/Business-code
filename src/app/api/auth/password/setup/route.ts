@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { currentSession } from "@/lib/session";
+import { currentSession, createSession } from "@/lib/session";
 import { hashPassword } from "@/lib/password";
 
 export const runtime = "nodejs";
@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
       RETURNING id
     `;
     if (!updated.length) return NextResponse.json({ error: "Password is already set for this account. Contact the owner to reset it." }, { status: 409 });
-    await (await import("@/lib/session")).createSession({ id: session.userId, tenantId: session.tenantId, role: session.role });
+    await createSession({ id: session.userId, tenantId: session.tenantId, role: session.role });
     return NextResponse.json({ success: true, message: "Password created. Next login requires password and WhatsApp OTP." });
   } catch {
     return NextResponse.json({ error: "Could not save password. Please try again." }, { status: 500 });
