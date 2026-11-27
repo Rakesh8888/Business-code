@@ -20,8 +20,8 @@ export async function verifyTurnstile(token: unknown, request: NextRequest): Pro
       cache: "no-store"
     });
     if (!response.ok) return { configured: true, success: false };
-    const result = await response.json() as { success?: boolean };
-    return { configured: true, success: result.success === true };
+    const result = await response.json() as { success?: boolean; action?: string };
+    return { configured: true, success: result.success === true && result.action === "login" };
   } catch {
     return { configured: true, success: false };
   }
