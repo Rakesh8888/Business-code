@@ -1,17 +1,56 @@
-import {NextRequest,NextResponse} from "next/server";
-import {db} from "@/lib/db";
-import {requireSession} from "@/lib/http";
-export const runtime="nodejs";
-export async function GET(request:NextRequest){
- const {session,response}=await requireSession();if(response)return response;
- const rows=await db()`SELECT id,category,amount,note,spent_on,created_at FROM expenses WHERE tenant_id=${session!.tenantId} ORDER BY spent_on DESC,created_at DESC LIMIT 200`;
- return NextResponse.json({expenses:rows});
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { requireSession } from "@/lib/http";
+
+export const runtime = "nodejs";
+
+const managementRoles = ["owner", "admin", "manager"];
+
+export async function GET() {
+  const { session, response } = await requireSession();
+  if (response) return response;
+  if (!managementRoles.includes(session!.role)) {
+    return NextResponse.json({ error: "Permission denied." }, { status: 403 });
+  }
+
+  const rows = await db()`
+    SELECT id, category, amount, note, spent_on, created_at
+    FROM expenses
+    WHERE tenant_id = ${session!.tenantId}
+    ORDER BY spent_on DESC, created_at DESC
+    LIMIT 200
+  `;
+  return NextResponse.json({ expenses: rows });
 }
-export async function POST(request:NextRequest){
- const {session,response}=await requireSession();if(response)return response;
- if(!["owner","admin","manager"].includes(session!.role))return NextResponse.json({error:"Permission denied."},{status:403});
- const b=await request.json(),category=String(b.category||"").trim(),amount=Number(b.amount);
- if(!category||!Number.isFinite(amount)||amount<=0)return NextResponse.json({error:"Enter expense category and a positive amount."},{status:400});
- const rows=await db()`INSERT INTO expenses(tenant_id,category,amount,note,spent_on) VALUES(${session!.tenantId},${category},${amount},${b.note||null},${b.spentOn||new Date().toISOString().slice(0,10)}) RETURNING id,category,amount,spent_on`;
- return NextResponse.json({expense:rows[0]},{status:201});
+
+export async function POST(request: NextRequest) {
+  const { session, response } = await requireSession();
+  if (response) return response;
+  if (!managementRoles.includes(session!.role)) {
+    return NextResponse.json({ error: "Permission denied." }, { status: 403 });
+  }
+
+  try {
+    const body = await request.json();
+    const category = String(body.category || "").trim();
+    const amount = Number(body.amount);
+    if (!category || category.length > 120 || !Number.isFinite(amount) || amount <= 0 || amount > 1000000000) {
+      return NextResponse.json({ error: "Enter a valid expense category and positive amount." }, { status: 400 });
+    }
+
+    const spentOn = body.spentOn ? String(body.spentOn) : new Date().toISOString().slice(0, 10);
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(spentOn)) {
+      return NextResponse.json({ error: "Enter a valid expense date." }, { status: 400 });
+    }
+
+    const note = body.note == null ? null : String(body.note).trim().slice(0, 1000);
+    const rows = await db()`
+      INSERT INTO expenses(tenant_id, category, amount, note, spent_on)
+      VALUES (${session!.tenantId}, ${category}, ${amount}, ${note}, ${spentOn}::date)
+      RETURNING id, category, amount, spent_on
+    `;
+    return NextResponse.json({ expense: rows[0] }, { status: 201 });
+  } catch {
+    return NextResponse.json({ error: "Could not save expense. Check the supplied details." }, { status: 400 });
+  }
 }
