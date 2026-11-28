@@ -4,7 +4,7 @@ import { requireSession } from "@/lib/http";
 export const runtime = "nodejs";
 export async function GET() {
   const { session, response } = await requireSession(); if (response) return response;
-  const rows = await db()`SELECT id, sku, barcode, name, category, unit, purchase_price, selling_price, tax_rate, stock, reorder_level, expiry_date FROM products WHERE tenant_id = ${session!.tenantId} AND active = true ORDER BY name`;
+  const rows = await db()`SELECT id, sku, barcode, name, category, unit, selling_price, tax_rate, stock, reorder_level, expiry_date FROM products WHERE tenant_id = ${session!.tenantId} AND active = true ORDER BY name`;
   return NextResponse.json({ products: rows });
 }
 export async function POST(request: NextRequest) {
