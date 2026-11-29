@@ -34,9 +34,11 @@ Required Worker secrets (set through Cloudflare's encrypted secret interface):
   - `WHATSAPP_OTP_TEMPLATE`
 - `TURNSTILE_SECRET_KEY`: secret key matching the test/public Turnstile site key.
 
-Required build-time variable:
+Required Worker variable (public site key; it is safe to expose in browser code):
 
 - `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
+
+The app now reads this key at request time through `/api/config/turnstile`; it does not need to be supplied as a GitHub Actions build variable. Keep `TURNSTILE_SECRET_KEY` as an encrypted Worker secret.
 
 The Hyperdrive binding name must be exactly `HYPERDRIVE`. Keep the test database and test Worker isolated from production.
 
