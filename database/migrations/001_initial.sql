@@ -82,6 +82,7 @@ CREATE TABLE IF NOT EXISTS sales (
   FOREIGN KEY (customer_id, tenant_id) REFERENCES customers(id, tenant_id),
   FOREIGN KEY (created_by, tenant_id) REFERENCES users(id, tenant_id)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS sales_id_tenant_unique_idx ON sales(id, tenant_id);
 CREATE TABLE IF NOT EXISTS sale_items (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,

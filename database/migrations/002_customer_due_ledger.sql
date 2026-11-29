@@ -1,6 +1,5 @@
 -- Customer due ledger and payment receipts.
 -- Apply after 001_initial.sql on the same dedicated database.
-CREATE UNIQUE INDEX IF NOT EXISTS sales_id_tenant_unique_idx ON sales(id, tenant_id);
 CREATE TABLE IF NOT EXISTS sale_payments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
