@@ -1,9 +1,10 @@
 import { NextRequest } from "next/server";
+import { getServerEnv } from "@/lib/server-env";
 
 type TurnstileResult = { configured: boolean; success: boolean };
 
 export async function verifyTurnstile(token: unknown, request: NextRequest): Promise<TurnstileResult> {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
+  const secret = getServerEnv("TURNSTILE_SECRET_KEY");
   if (!secret) return { configured: false, success: false };
   if (typeof token !== "string" || token.length < 1 || token.length > 2048) {
     return { configured: true, success: false };

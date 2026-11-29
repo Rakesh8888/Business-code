@@ -1,8 +1,9 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { getServerEnv } from "@/lib/server-env";
 const cookieName = "siva_erp_session";
 function secret() {
-  const value = process.env.SESSION_SECRET;
+  const value = getServerEnv("SESSION_SECRET");
   if (!value || value.length < 32) throw new Error("SESSION_SECRET must be set to a random value of at least 32 characters.");
   return new TextEncoder().encode(value);
 }

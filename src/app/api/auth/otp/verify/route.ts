@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerEnv } from "@/lib/server-env";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { TransactionSql } from "postgres";
 import { db } from "@/lib/db";
@@ -23,8 +24,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Enter a valid mobile number and 6-digit OTP." }, { status: 400 });
     }
 
-    const tenantId = process.env.DEFAULT_TENANT_ID;
-    const otpHashSecret = process.env.OTP_HASH_SECRET;
+    const tenantId = getServerEnv("DEFAULT_TENANT_ID");
+    const otpHashSecret = getServerEnv("OTP_HASH_SECRET");
     if (!tenantId) return NextResponse.json({ error: "ERP setup is incomplete." }, { status: 503 });
     if (!otpHashSecret || otpHashSecret.length < 32) {
       return NextResponse.json({ error: "Secure OTP configuration is incomplete. Ask the admin to configure OTP_HASH_SECRET." }, { status: 503 });

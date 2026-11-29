@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerEnv } from "@/lib/server-env";
 import { randomInt, createHash } from "node:crypto";
 import type { TransactionSql } from "postgres";
 import { db } from "@/lib/db";
@@ -21,11 +22,11 @@ export async function POST(request: NextRequest) {
     const password = typeof body.password === "string" ? body.password : "";
     if (!phone) return NextResponse.json({ error: "Enter mobile number with country code, e.g. +919876543210." }, { status: 400 });
 
-    const tenantId = process.env.DEFAULT_TENANT_ID;
-    const otpHashSecret = process.env.OTP_HASH_SECRET;
-    const token = process.env.WHATSAPP_ACCESS_TOKEN;
-    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-    const template = process.env.WHATSAPP_OTP_TEMPLATE;
+    const tenantId = getServerEnv("DEFAULT_TENANT_ID");
+    const otpHashSecret = getServerEnv("OTP_HASH_SECRET");
+    const token = getServerEnv("WHATSAPP_ACCESS_TOKEN");
+    const phoneNumberId = getServerEnv("WHATSAPP_PHONE_NUMBER_ID");
+    const template = getServerEnv("WHATSAPP_OTP_TEMPLATE");
     if (!tenantId) return NextResponse.json({ error: "ERP setup is incomplete." }, { status: 503 });
     if (!otpHashSecret || otpHashSecret.length < 32) {
       return NextResponse.json({ error: "Secure OTP configuration is incomplete. Admin must set OTP_HASH_SECRET to a random value of at least 32 characters." }, { status: 503 });
@@ -118,7 +119,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "OTP request limit reached. Try again later." }, { status: 429 });
     }
 
-    const graphVersion = process.env.WHATSAPP_GRAPH_VERSION || "v27.0";
+    const graphVersion = getServerEnv("WHATSAPP_GRAPH_VERSION") || "v27.0";
     let response: Response;
     try {
       response = await fetch(`https://graph.facebook.com/${graphVersion}/${phoneNumberId}/messages`, {
@@ -130,7 +131,7 @@ export async function POST(request: NextRequest) {
           type: "template",
           template: {
             name: template,
-            language: { code: process.env.WHATSAPP_OTP_LANGUAGE || "en_US" },
+            language: { code: getServerEnv("WHATSAPP_OTP_LANGUAGE") || "en_US" },
             components: [
               { type: "body", parameters: [{ type: "text", text: otp }] },
               { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: otp }] }

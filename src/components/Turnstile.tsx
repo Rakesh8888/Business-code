@@ -26,33 +26,49 @@ export default function Turnstile({ onVerify, resetKey }: { onVerify: (token: st
   useEffect(() => {
     let widgetId: string | undefined;
     let cancelled = false;
-    const render = () => {
-      if (cancelled || !window.turnstile || !container.current || widgetId) return;
-      const sitekey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-      if (!sitekey) return;
-      widgetId = window.turnstile.render(container.current, {
-        sitekey,
-        action: "login",
-        theme: "auto",
-        callback: token => callback.current(token),
-        "expired-callback": () => callback.current(""),
-        "error-callback": () => callback.current("")
-      });
+
+    const render = async () => {
+      try {
+        const configResponse = await fetch("/api/config/turnstile", { cache: "no-store" });
+        if (!configResponse.ok) return;
+        const config = await configResponse.json() as { siteKey?: string };
+        if (cancelled || !config.siteKey || !container.current) return;
+
+        const mount = () => {
+          if (cancelled || !window.turnstile || !container.current || widgetId) return;
+          widgetId = window.turnstile.render(container.current, {
+            sitekey: config.siteKey!,
+            action: "login",
+            theme: "auto",
+            callback: token => callback.current(token),
+            "expired-callback": () => callback.current(""),
+            "error-callback": () => callback.current("")
+          });
+        };
+
+        if (window.turnstile) {
+          mount();
+          return;
+        }
+
+        const existing = document.querySelector<HTMLScriptElement>('script[data-turnstile="true"]');
+        if (existing) {
+          existing.addEventListener("load", mount, { once: true });
+        } else {
+          const script = document.createElement("script");
+          script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+          script.async = true;
+          script.defer = true;
+          script.dataset.turnstile = "true";
+          script.addEventListener("load", mount, { once: true });
+          document.head.appendChild(script);
+        }
+      } catch {
+        callback.current("");
+      }
     };
 
-    const existing = document.querySelector<HTMLScriptElement>('script[data-turnstile="true"]');
-    if (window.turnstile) render();
-    else if (existing) existing.addEventListener("load", render, { once: true });
-    else {
-      const script = document.createElement("script");
-      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-      script.async = true;
-      script.defer = true;
-      script.dataset.turnstile = "true";
-      script.addEventListener("load", render, { once: true });
-      document.head.appendChild(script);
-    }
-
+    void render();
     return () => {
       cancelled = true;
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);

@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { getServerEnv } from "@/lib/server-env";
 
 type SqlClient = ReturnType<typeof postgres>;
 type HyperdriveBinding = { connectionString?: string };
@@ -18,7 +19,7 @@ function getConnectionString() {
     // Local development does not have a Workers request context.
   }
 
-  const url = process.env.DATABASE_URL;
+  const url = getServerEnv("DATABASE_URL");
   if (!url) {
     throw new Error("Database is not configured. Bind Cloudflare Hyperdrive or set DATABASE_URL for local development.");
   }
@@ -59,7 +60,7 @@ export function db() {
 }
 
 export function getTenantId() {
-  const id = process.env.DEFAULT_TENANT_ID;
+  const id = getServerEnv("DEFAULT_TENANT_ID");
   if (!id) throw new Error("DEFAULT_TENANT_ID is not configured.");
   return id;
 }
