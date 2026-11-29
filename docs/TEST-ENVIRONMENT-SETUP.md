@@ -1,59 +1,53 @@
-# SIVA ERP — safe test environment setup
+# SIVA ERP — isolated test environment
 
-This guide is for the isolated `cloudflare-migration-test` branch and the test Worker only. Do not use the production database, production Worker, or production secrets.
+This guide describes the existing isolated test resources. It does not instruct you to create another Neon project or database.
 
-## Recommended low-cost test architecture
+## Existing test resources
+- GitHub repository: private `Rakesh8888/Business-code`
+- Test branch: `cloudflare-migration-test`
+- Neon project: `flat-wave-81453268` (Free plan)
+- Neon branch: `siva-erp-test` (`br-still-flower-be1rf189`)
+- Database: `neondb`
+- Cloudflare test Worker name: `siva-billing-erp-test`
 
-- PostgreSQL: create a dedicated Neon test project/database (never reuse a personal or production database).
-- Cloudflare: create a Hyperdrive configuration pointing only to that test database.
-- Worker: use the existing `siva-billing-erp-test` Worker name.
-- CAPTCHA: Cloudflare Turnstile test site key/secret for non-production testing; replace with the site's real keys before public launch.
-- OTP: keep WhatsApp OTP disabled until a WhatsApp Business Platform sender and approved authentication template are available. Never replace OTP with a fixed or predictable code in a deployed environment.
+Do not use the production Worker or production database for these tests.
 
-## Database setup order
+## Database status
+Migrations 001–005 have been applied successfully to the existing `siva-erp-test` branch. The branch contains inherited Neon Auth system tables plus the ERP tables in the `public` schema.
 
-Apply these files in numeric order to the dedicated empty test database only:
+The source migration order has been corrected so the composite unique index on `sales(id, tenant_id)` is created in migration 001 before dependent `sale_items` foreign keys. Migration 002 no longer creates that index a second time.
 
-1. `database/migrations/001_initial.sql`
-2. `database/migrations/002_customer_due_ledger.sql`
-3. `database/migrations/003_mobile_whatsapp_otp.sql`
-4. `database/migrations/004_restaurant_core.sql`
-5. `database/migrations/005_password_mfa.sql`
+## Cloudflare test Worker configuration
+The Worker configuration file is `wrangler.jsonc`; it names the test Worker `siva-billing-erp-test`.
 
-After migration, configure the Cloudflare Hyperdrive binding named `HYPERDRIVE` on the test Worker. Do not paste database URLs into GitHub files, chat, issues, or logs.
+Required:
+- Hyperdrive binding named exactly `HYPERDRIVE`, connected only to the Neon `siva-erp-test` branch.
+- Worker variable `DEFAULT_TENANT_ID`: UUID for the test tenant.
+- Worker secret `SESSION_SECRET`: strong random secret.
+- Worker secret `OTP_HASH_SECRET`: separate strong random secret.
+- Worker secret `TURNSTILE_SECRET_KEY`: matching the Turnstile Site Key configured for the test host.
+- Worker variable `NEXT_PUBLIC_TURNSTILE_SITE_KEY`: public Turnstile site key.
 
-## Test Worker configuration
+WhatsApp OTP remains inactive until a Meta WhatsApp Business sender, approved Authentication template, and the required provider credentials are configured. Do not substitute a fixed OTP in a deployed environment.
 
-Required Worker secrets (set through Cloudflare's encrypted secret interface):
+Never paste secret values into chat, GitHub files, issues, or logs.
 
-- `DEFAULT_TENANT_ID`: UUID of the test tenant created in the test database.
-- `OTP_HASH_SECRET`: random secret with at least 32 characters.
-- WhatsApp provider secrets only when the approved provider is ready:
-  - `WHATSAPP_ACCESS_TOKEN`
-  - `WHATSAPP_PHONE_NUMBER_ID`
-  - `WHATSAPP_OTP_TEMPLATE`
-- `TURNSTILE_SECRET_KEY`: secret key matching the test/public Turnstile site key.
+## Verification gates
+1. GitHub Actions schema check, TypeScript check and Cloudflare build pass on the corrected commit.
+2. Test Worker is deployed with the test Hyperdrive binding.
+3. `/api/health` returns HTTP 200 with database connected.
+4. A test tenant and owner account are created in the test database.
+5. Login, CAPTCHA rejection, OTP expiry/replay/attempt limits, logout and session expiry are tested.
+6. Tenant A cannot read or change Tenant B's customers, products, sales, payments, expenses, reports or restaurant data.
+7. Purchase → stock → sale → partial payment → due ledger → expense → report is tested end to end.
+8. Restaurant booking, reservation overlap, order, kitchen ticket and table-session flows are tested separately.
+9. Security, backup and restore checks are completed before any production rollout.
 
-Required Worker variable (public site key; it is safe to expose in browser code):
+## Known blockers
+- The Cloudflare test Worker has not yet been created/deployed.
+- Hyperdrive has not yet been bound to the test Worker.
+- A test tenant and owner account have not yet been created.
+- The app has not yet been tested against the live test Worker.
+- WhatsApp OTP cannot be verified until Meta Business credentials/template are available.
 
-- `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
-
-The app now reads this key at request time through `/api/config/turnstile`; it does not need to be supplied as a GitHub Actions build variable. Keep `TURNSTILE_SECRET_KEY` as an encrypted Worker secret.
-
-The Hyperdrive binding name must be exactly `HYPERDRIVE`. Keep the test database and test Worker isolated from production.
-
-## Verification gates before merge
-
-1. GitHub Actions schema validation, TypeScript check, and Cloudflare build pass.
-2. Test Worker deploys with the test Hyperdrive binding.
-3. `/api/health` reports database connected.
-4. Apply migrations to the test database and create one test tenant plus owner account.
-5. Verify tenant A cannot read or change tenant B's customers, products, sales, payments, expenses, reports, or restaurant data.
-6. Test password setup, password lockout, OTP expiry/replay/rate limits, CAPTCHA rejection, logout, and session expiry.
-7. Run complete purchase → stock → sale → partial payment → due ledger → expense → report workflow.
-8. Run restaurant booking/hold/payment-verification/KOT/table-session tests separately.
-9. Only after all gates pass should a separate production rollout be planned and explicitly approved.
-
-## Current known boundary
-
-GitHub Actions build success proves that the code compiles and schema guard runs. It does not prove that a real database is connected, that WhatsApp sends OTPs, or that the Worker is deployed. Do not mark the ERP production-ready until the end-to-end gates above pass.
+A passing GitHub Actions build validates source compilation and schema guards only. It does not prove live database connectivity, CAPTCHA, OTP delivery or real billing workflows.

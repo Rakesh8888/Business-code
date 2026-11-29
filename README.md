@@ -1,38 +1,50 @@
-# SIVA ERP BUILD
+# SIVA Billing ERP
 
-Private source repository for Siva's own billing and inventory ERP instance.
+Private source repository for Siva Billing ERP.
+
+## Current architecture
+- Next.js 15, React 19, TypeScript.
+- Cloudflare Workers deployment through OpenNext.
+- Neon PostgreSQL database through a Cloudflare Hyperdrive binding named `HYPERDRIVE`.
+- Tenant-scoped PostgreSQL schema.
+- Cloudflare Turnstile CAPTCHA.
+- WhatsApp OTP integration is prepared in source but requires an approved Meta WhatsApp Business sender/template and secrets.
 
 ## Implemented in source
-- Next.js 15, React 19 and TypeScript responsive interface.
-- Email/password login with PBKDF2 password hashes and signed HttpOnly session cookies.
-- PostgreSQL data layer and tenant-scoped records.
+- Responsive billing interface.
 - Product, customer and supplier APIs.
-- Purchase entry with transactional stock increases.
-- Billing/sales with server-side price/tax calculation and transactional stock decreases.
-- Customer-linked paid, partial and due sales.
-- Customer Due Ledger screen with outstanding balances, payment collection and payment history.
-- Payment API validates tenant ownership, locks the bill and prevents overpayment.
-- Expense entry and date-based sales summary reporting.
-- Initial and due-ledger database migrations, plus first-owner setup script.
-- GitHub Actions schema, TypeScript and production-build checks.
+- Purchase entry and transactional stock increases.
+- Sales/billing with server-side price/tax calculation and transactional stock decreases.
+- Paid, partial and due sales.
+- Customer due ledger, payment receipts and payment history.
+- Expense entry and date-based sales summary.
+- WhatsApp OTP challenge schema and password lockout fields.
+- Restaurant POS schema foundation (tables, reservations, menu, orders, kitchen tickets, waiter calls and payment records).
+- Runtime Cloudflare environment variable/secret reads.
+- Turnstile runtime public-key configuration endpoint.
+- GitHub Actions schema, TypeScript and Cloudflare build checks.
 
-## Deployment status
-- Vercel project is linked to this private GitHub repository.
-- Production deployment build succeeded and the sign-in page responds with HTTP 200.
-- The database health endpoint currently returns HTTP 503 because PostgreSQL has not yet been provisioned and connected.
-- A sensitive `SESSION_SECRET` has been added to the Vercel project. `DATABASE_URL` and `DEFAULT_TENANT_ID` are still missing.
-- This is a deployed setup preview, **not a usable or production-ready billing system**. Do not enter real customer or transaction data yet.
+## Test environment
+- Git branch: `cloudflare-migration-test`
+- Neon project: existing Free project `flat-wave-81453268`
+- Neon test branch: `siva-erp-test` (`br-still-flower-be1rf189`)
+- Cloudflare test Worker name configured in `wrangler.jsonc`: `siva-billing-erp-test`
+- Production branch `main` and production Worker are not part of this test setup.
 
-Deployment: https://siva-billing-erp.vercel.app
+## Current verified boundary
+- Migrations 001–005 have been applied to the Neon `siva-erp-test` branch.
+- The test database contains the ERP tables and inherited Neon Auth tables.
+- The migration ordering issue for the sales composite unique index has been corrected in source.
+- The latest GitHub Actions run must pass after the source correction before code is considered build-verified.
+- No test Cloudflare Worker deployment or Hyperdrive binding has been completed.
+- No test tenant or owner account has been created.
+- Live database health, CAPTCHA, WhatsApp OTP delivery, billing workflows, restaurant workflows and cross-tenant isolation have not yet been end-to-end tested.
 
-## Required to activate billing
-1. Provision a dedicated PostgreSQL database.
-2. Apply `database/migrations/001_initial.sql` and then `002_customer_due_ledger.sql`.
-3. Create the Siva tenant and set its returned UUID as `DEFAULT_TENANT_ID`.
-4. Add `DATABASE_URL` and `DEFAULT_TENANT_ID` as server-only Vercel environment variables, then redeploy.
-5. Create the owner account using `scripts/create-owner.mjs` from a trusted secure environment.
-6. Verify `/api/health` returns HTTP 200 and complete the real database workflow tests.
+## Do not use for live transactions yet
+A successful schema/build check does not prove production readiness. Do not enter real customer or transaction data until the test Worker is deployed, health checks pass, owner login is verified, workflow tests are completed, and backups/security controls are checked.
 
-Read `docs/DEPLOYMENT-SETUP.md` before database setup. API details are in `docs/API-REFERENCE.md`.
-
-Never commit real credentials, customer records or production database URLs. Apply migrations only to a new, dedicated database. Never run them against an existing database containing important data.
+## Safety
+- Keep this repository private.
+- Never commit database URLs, API tokens, Turnstile secrets, OTP secrets, or customer data.
+- Keep all testing on `cloudflare-migration-test`, `siva-erp-test`, and the dedicated test Worker.
+- Do not merge the draft PR or change `main` without explicit approval.

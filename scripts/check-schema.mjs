@@ -56,6 +56,11 @@ for (const [label, source, required] of checks) {
     if (!source.includes(fragment)) failures.push(label + ": missing " + fragment);
   }
 }
+if (!initial.includes("CREATE UNIQUE INDEX IF NOT EXISTS sales_id_tenant_unique_idx ON sales(id, tenant_id);")) failures.push("initial schema: sales composite unique index missing");
+const salesIndexPos = initial.indexOf("CREATE UNIQUE INDEX IF NOT EXISTS sales_id_tenant_unique_idx ON sales(id, tenant_id);");
+const saleItemsPos = initial.indexOf("CREATE TABLE IF NOT EXISTS sale_items");
+if (salesIndexPos < 0 || saleItemsPos < 0 || salesIndexPos > saleItemsPos) failures.push("initial schema: sales composite unique index must precede sale_items");
+if (ledger.includes("CREATE UNIQUE INDEX IF NOT EXISTS sales_id_tenant_unique_idx")) failures.push("customer due ledger: sales composite index must not be duplicated");
 if (ledger.includes("FOREIGN KEY (sale_id) REFERENCES sales(id)")) failures.push("customer due ledger: unsafe single-column sale foreign key found");
 if (initial.includes("purchase_id uuid NOT NULL REFERENCES purchases(id)")) failures.push("initial schema: unsafe single-column purchase foreign key found");
 if (failures.length) {
