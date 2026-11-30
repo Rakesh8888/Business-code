@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db, getTenantId } from "@/lib/db";
+import { db } from "@/lib/db";
 import { getServerEnv } from "@/lib/server-env";
 
 export const runtime = "nodejs";
@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
   try { payload = JSON.parse(raw); } catch { return NextResponse.json({ error: "Invalid JSON." }, { status: 400 }); }
 
   const expectedPhoneId = getServerEnv("WHATSAPP_PHONE_NUMBER_ID");
-  const tenantId = getTenantId();
+  const defaultTenantId = getServerEnv("DEFAULT_TENANT_ID");
   const sql = db();
   let processed = 0;
   let ignored = 0;
@@ -49,7 +49,11 @@ export async function POST(request: NextRequest) {
   for (const entry of payload.entry || []) {
     for (const change of entry.changes || []) {
       const value = change.value || {};
-      if (expectedPhoneId && value.metadata?.phone_number_id !== expectedPhoneId) continue;
+      const phoneNumberId = String(value.metadata?.phone_number_id || "");
+      if (!phoneNumberId) continue;
+      const mapped = await sql.unsafe("SELECT tenant_id FROM whatsapp_business_accounts WHERE phone_number_id=$1 AND active=true LIMIT 1", [phoneNumberId]);
+      const tenantId = mapped[0]?.tenant_id || (defaultTenantId && expectedPhoneId === phoneNumberId ? defaultTenantId : null);
+      if (!tenantId) continue;
       for (const message of value.messages || []) {
         const phone = normalizePhone(String(message.from || ""));
         const messageId = String(message.id || "");
