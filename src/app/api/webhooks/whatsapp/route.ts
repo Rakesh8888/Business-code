@@ -61,31 +61,34 @@ export async function POST(request: NextRequest) {
         const body = String(message.text?.body || "").trim();
         const command = body.toUpperCase().replace(/\s+/g, " ");
         const isStop = stopWords.has(command);
-        const inserted = await sql.unsafe(
-          "INSERT INTO whatsapp_inbound_messages(tenant_id,provider_message_id,phone_e164,message_type,command) VALUES($1,$2,$3,$4,$5) ON CONFLICT(tenant_id,provider_message_id) DO NOTHING RETURNING id",
-          [tenantId, messageId, phone, String(message.type || "unknown"), isStop ? "STOP" : null]
-        );
-        if (!inserted.length) { ignored++; continue; }
-
-        if (isStop) {
-          const current = await sql.unsafe(
-            "SELECT customer_id FROM customer_messaging_preferences WHERE tenant_id=$1 AND phone_e164=$2",
-            [tenantId, phone]
+        const didProcess = await sql.begin(async (tx) => {
+          const inserted = await tx.unsafe(
+            "INSERT INTO whatsapp_inbound_messages(tenant_id,provider_message_id,phone_e164,message_type,command) VALUES($1,$2,$3,$4,$5) ON CONFLICT(tenant_id,provider_message_id) DO NOTHING RETURNING id",
+            [tenantId, messageId, phone, String(message.type || "unknown"), isStop ? "STOP" : null]
           );
-          const customerId = current[0]?.customer_id || null;
-          await sql.unsafe(
-            "INSERT INTO customer_messaging_preferences(tenant_id,customer_id,phone_e164,whatsapp_marketing_consent,marketing_opted_out_at,consent_source) VALUES($1,$2,$3,false,now(),'whatsapp_stop') ON CONFLICT(tenant_id,phone_e164) DO UPDATE SET whatsapp_marketing_consent=false,marketing_opted_out_at=now(),consent_source='whatsapp_stop',updated_at=now()",
-            [tenantId, customerId, phone]
-          );
-          await sql.unsafe(
-            "INSERT INTO marketing_suppression_list(tenant_id,phone_e164,reason,source) VALUES($1,$2,'STOP','whatsapp') ON CONFLICT(tenant_id,phone_e164) DO UPDATE SET reason='STOP',source='whatsapp',created_at=now()",
-            [tenantId, phone]
-          );
-          await sql.unsafe(
-            "INSERT INTO customer_consent_events(tenant_id,customer_id,phone_e164,purpose,action,source,provider_message_id) VALUES($1,$2,$3,'whatsapp_marketing','revoked','whatsapp_stop',$4)",
-            [tenantId, customerId, phone, messageId]
-          );
-        }
+          if (!inserted.length) return false;
+          if (isStop) {
+            const current = await tx.unsafe(
+              "SELECT customer_id FROM customer_messaging_preferences WHERE tenant_id=$1 AND phone_e164=$2",
+              [tenantId, phone]
+            );
+            const customerId = current[0]?.customer_id || null;
+            await tx.unsafe(
+              "INSERT INTO customer_messaging_preferences(tenant_id,customer_id,phone_e164,whatsapp_marketing_consent,marketing_opted_out_at,consent_source) VALUES($1,$2,$3,false,now(),'whatsapp_stop') ON CONFLICT(tenant_id,phone_e164) DO UPDATE SET whatsapp_marketing_consent=false,marketing_opted_out_at=now(),consent_source='whatsapp_stop',updated_at=now()",
+              [tenantId, customerId, phone]
+            );
+            await tx.unsafe(
+              "INSERT INTO marketing_suppression_list(tenant_id,phone_e164,reason,source) VALUES($1,$2,'STOP','whatsapp') ON CONFLICT(tenant_id,phone_e164) DO UPDATE SET reason='STOP',source='whatsapp',created_at=now()",
+              [tenantId, phone]
+            );
+            await tx.unsafe(
+              "INSERT INTO customer_consent_events(tenant_id,customer_id,phone_e164,purpose,action,source,provider_message_id) VALUES($1,$2,$3,'whatsapp_marketing','revoked','whatsapp_stop',$4)",
+              [tenantId, customerId, phone, messageId]
+            );
+          }
+          return true;
+        });
+        if (!didProcess) { ignored++; continue; }
         processed++;
       }
     }
