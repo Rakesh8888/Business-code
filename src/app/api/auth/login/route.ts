@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
 
     const email = String(body.email ?? "").trim().toLowerCase();
     const password = typeof body.password === "string" ? body.password : "";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || password.length < 1 || password.length > 128) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || password.length < 10 || password.length > 128) {
       return NextResponse.json({ error: "Enter a valid email address and password." }, { status: 400 });
     }
 
