@@ -1,4 +1,65 @@
-import { NextResponse } from "next/server";
-export async function POST() {
-  return NextResponse.json({ error: "Password and email login are disabled. Sign in using WhatsApp OTP." }, { status: 410 });
+import { NextRequest, NextResponse } from "next/server";
+import type { TransactionSql } from "postgres";
+import { db } from "@/lib/db";
+import { getServerEnv } from "@/lib/server-env";
+import { verifyTurnstile } from "@/lib/turnstile";
+import { verifyPassword } from "@/lib/password";
+import { createSession } from "@/lib/session";
+
+export const runtime = "nodejs";
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const captcha = await verifyTurnstile(body.captchaToken, request);
+    if (!captcha.configured) return NextResponse.json({ error: "Security verification is not configured." }, { status: 503 });
+    if (!captcha.success) return NextResponse.json({ error: "Security verification failed. Please try again." }, { status: 403 });
+
+    const tenantId = getServerEnv("DEFAULT_TENANT_ID");
+    if (!tenantId) return NextResponse.json({ error: "ERP setup is incomplete." }, { status: 503 });
+
+    const email = String(body.email ?? "").trim().toLowerCase();
+    const password = typeof body.password === "string" ? body.password : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || password.length < 1 || password.length > 128) {
+      return NextResponse.json({ error: "Enter a valid email address and password." }, { status: 400 });
+    }
+
+    const outcome = await db().begin(async (tx: TransactionSql) => {
+      const rows = await tx`
+        SELECT id, tenant_id, role, password_hash, password_failed_attempts, password_locked_until
+        FROM users
+        WHERE tenant_id = ${tenantId} AND lower(email) = ${email} AND active = true
+        LIMIT 1 FOR UPDATE
+      `;
+      const user = rows[0];
+      if (!user) return { kind: "invalid" as const };
+      if (user.password_locked_until && new Date(String(user.password_locked_until)).getTime() > Date.now()) {
+        return { kind: "locked" as const };
+      }
+      if (!user.password_hash) return { kind: "invalid" as const };
+
+      const valid = await verifyPassword(password, String(user.password_hash));
+      if (!valid) {
+        const updated = await tx`
+          UPDATE users
+          SET password_failed_attempts = LEAST(password_failed_attempts + 1, 5),
+              password_locked_until = CASE WHEN password_failed_attempts + 1 >= 5 THEN now() + interval '15 minutes' ELSE password_locked_until END
+          WHERE id = ${user.id}
+          RETURNING password_failed_attempts
+        `;
+        return { kind: Number(updated[0]?.password_failed_attempts ?? 0) >= 5 ? "locked" as const : "invalid" as const };
+      }
+
+      await tx`UPDATE users SET password_failed_attempts = 0, password_locked_until = NULL WHERE id = ${user.id}`;
+      return { kind: "success" as const, user: { id: String(user.id), tenantId: String(user.tenant_id), role: String(user.role) } };
+    });
+
+    if (outcome.kind === "locked") return NextResponse.json({ error: "Too many incorrect login attempts. Try again after 15 minutes." }, { status: 429 });
+    if (outcome.kind !== "success") return NextResponse.json({ error: "Email or password is incorrect, or the account is inactive." }, { status: 401 });
+
+    await createSession(outcome.user);
+    return NextResponse.json({ success: true, role: outcome.user.role });
+  } catch {
+    return NextResponse.json({ error: "Unable to sign in. Please try again." }, { status: 500 });
+  }
 }
