@@ -4,8 +4,8 @@ import { db } from "@/lib/db";
  * Server-side gate required immediately before every WhatsApp promotional send.
  * A positive POS checkbox alone is not enough if a STOP suppression exists.
  */
-export async function canSendWhatsAppBill(tenantId: string, phoneE164: string): Promise<boolean> {
-  const rows = await db().unsafe("SELECT 1 FROM customer_messaging_preferences WHERE tenant_id=$1 AND phone_e164=$2 AND whatsapp_bill_consent=true LIMIT 1", [tenantId, phoneE164]);
+export async function canSendWhatsAppBill(tenantId: string, phoneE164: string, saleId: string): Promise<boolean> {
+  const rows = await db().unsafe("SELECT 1 FROM customer_consent_events WHERE tenant_id=$1 AND phone_e164=$2 AND sale_id=$3 AND purpose='whatsapp_bill' AND action='granted' LIMIT 1", [tenantId, phoneE164, saleId]);
   return rows.length === 1;
 }
 
