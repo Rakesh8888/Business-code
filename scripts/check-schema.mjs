@@ -5,6 +5,7 @@ const ledger = readFileSync(new URL("../database/migrations/002_customer_due_led
 const otp = readFileSync(new URL("../database/migrations/003_mobile_whatsapp_otp.sql", import.meta.url), "utf8");
 const restaurant = readFileSync(new URL("../database/migrations/004_restaurant_core.sql", import.meta.url), "utf8");
 const password = readFileSync(new URL("../database/migrations/005_password_mfa.sql", import.meta.url), "utf8");
+const messaging = readFileSync(new URL("../database/migrations/006_customer_messaging_consent.sql", import.meta.url), "utf8");
 const checks = [
   ["initial schema", initial, [
     "UNIQUE (id, tenant_id)",
@@ -30,6 +31,13 @@ const checks = [
     "expires_at timestamptz NOT NULL",
     "attempts integer NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 3)",
     "locked_until timestamptz",
+  ]],
+  ["customer messaging consent", messaging, [
+    "CREATE TABLE IF NOT EXISTS customer_messaging_preferences",
+    "CREATE TABLE IF NOT EXISTS customer_consent_events",
+    "CREATE TABLE IF NOT EXISTS marketing_suppression_list",
+    "CREATE TABLE IF NOT EXISTS whatsapp_inbound_messages",
+    "UNIQUE (tenant_id, phone_e164)",
   ]],
   ["password MFA", password, [
     "password_failed_attempts integer NOT NULL DEFAULT 0",
