@@ -1,10 +1,12 @@
-// Run once after migrations 001-003 and setting DATABASE_URL + DEFAULT_TENANT_ID.
-// Usage: OWNER_PHONE=+919876543210 OWNER_NAME="Owner Name" [OWNER_EMAIL=optional] node scripts/create-owner.mjs
+// Run once after migrations 001-006 and setting DATABASE_URL + DEFAULT_TENANT_ID.
+// Usage: OWNER_EMAIL=owner@example.com OWNER_PASSWORD="a-strong-password" OWNER_NAME="Owner Name" [OWNER_PHONE=+919876543210] node scripts/create-owner.mjs
 import postgres from "postgres";
+import { pbkdf2Sync, randomBytes } from "node:crypto";
 
 const databaseUrl = process.env.DATABASE_URL;
-const phone = String(process.env.OWNER_PHONE || "").trim().replace(/[\s()-]/g, "");
-const email = String(process.env.OWNER_EMAIL || "").trim().toLowerCase() || null;
+const email = String(process.env.OWNER_EMAIL || "").trim().toLowerCase();
+const password = String(process.env.OWNER_PASSWORD || "");
+const phone = String(process.env.OWNER_PHONE || "").trim().replace(/[\s()-]/g, "") || null;
 const name = String(process.env.OWNER_NAME || "").trim();
 const tenant = String(process.env.DEFAULT_TENANT_ID || "").trim();
 
@@ -12,20 +14,26 @@ if (!databaseUrl) {
   console.error("DATABASE_URL is required.");
   process.exit(1);
 }
-if (!/^\+[1-9]\d{7,14}$/.test(phone) || !name || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenant)) {
-  console.error("Set OWNER_PHONE in international format, OWNER_NAME and a valid DEFAULT_TENANT_ID UUID. OWNER_EMAIL is optional.");
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || password.length < 10 || password.length > 128 || !name ||
+    (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenant)) {
+  console.error("Set OWNER_EMAIL, OWNER_PASSWORD (10-128 characters), OWNER_NAME, optional OWNER_PHONE, and a valid DEFAULT_TENANT_ID.");
   process.exit(1);
 }
 
+const iterations = 210_000;
+const salt = randomBytes(16);
+const derived = pbkdf2Sync(password, salt, iterations, 32, "sha256");
+const passwordHash = `pbkdf2-sha256:${iterations}:${salt.toString("base64")}:${derived.toString("base64")}`;
 const sql = postgres(databaseUrl, { max: 1, prepare: false });
 try {
   const inserted = await sql`
-    INSERT INTO users(tenant_id, phone, email, full_name, role, active)
-    VALUES(${tenant}, ${phone}, ${email}, ${name}, 'owner', true)
+    INSERT INTO users(tenant_id, email, phone, full_name, password_hash, role, active)
+    VALUES(${tenant}, ${email}, ${phone}, ${name}, ${passwordHash}, 'owner', true)
     ON CONFLICT DO NOTHING
     RETURNING id
   `;
-  if (inserted.length) console.log("Owner account created. Sign in using WhatsApp OTP.");
+  if (inserted.length) console.log("Owner account created. Sign in using email and password.");
   else console.log("No account was created because this tenant/email/mobile combination already exists.");
 } finally {
   await sql.end();
