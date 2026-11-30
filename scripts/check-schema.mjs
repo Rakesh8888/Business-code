@@ -35,6 +35,8 @@ const checks = [
   ["customer messaging consent", messaging, [
     "CREATE TABLE IF NOT EXISTS customer_messaging_preferences",
     "CREATE TABLE IF NOT EXISTS customer_consent_events",
+    "sale_id uuid",
+    "FOREIGN KEY (sale_id, tenant_id) REFERENCES sales(id, tenant_id)",
     "CREATE TABLE IF NOT EXISTS marketing_suppression_list",
     "CREATE TABLE IF NOT EXISTS whatsapp_inbound_messages",
     "CREATE TABLE IF NOT EXISTS whatsapp_business_accounts",
