@@ -37,6 +37,7 @@ const checks = [
     "CREATE TABLE IF NOT EXISTS customer_consent_events",
     "CREATE TABLE IF NOT EXISTS marketing_suppression_list",
     "CREATE TABLE IF NOT EXISTS whatsapp_inbound_messages",
+    "CREATE TABLE IF NOT EXISTS whatsapp_business_accounts",
     "UNIQUE (tenant_id, phone_e164)",
   ]],
   ["password MFA", password, [
