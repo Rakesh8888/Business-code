@@ -30,7 +30,7 @@ export async function POST(request:NextRequest){
    let phoneDigits=phoneInput.replace(/[^0-9]/g,"");
    if(phoneDigits.startsWith("00"))phoneDigits=phoneDigits.slice(2);
    const hasCountryCode=phoneInput.startsWith("+")||phoneInput.startsWith("00")||phoneDigits.length>10;
-   if(phoneInput&&(!hasCountryCode||phoneDigits.length<8||phoneDigits.length>15))throw new Error("Use a valid WhatsApp number with country code, for example +91 9876543210.");
+   if(phoneInput&&(phoneDigits.length<8||phoneDigits.length>15||((b.whatsappBillConsent===true||b.whatsappMarketingConsent===true)&&!hasCountryCode)))throw new Error("For WhatsApp consent, use a valid number with country code, for example +91 9876543210.");
    if(!resolvedCustomerId&&phoneDigits&&String(b.customerName||"").trim()){
     const foundCustomer=await tx.unsafe("SELECT id FROM customers WHERE tenant_id=$1 AND regexp_replace(coalesce(phone,''),'[^0-9]','','g')=$2 LIMIT 1",[session!.tenantId,phoneDigits]);
     if(foundCustomer[0])resolvedCustomerId=String(foundCustomer[0].id);
