@@ -15,6 +15,7 @@ Apply \`database/migrations/006_customer_messaging_consent.sql\` after migration
 
 - Mobile number is optional.
 - Bill/receipt consent and marketing consent are independent, unchecked by default.
+- Bill/receipt permission is recorded against that individual invoice only; it does not subscribe the customer to future bill messages.
 - Entering a phone number or sending a bill does not grant marketing permission.
 - Existing consent is not silently revoked by leaving a checkbox unchecked.
 - A new explicit marketing opt-in removes the number from the suppression list and records a new grant event.
