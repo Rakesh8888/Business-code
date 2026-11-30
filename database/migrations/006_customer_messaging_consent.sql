@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS customer_consent_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   customer_id uuid,
+  sale_id uuid,
   phone_e164 text NOT NULL,
   purpose text NOT NULL CHECK (purpose IN ('whatsapp_bill','whatsapp_marketing')),
   action text NOT NULL CHECK (action IN ('granted','revoked')),
@@ -29,6 +30,7 @@ CREATE TABLE IF NOT EXISTS customer_consent_events (
   provider_message_id text,
   created_at timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (customer_id, tenant_id) REFERENCES customers(id, tenant_id),
+  FOREIGN KEY (sale_id, tenant_id) REFERENCES sales(id, tenant_id),
   FOREIGN KEY (actor_user_id, tenant_id) REFERENCES users(id, tenant_id)
 );
 CREATE TABLE IF NOT EXISTS marketing_suppression_list (
@@ -70,3 +72,5 @@ CREATE TABLE IF NOT EXISTS whatsapp_business_accounts (
 );
 CREATE INDEX IF NOT EXISTS whatsapp_business_accounts_tenant_active_idx
   ON whatsapp_business_accounts(tenant_id, active);
+
+CREATE INDEX IF NOT EXISTS customer_consent_events_tenant_sale_idx ON customer_consent_events(tenant_id, sale_id) WHERE sale_id IS NOT NULL;
