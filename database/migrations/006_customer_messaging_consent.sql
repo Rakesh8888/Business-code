@@ -56,3 +56,17 @@ CREATE INDEX IF NOT EXISTS customer_consent_events_tenant_phone_date_idx
   ON customer_consent_events(tenant_id, phone_e164, created_at DESC);
 CREATE INDEX IF NOT EXISTS marketing_suppression_tenant_phone_idx
   ON marketing_suppression_list(tenant_id, phone_e164);
+
+-- Each ERP tenant can connect its own WhatsApp Business sender.
+CREATE TABLE IF NOT EXISTS whatsapp_business_accounts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  phone_number_id text NOT NULL UNIQUE,
+  waba_id text,
+  display_phone_number text,
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (id, tenant_id)
+);
+CREATE INDEX IF NOT EXISTS whatsapp_business_accounts_tenant_active_idx
+  ON whatsapp_business_accounts(tenant_id, active);
