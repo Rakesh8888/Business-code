@@ -47,4 +47,4 @@ A successful schema/build check does not prove production readiness. Do not ente
 - Keep this repository private.
 - Never commit database URLs, API tokens, Turnstile secrets, OTP secrets, or customer data.
 - Keep all testing on `cloudflare-migration-test`, `siva-erp-test`, and the dedicated test Worker.
-- Do not merge the draft PR or change `main` without explicit approval.
+- Do not merge the draft PR or change `main` without explicit approval
