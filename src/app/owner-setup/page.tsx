@@ -51,7 +51,7 @@ export default function OwnerSetupPage() {
       <label>One-time setup code<input className="field" type="password" value={setupToken} onChange={e=>setSetupToken(e.target.value)} minLength={32} maxLength={256} autoComplete="off" required disabled={busy}/></label>
       <label>Create password (10–128 characters)<input className="field" type="password" value={password} onChange={e=>setPassword(e.target.value)} minLength={10} maxLength={128} autoComplete="new-password" required disabled={busy}/></label>
       <label>Confirm password<input className="field" type="password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} minLength={10} maxLength={128} autoComplete="new-password" required disabled={busy}/></label>
-      <Turnstile key={captchaKey} resetKey={captchaKey} onVerify={setCaptchaToken}/>
+      <Turnstile key={captchaKey} resetKey={captchaKey} action="owner_setup" onVerify={setCaptchaToken}/>
       <button className="action" disabled={busy||!captchaToken||!setupToken||password.length<10||password!==confirmPassword}>{busy?"Setting up…":"Create Owner Account"}</button>
     </form>
     {error&&<p className="error">{error}</p>}
