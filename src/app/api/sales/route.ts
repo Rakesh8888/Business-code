@@ -30,7 +30,8 @@ export async function POST(request:NextRequest){
    let phoneDigits=phoneInput.replace(/[^0-9]/g,"");
    if(phoneDigits.startsWith("00"))phoneDigits=phoneDigits.slice(2);
    const hasCountryCode=phoneInput.startsWith("+")||phoneInput.startsWith("00")||phoneDigits.length>10;
-   if(phoneInput&&(phoneDigits.length<8||phoneDigits.length>15||((b.whatsappBillConsent===true||b.whatsappMarketingConsent===true)&&!hasCountryCode)))throw new Error("For WhatsApp consent, use a valid number with country code, for example +91 9876543210.");
+   const phoneE164=hasCountryCode&&phoneDigits.length>=8&&phoneDigits.length<=15?"+"+phoneDigits:null;
+   if(phoneInput&&(phoneDigits.length<8||phoneDigits.length>15||((b.whatsappBillConsent===true||b.whatsappMarketingConsent===true)&&!phoneE164)))throw new Error("For WhatsApp consent, use a valid number with country code, for example +91 9876543210.");
    if(!resolvedCustomerId&&phoneDigits&&String(b.customerName||"").trim()){
     const foundCustomer=await tx.unsafe("SELECT id FROM customers WHERE tenant_id=$1 AND regexp_replace(coalesce(phone,''),'[^0-9]','','g')=$2 LIMIT 1",[session!.tenantId,phoneDigits]);
     if(foundCustomer[0])resolvedCustomerId=String(foundCustomer[0].id);
@@ -58,18 +59,18 @@ export async function POST(request:NextRequest){
    const saleRows=await tx`INSERT INTO sales(tenant_id,invoice_no,customer_id,subtotal,tax_total,discount,grand_total,payment_method,payment_status,notes,created_by) VALUES(${session!.tenantId},${invoice},${resolvedCustomerId},${subtotal},${taxTotal},${discount},${grand},${paymentMethod},${paymentStatus},${b.notes||null},${session!.userId}) RETURNING id,invoice_no,grand_total,created_at`;
    const sale=saleRows[0];
    if(paidAmount>0)await tx`INSERT INTO sale_payments(tenant_id,sale_id,amount,payment_method,received_by) VALUES(${session!.tenantId},${sale.id},${paidAmount},${paymentMethod},${session!.userId})`;
-   if(phoneDigits){
-    const current=await tx.unsafe("SELECT customer_id,whatsapp_marketing_consent FROM customer_messaging_preferences WHERE tenant_id=$1 AND phone_e164=$2 FOR UPDATE",[session!.tenantId,phoneDigits]);
+   if(phoneE164){
+    const current=await tx.unsafe("SELECT customer_id,whatsapp_bill_consent,whatsapp_marketing_consent FROM customer_messaging_preferences WHERE tenant_id=$1 AND phone_e164=$2 FOR UPDATE",[session!.tenantId,phoneE164]);
     const billGranted=b.whatsappBillConsent===true;
     const marketingGranted=b.whatsappMarketingConsent===true;
     await tx.unsafe(
-     "INSERT INTO customer_messaging_preferences(tenant_id,customer_id,phone_e164,whatsapp_bill_consent,whatsapp_marketing_consent,bill_consent_at,marketing_consent_at,consent_source,notice_version) VALUES($1,$2,$3,false,$4,NULL,CASE WHEN $4 THEN now() ELSE NULL END,'pos','2026-11-30-v1') ON CONFLICT(tenant_id,phone_e164) DO UPDATE SET customer_id=coalesce(EXCLUDED.customer_id,customer_messaging_preferences.customer_id),whatsapp_marketing_consent=customer_messaging_preferences.whatsapp_marketing_consent OR EXCLUDED.whatsapp_marketing_consent,marketing_consent_at=CASE WHEN EXCLUDED.whatsapp_marketing_consent THEN now() ELSE customer_messaging_preferences.marketing_consent_at END,consent_source=CASE WHEN EXCLUDED.whatsapp_marketing_consent THEN 'pos' ELSE customer_messaging_preferences.consent_source END,updated_at=now()",
-     [session!.tenantId,resolvedCustomerId,phoneDigits,marketingGranted]
+     "INSERT INTO customer_messaging_preferences(tenant_id,customer_id,phone_e164,whatsapp_bill_consent,whatsapp_marketing_consent,bill_consent_at,marketing_consent_at,consent_source,notice_version) VALUES($1,$2,$3,$4,$5,CASE WHEN $4 THEN now() ELSE NULL END,CASE WHEN $5 THEN now() ELSE NULL END,'pos','2026-11-30-v1') ON CONFLICT(tenant_id,phone_e164) DO UPDATE SET customer_id=coalesce(EXCLUDED.customer_id,customer_messaging_preferences.customer_id),whatsapp_bill_consent=customer_messaging_preferences.whatsapp_bill_consent OR EXCLUDED.whatsapp_bill_consent,whatsapp_marketing_consent=customer_messaging_preferences.whatsapp_marketing_consent OR EXCLUDED.whatsapp_marketing_consent,bill_consent_at=CASE WHEN EXCLUDED.whatsapp_bill_consent THEN now() ELSE customer_messaging_preferences.bill_consent_at END,marketing_consent_at=CASE WHEN EXCLUDED.whatsapp_marketing_consent THEN now() ELSE customer_messaging_preferences.marketing_consent_at END,consent_source=CASE WHEN EXCLUDED.whatsapp_bill_consent OR EXCLUDED.whatsapp_marketing_consent THEN 'pos' ELSE customer_messaging_preferences.consent_source END,updated_at=now()",
+     [session!.tenantId,resolvedCustomerId,phoneE164,billGranted,marketingGranted]
     );
-    if(billGranted)await tx.unsafe("INSERT INTO customer_consent_events(tenant_id,customer_id,sale_id,phone_e164,purpose,action,source,actor_user_id) VALUES($1,$2,$3,$4,'whatsapp_bill','granted','pos',$5)",[session!.tenantId,resolvedCustomerId,sale.id,phoneDigits,session!.userId]);
+    if(billGranted&&!current[0]?.whatsapp_bill_consent)await tx.unsafe("INSERT INTO customer_consent_events(tenant_id,customer_id,sale_id,phone_e164,purpose,action,source,actor_user_id) VALUES($1,$2,$3,$4,'whatsapp_bill','granted','pos',$5)",[session!.tenantId,resolvedCustomerId,sale.id,phoneE164,session!.userId]);
     if(marketingGranted&&!current[0]?.whatsapp_marketing_consent){
-     await tx.unsafe("DELETE FROM marketing_suppression_list WHERE tenant_id=$1 AND phone_e164=$2",[session!.tenantId,phoneDigits]);
-     await tx.unsafe("INSERT INTO customer_consent_events(tenant_id,customer_id,phone_e164,purpose,action,source,actor_user_id) VALUES($1,$2,$3,'whatsapp_marketing','granted','pos',$4)",[session!.tenantId,resolvedCustomerId,phoneDigits,session!.userId]);
+     await tx.unsafe("DELETE FROM marketing_suppression_list WHERE tenant_id=$1 AND phone_e164=$2",[session!.tenantId,phoneE164]);
+     await tx.unsafe("INSERT INTO customer_consent_events(tenant_id,customer_id,phone_e164,purpose,action,source,actor_user_id) VALUES($1,$2,$3,'whatsapp_marketing','granted','pos',$4)",[session!.tenantId,resolvedCustomerId,phoneE164,session!.userId]);
     }
    }
    for(const item of prepared){
