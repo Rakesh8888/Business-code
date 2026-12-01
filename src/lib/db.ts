@@ -13,7 +13,13 @@ function getConnectionString() {
   // Cloudflare Workers should use Hyperdrive rather than a direct database URL.
   try {
     const { env } = getCloudflareContext();
-    const binding = (env as typeof env & { HYPERDRIVE?: HyperdriveBinding }).HYPERDRIVE;
+    // Accept the canonical HYPERDRIVE binding and the existing dashboard name
+    // Hyperdrive so a case mismatch does not silently bypass the binding.
+    const bindings = env as typeof env & {
+      HYPERDRIVE?: HyperdriveBinding;
+      Hyperdrive?: HyperdriveBinding;
+    };
+    const binding = bindings.HYPERDRIVE ?? bindings.Hyperdrive;
     if (binding?.connectionString) return binding.connectionString;
   } catch {
     // Local development does not have a Workers request context.
