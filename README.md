@@ -8,7 +8,7 @@ Private source repository for Siva Billing ERP.
 - Neon PostgreSQL database through a Cloudflare Hyperdrive binding named `HYPERDRIVE`.
 - Tenant-scoped PostgreSQL schema.
 - Cloudflare Turnstile CAPTCHA.
-- WhatsApp OTP integration is prepared in source but requires an approved Meta WhatsApp Business sender/template and secrets
+- WhatsApp OTP integration is prepared in source but requires an approved Meta WhatsApp Business sender/template and secret
 
 ## Implemented in source
 - Responsive billing interface.
