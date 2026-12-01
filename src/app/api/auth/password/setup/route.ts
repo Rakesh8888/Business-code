@@ -17,7 +17,7 @@ function safeSecretMatch(candidate: string, expected: string) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const captcha = await verifyTurnstile(body.captchaToken, request);
+    const captcha = await verifyTurnstile(body.captchaToken, request, "owner_setup");
     if (!captcha.configured) return NextResponse.json({ error: "Security verification is not configured." }, { status: 503 });
     if (!captcha.success) return NextResponse.json({ error: "Security verification failed. Please try again." }, { status: 403 });
 
