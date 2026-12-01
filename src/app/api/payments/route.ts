@@ -20,7 +20,6 @@ export async function GET(request: NextRequest) {
     LEFT JOIN customers c ON c.id = s.customer_id AND c.tenant_id = s.tenant_id
     LEFT JOIN sale_payments p ON p.sale_id = s.id AND p.tenant_id = s.tenant_id
     WHERE s.tenant_id = ${session!.tenantId}
-      AND s.customer_id IS NOT NULL
       AND (${customerId}::uuid IS NULL OR s.customer_id = ${customerId}::uuid)
     GROUP BY s.id, c.name
     HAVING s.grand_total - COALESCE(SUM(p.amount), 0) > 0
@@ -62,7 +61,6 @@ export async function POST(request: NextRequest) {
       const sales = await tx`
         SELECT id, grand_total FROM sales
         WHERE id = ${saleId} AND tenant_id = ${session!.tenantId}
-          AND customer_id IS NOT NULL
         FOR UPDATE
       `;
       if (!sales[0]) throw new Error("Customer bill not found.");
