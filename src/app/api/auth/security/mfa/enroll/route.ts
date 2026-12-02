@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { requireSession } from "@/lib/http";
 import { encryptTotpSecret, newTotpSecret } from "@/lib/mfa";
 export const runtime="nodejs";
-export async function POST() {
+export async function GET() {\n  const {session,response}=await requireSession(); if(response) return response;\n  const rows=await db().unsafe("SELECT mfa_enabled AS enabled, mfa_enrolled_at AS \"enrolledAt\" FROM users WHERE id=$1 AND tenant_id=$2",[session!.userId,session!.tenantId]);\n  const recovery=await db().unsafe("SELECT count(*)::int AS remaining FROM auth_recovery_codes WHERE tenant_id=$1 AND user_id=$2 AND used_at IS NULL",[session!.tenantId,session!.userId]);\n  return NextResponse.json({enabled:rows[0]?.enabled===true,enrolledAt:rows[0]?.enrolledAt??null,recoveryCodesRemaining:Number(recovery[0]?.remaining??0)});\n}\nexport async function POST() {
   const {session,response}=await requireSession(); if(response) return response;
   if(session!.role!=="owner" && session!.role!=="admin") return NextResponse.json({error:"Only Owner/Admin can configure MFA."},{status:403});
   try {
