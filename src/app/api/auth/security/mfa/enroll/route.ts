@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
       "INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome) VALUES ($1,$2,'mfa.enrollment_started','info')",
       [session!.tenantId, session!.userId]
     );
-    return NextResponse.json({ secret, otpauthUri: uri, manualEntryRequired: true });
+    return NextResponse.json({ secret, otpauthUri: uri, manualEntryRequired: true }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch {
     return NextResponse.json({ error: "MFA encryption is not configured. Ask the administrator to set SECURITY_ENCRYPTION_KEY." }, { status: 503 });
   }
