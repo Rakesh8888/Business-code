@@ -47,7 +47,10 @@ export async function POST(request: NextRequest) {
           WHERE id = ${user.id}
           RETURNING password_failed_attempts
         `;
-        return { kind: Number(updated[0]?.password_failed_attempts ?? 0) >= 5 ? "locked" as const : "invalid" as const };
+        const blocked = Number(updated[0]?.password_failed_attempts ?? 0) >= 5;
+        await tx`INSERT INTO auth_security_events (tenant_id, user_id, event_type, outcome, user_agent, details)
+          VALUES (${user.tenant_id}, ${user.id}, 'login.password', ${blocked ? "blocked" : "failure"}, ${request.headers.get("user-agent") || ""}, ${JSON.stringify({ method: "password" })}::jsonb)`;
+        return { kind: blocked ? "locked" as const : "invalid" as const };
       }
 
       await tx`UPDATE users SET password_failed_attempts = 0, password_locked_until = NULL WHERE id = ${user.id}`;
@@ -58,6 +61,11 @@ export async function POST(request: NextRequest) {
     if (outcome.kind !== "success") return NextResponse.json({ error: "Email or password is incorrect, or the account is inactive." }, { status: 401 });
 
     await createSession(outcome.user);
+    await db().unsafe(
+      `INSERT INTO auth_security_events (tenant_id, user_id, event_type, outcome, user_agent, details)
+       VALUES ($1, $2, 'login.password', 'success', $3, $4::jsonb)`,
+      [outcome.user.tenantId, outcome.user.id, request.headers.get("user-agent") || "", JSON.stringify({ method: "password" })]
+    );
     return NextResponse.json({ success: true, role: outcome.user.role });
   } catch {
     return NextResponse.json({ error: "Unable to sign in. Please try again." }, { status: 500 });
