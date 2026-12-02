@@ -22,7 +22,9 @@ export async function POST(request:NextRequest) {
    await db().unsafe("INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome,user_agent) VALUES ($1,$2,'login.mfa','failure',$3)",[challenge.tenantId,challenge.userId,request.headers.get("user-agent")||""]);
    return NextResponse.json({error:"Authenticator or recovery code is invalid."},{status:401});
   }
-  const consumed = await consumeMfaChallenge(challenge.challengeId);\n  if (!consumed) return NextResponse.json({error:"This MFA challenge has already been used. Sign in again."},{status:409});\n  await clearMfaChallenge();
+  const consumed = await consumeMfaChallenge(challenge.challengeId);
+  if (!consumed) return NextResponse.json({error:"This MFA challenge has already been used. Sign in again."},{status:409});
+  await clearMfaChallenge();
   await createSession({id:challenge.userId,tenantId:challenge.tenantId,role:challenge.role},{userAgent:request.headers.get("user-agent"),deviceLabel:request.headers.get("user-agent")});
   await db().unsafe("INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome,user_agent) VALUES ($1,$2,'login.mfa','success',$3)",[challenge.tenantId,challenge.userId,request.headers.get("user-agent")||""]);
   return NextResponse.json({success:true,role:challenge.role});
