@@ -1,0 +1,37 @@
+import { readFileSync } from "node:fs";
+
+const checks = [
+  ["same-origin request guard", "src/lib/http.ts", "request.nextUrl.origin"],
+  ["database-backed sessions", "src/lib/session.ts", "INSERT INTO auth_sessions"],
+  ["revocable session lookup", "src/lib/session.ts", "s.revoked_at IS NULL"],
+  ["four-hour idle timeout", "src/lib/session.ts", "interval '4 hours'"],
+  ["concurrent session cap", "src/lib/session.ts", "maxActiveSessionsPerUser = 10"],
+  ["TOTP AES-GCM encryption", "src/lib/mfa.ts", "aes-256-gcm"],
+  ["TOTP time drift validation", "src/lib/mfa.ts", "30_000"],
+  ["keyed recovery-code hashes", "src/lib/mfa.ts", "createHmac('sha256'"],
+  ["single-use MFA challenge", "src/lib/mfa.ts", "mfa_challenge_used:"],
+  ["owner mandatory MFA gate", "src/lib/http.ts", "MFA_SETUP_REQUIRED"],
+  ["password login origin check", "src/app/api/auth/login/route.ts", "requireSameOrigin(request)"],
+  ["MFA login origin check", "src/app/api/auth/mfa/verify/route.ts", "requireSameOrigin(request)"],
+  ["MFA enrollment rate limit", "src/app/api/auth/security/mfa/verify/route.ts", "mfa_enroll_verify:"],
+  ["recovery rotation rate limit", "src/app/api/auth/security/mfa/recovery/route.ts", "mfa_recovery_rotate:"],
+  ["recovery codes require TOTP", "src/app/api/auth/security/mfa/recovery/route.ts", "verifyTotp("],
+  ["password change requires current password", "src/app/api/auth/security/password/route.ts", "verifyPassword(currentPassword"],
+  ["password change requires step-up MFA", "src/app/api/auth/security/password/route.ts", "A valid authenticator code is required"],
+  ["password change revokes other sessions", "src/app/api/auth/security/password/route.ts", "revoke_reason='password_changed'"],
+  ["staff access changes revoke sessions", "src/app/api/staff/route.ts", "staff_role_changed"],
+  ["security responses are not cached", "src/app/api/auth/security/mfa/recovery/route.ts", "Cache-Control"],
+];
+
+const failures = [];
+for (const [label, path, marker] of checks) {
+  let source = "";
+  try { source = readFileSync(new URL("../" + path, import.meta.url), "utf8"); }
+  catch { failures.push(label + ": file missing"); continue; }
+  if (!source.includes(marker)) failures.push(label + ": required control missing");
+}
+if (failures.length) {
+  console.error("Security guard failed:\\n" + failures.join("\\n"));
+  process.exit(1);
+}
+console.log("Security guard passed: " + checks.length + " critical control assertions.");
