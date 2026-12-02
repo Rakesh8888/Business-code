@@ -13,7 +13,7 @@ export async function POST(request:NextRequest) {
   if(!user||!user.active||!user.mfa_enabled||!user.totp_secret_encrypted) return NextResponse.json({error:"MFA is not active for this account."},{status:403});
   let valid=false;
   try { valid=verifyTotp(decryptTotpSecret(String(user.totp_secret_encrypted)),code); } catch {}
-  if(!valid && /^[A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}$/.test(code)) {
+  if(!valid && /^[A-Fa-f0-9]{4}(?:-[A-Fa-f0-9]{4}){3}$/.test(code)) {
    const hash=recoveryCodeHash(code);
    const used=await db().unsafe("UPDATE auth_recovery_codes SET used_at=now() WHERE tenant_id=$1 AND user_id=$2 AND code_hash=$3 AND used_at IS NULL RETURNING id",[challenge.tenantId,challenge.userId,hash]);
    valid=used.length>0;
