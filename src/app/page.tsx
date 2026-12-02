@@ -44,7 +44,7 @@ export default function Home(){
   try{
    if(!window.PublicKeyCredential||!navigator.credentials?.get)throw new Error("This browser or device does not support passkeys.");
    if(!email||!captchaToken)throw new Error("Enter your email and complete security verification first.");
-   const started=await api<{options:PublicKeyCredentialRequestOptions & {challenge:string;allowCredentials?:Array<PublicKeyCredentialDescriptor & {id:string}>};userId:string}>("/api/auth/passkeys/login/options",{method:"POST",body:JSON.stringify({email,captchaToken})});
+   const started=await api<{options:Omit<PublicKeyCredentialRequestOptions,"challenge"|"allowCredentials"> & {challenge:string;allowCredentials?:Array<Omit<PublicKeyCredentialDescriptor,"id"> & {id:string}>};userId:string}>("/api/auth/passkeys/login/options",{method:"POST",body:JSON.stringify({email,captchaToken})});
    const publicKey={...started.options,challenge:fromB64url(started.options.challenge),allowCredentials:(started.options.allowCredentials||[]).map(x=>({...x,id:fromB64url(x.id)}))} as PublicKeyCredentialRequestOptions;
    const credential=await navigator.credentials.get({publicKey});
    if(!(credential instanceof PublicKeyCredential))throw new Error("Passkey sign-in was cancelled.");
