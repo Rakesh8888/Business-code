@@ -28,6 +28,7 @@ const checks = [
   ["staff access changes revoke sessions", "src/app/api/staff/route.ts", "staff_role_changed"],
   ["security responses are not cached", "src/app/api/auth/security/mfa/recovery/route.ts", "Cache-Control"],
   ["Owner-only staff MFA recovery", "src/app/api/auth/security/mfa/reset-staff/route.ts", "session!.role !== \"owner\""],
+  ["staff MFA reset is rate limited", "src/app/api/auth/security/mfa/reset-staff/route.ts", "owner_mfa_staff_reset:"],
   ["staff MFA reset requires Owner password verification", "src/app/api/auth/security/mfa/reset-staff/route.ts", "verifyPassword(currentPassword"],
   ["staff MFA reset requires Owner TOTP", "src/app/api/auth/security/mfa/reset-staff/route.ts", "verifyTotp("],
   ["staff MFA reset revokes all target sessions", "src/app/api/auth/security/mfa/reset-staff/route.ts", "owner_mfa_reset"],
