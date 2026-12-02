@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 const keys = Object.keys(OPTIONAL_FEATURES) as OptionalFeatureKey[];
 
 export async function GET() {
-  const { session, response } = await requireSession();
+  const { session, response } = await requireSession({ roles: ["owner", "admin"] });
   if (response) return response;
   const rows = await db()`SELECT feature_key, enabled, updated_at FROM tenant_feature_flags WHERE tenant_id=${session!.tenantId}`;
   const saved = new Map<string, {feature_key:string;enabled:boolean;updated_at:string}>(rows.map((row: {feature_key:string;enabled:boolean;updated_at:string}) => [row.feature_key, row] as const));
@@ -23,9 +23,8 @@ export async function GET() {
 export async function PATCH(request: NextRequest) {
   const originError = requireSameOrigin(request);
   if (originError) return originError;
-  const { session, response } = await requireSession();
+  const { session, response } = await requireSession({ roles: ["owner", "admin"] });
   if (response) return response;
-  if (!["owner", "admin"].includes(session!.role)) return NextResponse.json({ error: "Only Owner/Admin can change module controls." }, { status: 403 });
   try {
     const body = await request.json();
     const key = String(body.featureKey || "") as OptionalFeatureKey;
