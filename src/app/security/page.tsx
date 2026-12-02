@@ -56,7 +56,7 @@ export default function SecurityPage() {
   const [passwordCurrent, setPasswordCurrent] = useState("");
   const [passwordNext, setPasswordNext] = useState("");
   const [passwordTotp, setPasswordTotp] = useState("");
-  const [passkeys,setPasskeys]=useState<PasskeyItem[]>([]);
+  const [passkeys,setPasskeys]=useState<PasskeyItem[]>([]);\n  const [passkeyPassword,setPasskeyPassword]=useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -86,12 +86,12 @@ export default function SecurityPage() {
     setBusy("passkey");setError("");setNotice("");
     try{
       if(!window.PublicKeyCredential||!navigator.credentials?.create)throw new Error("This browser or device does not support passkeys.");
-      const options=await api<Omit<PublicKeyCredentialCreationOptions,"challenge"|"user"|"excludeCredentials"> & {challenge:string;user:{id:string;name:string;displayName:string};excludeCredentials?:Array<Omit<PublicKeyCredentialDescriptor,"id"> & {id:string}>}>("/api/auth/passkeys/register/options",{method:"POST"});
+      const options=await api<Omit<PublicKeyCredentialCreationOptions,"challenge"|"user"|"excludeCredentials"> & {challenge:string;user:{id:string;name:string;displayName:string};excludeCredentials?:Array<Omit<PublicKeyCredentialDescriptor,"id"> & {id:string}>}>("/api/auth/passkeys/register/options",{method:"POST",body:JSON.stringify({currentPassword:passkeyPassword})});
       const publicKey={...options,challenge:fromB64url(options.challenge),user:{...options.user,id:fromB64url(options.user.id)},excludeCredentials:(options.excludeCredentials||[]).map(x=>({...x,id:fromB64url(x.id)}))} as PublicKeyCredentialCreationOptions;
       const credential=await navigator.credentials.create({publicKey});
       if(!(credential instanceof PublicKeyCredential))throw new Error("Passkey creation was cancelled.");
       await api("/api/auth/passkeys/register/verify",{method:"POST",body:JSON.stringify({response:registrationPayload(credential),label:navigator.userAgent.slice(0,70)||"This device"})});
-      setNotice("Passkey registered successfully on this device.");
+      setPasskeyPassword("");\n      setNotice("Passkey registered successfully on this device.");
       await refresh();
     }catch(err){setError(err instanceof Error?err.message:"Passkey registration failed.");}
     finally{setBusy("");}
