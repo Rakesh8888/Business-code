@@ -5,6 +5,7 @@ import { getServerEnv } from "@/lib/server-env";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { verifyPassword } from "@/lib/password";
 import { createSession } from "@/lib/session";
+import { setMfaChallenge } from "@/lib/mfa";
 
 export const runtime = "nodejs";
 
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
 
     const outcome = await db().begin(async (tx: TransactionSql) => {
       const rows = await tx`
-        SELECT id, tenant_id, role, password_hash, password_failed_attempts, password_locked_until
+        SELECT id, tenant_id, role, password_hash, password_failed_attempts, password_locked_until, mfa_enabled
         FROM users
         WHERE tenant_id = ${tenantId} AND lower(email) = ${email} AND active = true
         LIMIT 1 FOR UPDATE
@@ -54,12 +55,21 @@ export async function POST(request: NextRequest) {
       }
 
       await tx`UPDATE users SET password_failed_attempts = 0, password_locked_until = NULL WHERE id = ${user.id}`;
-      return { kind: "success" as const, user: { id: String(user.id), tenantId: String(user.tenant_id), role: String(user.role) } };
+      return { kind: "success" as const, user: { id: String(user.id), tenantId: String(user.tenant_id), role: String(user.role), mfaEnabled: user.mfa_enabled === true } };
     });
 
     if (outcome.kind === "locked") return NextResponse.json({ error: "Too many incorrect login attempts. Try again after 15 minutes." }, { status: 429 });
     if (outcome.kind !== "success") return NextResponse.json({ error: "Email or password is incorrect, or the account is inactive." }, { status: 401 });
 
+    if (outcome.user.mfaEnabled) {
+      await setMfaChallenge(outcome.user);
+      await db().unsafe(
+        `INSERT INTO auth_security_events (tenant_id, user_id, event_type, outcome, user_agent, details)
+         VALUES ($1, $2, 'login.password', 'success', $3, $4::jsonb)`,
+        [outcome.user.tenantId, outcome.user.id, request.headers.get("user-agent") || "", JSON.stringify({ method: "password", mfaPending: true })]
+      );
+      return NextResponse.json({ success: false, mfaRequired: true }, { status: 202 });
+    }
     await createSession(outcome.user, { userAgent: request.headers.get("user-agent"), deviceLabel: request.headers.get("user-agent") });
     await db().unsafe(
       `INSERT INTO auth_security_events (tenant_id, user_id, event_type, outcome, user_agent, details)
