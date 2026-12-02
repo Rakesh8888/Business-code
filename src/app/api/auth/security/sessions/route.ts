@@ -17,7 +17,7 @@ export async function GET() {
      LIMIT 50`,
     [session!.tenantId, session!.userId, session!.sessionId]
   );
-  return NextResponse.json({ sessions: rows });
+  return NextResponse.json({ sessions: rows }, { headers: { "Cache-Control": "no-store, max-age=0" } });
 }
 
 export async function DELETE(request: NextRequest) {
