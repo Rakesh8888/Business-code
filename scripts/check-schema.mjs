@@ -7,6 +7,7 @@ const restaurant = readFileSync(new URL("../database/migrations/004_restaurant_c
 const password = readFileSync(new URL("../database/migrations/005_password_mfa.sql", import.meta.url), "utf8");
 const messaging = readFileSync(new URL("../database/migrations/006_customer_messaging_consent.sql", import.meta.url), "utf8");
 const security = readFileSync(new URL("../database/migrations/007_enterprise_security_foundation.sql", import.meta.url), "utf8");
+const passkeys = readFileSync(new URL("../database/migrations/008_webauthn_passkeys.sql", import.meta.url), "utf8");
 const checks = [
   ["initial schema", initial, [
     "UNIQUE (id, tenant_id)",
@@ -58,6 +59,13 @@ const checks = [
     "expires_at timestamptz NOT NULL",
     "CREATE TABLE IF NOT EXISTS auth_rate_limits",
     "ADD COLUMN IF NOT EXISTS mfa_enabled boolean NOT NULL DEFAULT false",
+  ]],
+  ["WebAuthn passkey challenges", passkeys, [
+    "CREATE TABLE IF NOT EXISTS auth_passkey_challenges",
+    "purpose IN ('registration','authentication')",
+    "challenge text NOT NULL UNIQUE",
+    "expires_at timestamptz NOT NULL",
+    "consumed_at timestamptz",
   ]],
   ["restaurant module", restaurant, [
     "CREATE TABLE IF NOT EXISTS restaurant_settings",
