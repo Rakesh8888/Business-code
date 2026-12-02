@@ -23,6 +23,7 @@ export async function POST(request:NextRequest) {
    const lock=await db().unsafe("SELECT blocked_until FROM auth_rate_limits WHERE scope_key=$1 AND blocked_until>now() ORDER BY updated_at DESC LIMIT 1",[rateScope]);
    return NextResponse.json({error:lock.length?"Too many incorrect authenticator codes. Try again in 15 minutes.":"Authenticator code is invalid or expired."},{status:lock.length?429:400});
   }
+  await db().unsafe("DELETE FROM auth_rate_limits WHERE scope_key=$1",[rateScope]);
   const codes=newRecoveryCodes();
   await db().begin(async tx=>{
    await tx`DELETE FROM auth_recovery_codes WHERE tenant_id=${session!.tenantId} AND user_id=${session!.userId}`;
