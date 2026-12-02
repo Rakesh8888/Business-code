@@ -9,7 +9,6 @@ const keys = Object.keys(OPTIONAL_FEATURES) as OptionalFeatureKey[];
 export async function GET() {
   const { session, response } = await requireSession();
   if (response) return response;
-  if (!["owner", "admin"].includes(session!.role)) return NextResponse.json({ error: "Permission denied." }, { status: 403 });
   const rows = await db()`SELECT feature_key, enabled, updated_at FROM tenant_feature_flags WHERE tenant_id=${session!.tenantId}`;
   const saved = new Map(rows.map((row: {feature_key:string;enabled:boolean;updated_at:string}) => [row.feature_key, row]));
   const features = keys.map(key => ({
