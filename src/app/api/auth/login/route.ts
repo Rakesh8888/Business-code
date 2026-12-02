@@ -36,7 +36,11 @@ export async function POST(request: NextRequest) {
         LIMIT 1 FOR UPDATE
       `;
       const user = rows[0];
-      if (!user) return { kind: "invalid" as const };
+      if (!user) {
+        await tx`INSERT INTO auth_security_events (tenant_id, user_id, event_type, outcome, user_agent, details)
+          VALUES (${tenantId}, NULL, 'login.password', 'failure', ${request.headers.get("user-agent") || ""}, ${JSON.stringify({ method: "password", accountMatched: false })}::jsonb)`;
+        return { kind: "invalid" as const };
+      }
       if (user.password_locked_until && new Date(String(user.password_locked_until)).getTime() > Date.now()) {
         return { kind: "locked" as const };
       }
