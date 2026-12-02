@@ -2,12 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession, requireSameOrigin } from "@/lib/http";
 import type { TransactionSql } from "postgres";
+import { requireFeature } from "@/lib/features";
 
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
   const { session, response } = await requireSession();
   if (response) return response;
+  const disabled = await requireFeature(session!.tenantId, "dues");
+  if (disabled) return disabled;
   const customerId = request.nextUrl.searchParams.get("customerId");
   const rows = await db()`
     SELECT s.id AS "saleId", s.invoice_no AS "invoiceNo",
