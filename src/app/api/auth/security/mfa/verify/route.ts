@@ -12,7 +12,17 @@ export async function POST(request:NextRequest) {
   const rows=await db().unsafe("SELECT totp_secret_encrypted FROM users WHERE id=$1 AND tenant_id=$2 AND active=true",[session!.userId,session!.tenantId]);
   if(!rows[0]?.totp_secret_encrypted) return NextResponse.json({error:"Start authenticator setup first."},{status:409});
   const secret=decryptTotpSecret(String(rows[0].totp_secret_encrypted));
-  if(!verifyTotp(secret,code)) return NextResponse.json({error:"Authenticator code is invalid or expired."},{status:400});
+  const rateScope="mfa_enroll_verify:"+session!.userId;
+  const blocked=await db().unsafe("SELECT blocked_until FROM auth_rate_limits WHERE scope_key=$1 AND blocked_until>now() ORDER BY updated_at DESC LIMIT 1",[rateScope]);
+  if(blocked.length)return NextResponse.json({error:"Too many incorrect authenticator codes. Try again in 15 minutes."},{status:429});
+  if(!verifyTotp(secret,code)){
+   await db().unsafe(`INSERT INTO auth_rate_limits(scope_key,window_started_at,attempts,blocked_until,updated_at)
+    VALUES($1,date_trunc('hour',now())+floor(extract(minute from now())/15)::int*interval '15 minutes',1,NULL,now())
+    ON CONFLICT(scope_key,window_started_at) DO UPDATE SET attempts=auth_rate_limits.attempts+1,
+    blocked_until=CASE WHEN auth_rate_limits.attempts+1>=5 THEN now()+interval '15 minutes' ELSE auth_rate_limits.blocked_until END,updated_at=now()`,[rateScope]);
+   const lock=await db().unsafe("SELECT blocked_until FROM auth_rate_limits WHERE scope_key=$1 AND blocked_until>now() ORDER BY updated_at DESC LIMIT 1",[rateScope]);
+   return NextResponse.json({error:lock.length?"Too many incorrect authenticator codes. Try again in 15 minutes.":"Authenticator code is invalid or expired."},{status:lock.length?429:400});
+  }
   const codes=newRecoveryCodes();
   await db().begin(async tx=>{
    await tx`DELETE FROM auth_recovery_codes WHERE tenant_id=${session!.tenantId} AND user_id=${session!.userId}`;
