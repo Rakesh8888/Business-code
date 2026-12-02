@@ -79,6 +79,7 @@ const checks = [
   ["disabled reports blocked at API", "src/app/api/reports/summary/route.ts", 'requireFeature(session!.tenantId,"reports")'],
   ["disabled dues blocked at API", "src/app/api/payments/route.ts", 'requireFeature(session!.tenantId, "dues")'],
   ["disabled staff blocked at API", "src/app/api/staff/route.ts", 'requireFeature(session!.tenantId, "staff")'],
+  ["disabled supplier APIs follow purchase switch", "src/app/api/suppliers/route.ts", 'requireFeature(session!.tenantId,"purchases")'],
 ];
 
 const failures = [];
