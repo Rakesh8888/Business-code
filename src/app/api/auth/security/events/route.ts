@@ -11,10 +11,10 @@ export async function GET() {
     `SELECT id, event_type AS "eventType", outcome, details,
             created_at AS "createdAt"
      FROM auth_security_events
-     WHERE tenant_id = $1 AND user_id = $2
+     WHERE tenant_id = $1 AND ($3::boolean = true OR user_id = $2)
      ORDER BY created_at DESC
      LIMIT 100`,
-    [session!.tenantId, session!.userId]
+    [session!.tenantId, session!.userId, ["owner", "admin"].includes(session!.role)]
   );
   return NextResponse.json({ events: rows });
 }
