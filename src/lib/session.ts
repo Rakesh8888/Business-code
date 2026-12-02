@@ -62,12 +62,12 @@ export async function currentSession(allowPasswordSetup = false) {
 
     const tokenHash = await sha256(token);
     const rows = await db().unsafe(
-      `SELECT s.id, s.last_seen_at, u.role
+      `SELECT s.id, s.last_seen_at, u.role, u.mfa_enabled
        FROM auth_sessions s
        JOIN users u ON u.id = s.user_id AND u.tenant_id = s.tenant_id
        WHERE s.id = $1 AND s.tenant_id = $2 AND s.user_id = $3
          AND s.token_hash = $4 AND s.revoked_at IS NULL
-         AND s.expires_at > now() AND u.active = true
+         AND s.expires_at > now() AND u.active = true AND u.disabled_at IS NULL
        LIMIT 1`,
       [String(payload.jti), payload.tenantId, payload.sub, tokenHash]
     );
@@ -78,11 +78,13 @@ export async function currentSession(allowPasswordSetup = false) {
       await db().unsafe("UPDATE auth_sessions SET last_seen_at = now() WHERE id = $1 AND revoked_at IS NULL", [String(payload.jti)]);
     }
 
+    const role = String(rows[0].role);
     return {
       userId: payload.sub,
       tenantId: payload.tenantId,
-      role: String(rows[0].role),
+      role,
       passwordSetupRequired,
+      mfaSetupRequired: role === "owner" && rows[0].mfa_enabled !== true,
       sessionId: String(payload.jti),
     };
   } catch {
