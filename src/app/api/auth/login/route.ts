@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
       }
 
       await tx`UPDATE users SET password_failed_attempts = 0, password_locked_until = NULL WHERE id = ${user.id}`;
-      return { kind: "success" as const, user: { id: String(user.id), tenantId: String(user.tenant_id), role: String(user.role), mfaEnabled: user.mfa_enabled === true, mfaSetupRequired: String(user.role) === "owner" && user.mfa_enabled !== true } };
+      return { kind: "success" as const, user: { id: String(user.id), tenantId: String(user.tenant_id), role: String(user.role), mfaEnabled: user.mfa_enabled === true, mfaSetupRequired: ["owner", "admin"].includes(String(user.role)) && user.mfa_enabled !== true } };
     });
 
     if (outcome.kind === "locked") return NextResponse.json({ error: "Too many incorrect login attempts. Try again after 15 minutes." }, { status: 429 });
