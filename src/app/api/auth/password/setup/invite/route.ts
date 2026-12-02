@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getServerEnv } from "@/lib/server-env";
 import { verifyTurnstile } from "@/lib/turnstile";
+import { requireSameOrigin } from "@/lib/http";
 
 export const runtime = "nodejs";
 
@@ -13,6 +14,8 @@ function matches(candidate: string, expected: string) {
 }
 
 export async function POST(request: NextRequest) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
   try {
     const body = await request.json();
     const captcha = await verifyTurnstile(body.captchaToken, request, "owner_invite");
