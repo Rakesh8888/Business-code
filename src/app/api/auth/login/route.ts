@@ -6,10 +6,13 @@ import { verifyTurnstile } from "@/lib/turnstile";
 import { verifyPassword } from "@/lib/password";
 import { createSession } from "@/lib/session";
 import { setMfaChallenge } from "@/lib/mfa";
+import { requireSameOrigin } from "@/lib/http";
 
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
   try {
     const body = await request.json();
     const captcha = await verifyTurnstile(body.captchaToken, request);
