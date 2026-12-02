@@ -186,7 +186,7 @@ export default function SecurityPage() {
             ))}
           </div>
         )}
-        <p className="muted small" style={{ marginTop: 20 }}>Passkeys are not yet available. MFA is enforced at sign-in for accounts after enrollment.</p>
+        <p className="muted small" style={{ marginTop: 20 }}>Owner accounts must enable authenticator MFA before using ERP features. Passkeys are not yet available.</p>
       </section>
     </main>
   );
