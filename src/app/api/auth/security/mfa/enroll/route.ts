@@ -20,7 +20,7 @@ export async function GET() {
     enabled: rows[0]?.enabled === true,
     enrolledAt: rows[0]?.enrolledAt ?? null,
     recoveryCodesRemaining: Number(recovery[0]?.remaining ?? 0),
-  });
+  }, { headers: { "Cache-Control": "no-store, max-age=0" } });
 }
 
 export async function POST(request: NextRequest) {
