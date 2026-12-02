@@ -32,17 +32,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Current Owner password and authenticator code are required." }, { status: 400 });
     }
 
+    const rateScope = "owner_mfa_staff_reset:" + session!.userId;
+    const activeBlock = await db().unsafe("SELECT blocked_until FROM auth_rate_limits WHERE scope_key=$1 AND blocked_until>now() ORDER BY updated_at DESC LIMIT 1", [rateScope]);
+    if (activeBlock.length) return NextResponse.json({ error: "Too many failed recovery attempts. Try again in 15 minutes." }, { status: 429 });
+
     const ownerRows = await db().unsafe(
       "SELECT password_hash, mfa_enabled, totp_secret_encrypted FROM users WHERE id=$1 AND tenant_id=$2 AND active=true AND role='owner'",
       [session!.userId, session!.tenantId]
     );
     const owner = ownerRows[0];
     if (!owner?.password_hash || !(await verifyPassword(currentPassword, String(owner.password_hash)))) {
+      await db().unsafe("INSERT INTO auth_rate_limits(scope_key,window_started_at,attempts,updated_at) VALUES($1,date_trunc('hour',now())+floor(extract(minute from now())/15)::int*interval '15 minutes',1,now()) ON CONFLICT(scope_key,window_started_at) DO UPDATE SET attempts=auth_rate_limits.attempts+1,blocked_until=CASE WHEN auth_rate_limits.attempts+1>=5 THEN now()+interval '15 minutes' ELSE auth_rate_limits.blocked_until END,updated_at=now()", [rateScope]);
       await db().unsafe(
         "INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome) VALUES ($1,$2,'mfa.staff_reset','failure')",
         [session!.tenantId, session!.userId]
       );
-      return NextResponse.json({ error: "Owner password verification failed." }, { status: 401 });
+      const locked = await db().unsafe("SELECT blocked_until FROM auth_rate_limits WHERE scope_key=$1 AND blocked_until>now() ORDER BY updated_at DESC LIMIT 1", [rateScope]);
+      return NextResponse.json({ error: locked.length ? "Too many failed recovery attempts. Try again in 15 minutes." : "Owner password verification failed." }, { status: locked.length ? 429 : 401 });
     }
     let validTotp = false;
     try {
@@ -50,8 +56,11 @@ export async function POST(request: NextRequest) {
         verifyTotp(decryptTotpSecret(String(owner.totp_secret_encrypted)), totpCode);
     } catch {}
     if (!validTotp) {
-      return NextResponse.json({ error: "A valid Owner authenticator code is required." }, { status: 403 });
+      await db().unsafe("INSERT INTO auth_rate_limits(scope_key,window_started_at,attempts,updated_at) VALUES($1,date_trunc('hour',now())+floor(extract(minute from now())/15)::int*interval '15 minutes',1,now()) ON CONFLICT(scope_key,window_started_at) DO UPDATE SET attempts=auth_rate_limits.attempts+1,blocked_until=CASE WHEN auth_rate_limits.attempts+1>=5 THEN now()+interval '15 minutes' ELSE auth_rate_limits.blocked_until END,updated_at=now()", [rateScope]);
+      const locked = await db().unsafe("SELECT blocked_until FROM auth_rate_limits WHERE scope_key=$1 AND blocked_until>now() ORDER BY updated_at DESC LIMIT 1", [rateScope]);
+      return NextResponse.json({ error: locked.length ? "Too many failed recovery attempts. Try again in 15 minutes." : "A valid Owner authenticator code is required." }, { status: locked.length ? 429 : 403 });
     }
+    await db().unsafe("DELETE FROM auth_rate_limits WHERE scope_key=$1", [rateScope]);
 
     const result = await db().begin(async tx => {
       const targets = await tx`
