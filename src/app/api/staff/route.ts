@@ -61,3 +61,64 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: message.includes("unique") ? "This email address or mobile number is already registered." : "Could not create staff account." }, { status: 400 });
   }
 }
+
+export async function PATCH(request: NextRequest) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
+  const { session, response } = await requireSession();
+  if (response) return response;
+  if (!["owner", "admin"].includes(session!.role)) {
+    return NextResponse.json({ error: "Permission denied." }, { status: 403 });
+  }
+  try {
+    const body = await request.json();
+    const userId = typeof body.userId === "string" ? body.userId : "";
+    const active = typeof body.active === "boolean" ? body.active : undefined;
+    const requestedRole = typeof body.role === "string" ? body.role : undefined;
+    if (!userId || (active === undefined && requestedRole === undefined)) {
+      return NextResponse.json({ error: "Provide a staff userId and an active or role change." }, { status: 400 });
+    }
+    if (userId === session!.userId && active === false) {
+      return NextResponse.json({ error: "You cannot deactivate your own signed-in account." }, { status: 400 });
+    }
+    if (requestedRole && !["admin", "manager", "cashier"].includes(requestedRole)) {
+      return NextResponse.json({ error: "Invalid staff role." }, { status: 400 });
+    }
+    if (session!.role === "admin" && requestedRole === "admin") {
+      return NextResponse.json({ error: "Only the Owner can assign the Admin role." }, { status: 403 });
+    }
+
+    const result = await db().begin(async tx => {
+      const targetRows = await tx.unsafe(
+        "SELECT id, role, active FROM users WHERE id=$1 AND tenant_id=$2 FOR UPDATE",
+        [userId, session!.tenantId]
+      );
+      const target = targetRows[0];
+      if (!target) return { kind: "missing" as const };
+      if (String(target.role) === "owner") return { kind: "protected" as const };
+      if (session!.role === "admin" && String(target.role) === "admin") return { kind: "protected" as const };
+      const nextRole = requestedRole ?? String(target.role);
+      const nextActive = active ?? (target.active === true);
+      await tx.unsafe(
+        "UPDATE users SET role=$1, active=$2, disabled_at=CASE WHEN $2 THEN NULL ELSE now() END WHERE id=$3 AND tenant_id=$4",
+        [nextRole, nextActive, userId, session!.tenantId]
+      );
+      if (!nextActive || nextRole !== String(target.role)) {
+        await tx.unsafe(
+          "UPDATE auth_sessions SET revoked_at=now(), revoke_reason=$1 WHERE tenant_id=$2 AND user_id=$3 AND revoked_at IS NULL",
+          [!nextActive ? "staff_deactivated" : "staff_role_changed", session!.tenantId, userId]
+        );
+      }
+      await tx.unsafe(
+        "INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome,details) VALUES ($1,$2,'staff.updated','success',$3::jsonb)",
+        [session!.tenantId, session!.userId, JSON.stringify({ staffUserId: userId, oldRole: String(target.role), newRole: nextRole, active: nextActive })]
+      );
+      return { kind: "updated" as const, role: nextRole, active: nextActive };
+    });
+    if (result.kind === "missing") return NextResponse.json({ error: "Staff account not found." }, { status: 404 });
+    if (result.kind === "protected") return NextResponse.json({ error: "This account cannot be changed by your role." }, { status: 403 });
+    return NextResponse.json({ success: true, staff: { id: userId, role: result.role, active: result.active } });
+  } catch {
+    return NextResponse.json({ error: "Could not update staff account." }, { status: 400 });
+  }
+}
