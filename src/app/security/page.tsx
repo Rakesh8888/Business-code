@@ -151,7 +151,7 @@ export default function SecurityPage() {
             <strong>One-time recovery codes — save now</strong>
             <p className="muted small">Each code can be used once. They are not shown again.</p>
             <code style={{display:"block",whiteSpace:"pre-wrap",padding:12,background:"var(--surface, #f3f4f6)"}}>{recoveryCodes.join("\n")}</code>
-            <button className="secondary" type="button" onClick={()=>void navigator.clipboard?.writeText(recoveryCodes.join("\\n"))}>Copy recovery codes</button>
+            <button className="secondary" type="button" onClick={()=>void navigator.clipboard?.writeText(recoveryCodes.join("\n"))}>Copy recovery codes</button>
           </div>}
         </section>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
