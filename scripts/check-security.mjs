@@ -66,6 +66,8 @@ const checks = [
   ["security event history is tenant-scoped", "src/app/api/auth/security/events/route.ts", "WHERE tenant_id = $1"],
   ["password lockouts create security events", "src/app/api/auth/login/route.ts", "'login.password'"],
   ["MFA failures create security events", "src/app/api/auth/mfa/verify/route.ts", "'login.mfa','failure'"],
+  ["repeated password failures create suspicious-login alerts", "src/app/api/auth/login/route.ts", "'login.suspicious'"],
+  ["repeated MFA failures create suspicious-login alerts", "src/app/api/auth/mfa/verify/route.ts", "'login.suspicious'"],
 ];
 
 const failures = [];
