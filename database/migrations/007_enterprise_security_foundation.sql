@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS auth_security_events (
   user_agent text,
   details jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
-  FOREIGN KEY (user_id, tenant_id) REFERENCES users(id, tenant_id) ON DELETE SET NULL
+  FOREIGN KEY (user_id, tenant_id) REFERENCES users(id, tenant_id) ON DELETE SET NULL (user_id)
 );
 CREATE INDEX IF NOT EXISTS auth_security_events_tenant_date_idx
   ON auth_security_events(tenant_id, created_at DESC);
