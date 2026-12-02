@@ -3,7 +3,15 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
-type Session = {
+
+type PasskeyItem = {id:string;label:string;deviceType:string;backedUp:boolean;createdAt:string;lastUsedAt?:string|null};
+function fromB64url(value:string){const padded=value.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((value.length+3)%4);return Uint8Array.from(atob(padded),x=>x.charCodeAt(0));}
+function toB64url(value:ArrayBuffer){return btoa(String.fromCharCode(...new Uint8Array(value))).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"");}
+function registrationPayload(credential:PublicKeyCredential){
+ const response=credential.response as AuthenticatorAttestationResponse;
+ return {id:credential.id,rawId:toB64url(credential.rawId),type:credential.type,clientExtensionResults:credential.getClientExtensionResults(),response:{attestationObject:toB64url(response.attestationObject),clientDataJSON:toB64url(response.clientDataJSON),transports:response.getTransports?.()||[]}};
+}
+\ntype Session = {
   id: string;
   deviceLabel?: string | null;
   userAgent?: string | null;
@@ -46,20 +54,20 @@ export default function SecurityPage() {
   const [rotateCode, setRotateCode] = useState("");
   const [passwordCurrent, setPasswordCurrent] = useState("");
   const [passwordNext, setPasswordNext] = useState("");
-  const [passwordTotp, setPasswordTotp] = useState("");
+  const [passwordTotp, setPasswordTotp] = useState("");\n  const [passkeys,setPasskeys]=useState<PasskeyItem[]>([]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [s, e, m] = await Promise.all([
+      const [s, e, m, pk] = await Promise.all([
         api<{ sessions: Session[] }>("/api/auth/security/sessions"),
         api<{ events: SecurityEvent[] }>("/api/auth/security/events"),
-        api<{enabled:boolean;recoveryCodesRemaining:number}>("/api/auth/security/mfa/enroll"),
+        api<{enabled:boolean;recoveryCodesRemaining:number}>("/api/auth/security/mfa/enroll"),\n        api<{passkeys:PasskeyItem[]}>("/api/auth/security/passkeys"),
       ]);
       setSessions(s.sessions);
       setEvents(e.events);
-      setMfa(m);
+      setMfa(m);\n      setPasskeys(pk.passkeys);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load security information.");
     } finally {
@@ -69,7 +77,29 @@ export default function SecurityPage() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  async function startMfa() {
+
+  async function addPasskey(){
+    setBusy("passkey");setError("");setNotice("");
+    try{
+      if(!window.PublicKeyCredential||!navigator.credentials?.create)throw new Error("This browser or device does not support passkeys.");
+      const options=await api<PublicKeyCredentialCreationOptions & {challenge:string;user:PublicKeyCredentialUserEntity & {id:string};excludeCredentials?:Array<PublicKeyCredentialDescriptor & {id:string}>}>("/api/auth/passkeys/register/options",{method:"POST"});
+      const publicKey={...options,challenge:fromB64url(options.challenge),user:{...options.user,id:fromB64url(options.user.id)},excludeCredentials:(options.excludeCredentials||[]).map(x=>({...x,id:fromB64url(x.id)}))} as PublicKeyCredentialCreationOptions;
+      const credential=await navigator.credentials.create({publicKey});
+      if(!(credential instanceof PublicKeyCredential))throw new Error("Passkey creation was cancelled.");
+      await api("/api/auth/passkeys/register/verify",{method:"POST",body:JSON.stringify({response:registrationPayload(credential),label:navigator.userAgent.slice(0,70)||"This device"})});
+      setNotice("Passkey registered successfully on this device.");
+      await refresh();
+    }catch(err){setError(err instanceof Error?err.message:"Passkey registration failed.");}
+    finally{setBusy("");}
+  }
+  async function removePasskey(id:string){
+    if(!window.confirm("Remove this passkey from your account?"))return;
+    setBusy("passkey");setError("");setNotice("");
+    try{await api("/api/auth/security/passkeys",{method:"DELETE",body:JSON.stringify({id})});setNotice("Passkey removed.");await refresh();}
+    catch(err){setError(err instanceof Error?err.message:"Could not remove passkey.");}
+    finally{setBusy("");}
+  }
+\n  async function startMfa() {
     setBusy("mfa");
     setError(""); setNotice(""); setRecoveryCodes([]);
     try {
@@ -234,7 +264,7 @@ export default function SecurityPage() {
             ))}
           </div>
         )}
-        <p className="muted small" style={{ marginTop: 20 }}>Owner accounts must enable authenticator MFA before using ERP features. Passkeys are not yet available.</p>
+        <p className="muted small" style={{ marginTop: 20 }}>Owner accounts must enable authenticator MFA before using ERP features. Passkeys are managed above. Passkey login is enabled through the sign-in screen when configured.</p>
       </section>
     </main>
   );
