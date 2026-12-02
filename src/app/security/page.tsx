@@ -86,7 +86,7 @@ export default function SecurityPage() {
     setBusy("passkey");setError("");setNotice("");
     try{
       if(!window.PublicKeyCredential||!navigator.credentials?.create)throw new Error("This browser or device does not support passkeys.");
-      const options=await api<PublicKeyCredentialCreationOptions & {challenge:string;user:PublicKeyCredentialUserEntity & {id:string};excludeCredentials?:Array<PublicKeyCredentialDescriptor & {id:string}>}>("/api/auth/passkeys/register/options",{method:"POST"});
+      const options=await api<Omit<PublicKeyCredentialCreationOptions,"challenge"|"user"|"excludeCredentials"> & {challenge:string;user:{id:string;name:string;displayName:string};excludeCredentials?:Array<Omit<PublicKeyCredentialDescriptor,"id"> & {id:string}>}>("/api/auth/passkeys/register/options",{method:"POST"});
       const publicKey={...options,challenge:fromB64url(options.challenge),user:{...options.user,id:fromB64url(options.user.id)},excludeCredentials:(options.excludeCredentials||[]).map(x=>({...x,id:fromB64url(x.id)}))} as PublicKeyCredentialCreationOptions;
       const credential=await navigator.credentials.create({publicKey});
       if(!(credential instanceof PublicKeyCredential))throw new Error("Passkey creation was cancelled.");
