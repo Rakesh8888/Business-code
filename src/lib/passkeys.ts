@@ -112,10 +112,19 @@ export async function verifyPasskeyAuthentication(user:{id:string;tenantId:strin
     credential:{id:String(row.credential_id),publicKey:Buffer.from(String(row.public_key),"base64"),counter:Number(row.sign_count),transports:Array.isArray(row.transports)?row.transports:[]},
   });
   if(!result.verified) throw new Error("Passkey verification failed.");
-  await db().unsafe(
-    "UPDATE auth_passkeys SET sign_count=$1,last_used_at=now() WHERE id=$2 AND tenant_id=$3 AND user_id=$4",
-    [result.authenticationInfo.newCounter,String(row.id),user.tenantId,user.id]
+  const previousCounter = Number(row.sign_count);
+  const updated = await db().unsafe(
+    `UPDATE auth_passkeys
+     SET sign_count=$1,last_used_at=now()
+     WHERE id=$2 AND tenant_id=$3 AND user_id=$4 AND sign_count=$5
+     RETURNING id`,
+    [result.authenticationInfo.newCounter,String(row.id),user.tenantId,user.id,previousCounter]
   );
+  // A non-zero authenticator counter must advance atomically. This rejects a
+  // concurrent replay where two requests verified against the same old counter.
+  if (previousCounter > 0 && updated.length !== 1) {
+    throw new Error("Passkey counter changed during verification. Sign in again.");
+  }
   await db().unsafe(
     "INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome,details) VALUES ($1,$2,'passkey.login','success',$3::jsonb)",
     [user.tenantId,user.id,JSON.stringify({credentialId:String(row.credential_id).slice(0,20)})]
