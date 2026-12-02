@@ -22,8 +22,8 @@ export async function getMfaChallenge() {
   if (!token) return null;
   try {
     const {payload}=await jwtVerify(token,sessionSecret());
-    if(payload.purpose!=="mfa_login"||!payload.sub||typeof payload.tenantId!=="string"||typeof payload.role!=="string") return null;
-    return {userId:payload.sub,tenantId:payload.tenantId,role:payload.role};
+    if(payload.purpose!=="mfa_login"||!payload.sub||!payload.jti||typeof payload.tenantId!=="string"||typeof payload.role!=="string") return null;
+    return {userId:payload.sub,tenantId:payload.tenantId,role:payload.role,challengeId:payload.jti};
   } catch { return null; }
 }
 export async function clearMfaChallenge() {
