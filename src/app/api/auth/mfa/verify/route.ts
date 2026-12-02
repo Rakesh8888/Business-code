@@ -36,7 +36,10 @@ export async function POST(request:NextRequest) {
    );
    await db().unsafe("INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome,user_agent) VALUES ($1,$2,'login.mfa','failure',$3)",[challenge.tenantId,challenge.userId,request.headers.get("user-agent")||""]);
    const lock = await db().unsafe("SELECT blocked_until FROM auth_rate_limits WHERE scope_key=$1 AND blocked_until>now() ORDER BY updated_at DESC LIMIT 1",[scope]);
-   if(lock.length) return NextResponse.json({error:"Too many incorrect authenticator codes. Try again in 15 minutes."},{status:429});
+   if(lock.length) {
+    await db().unsafe("INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome,user_agent,details) VALUES ($1,$2,'login.suspicious','blocked',$3,$4::jsonb)",[challenge.tenantId,challenge.userId,request.headers.get("user-agent")||"",JSON.stringify({method:"totp",reason:"repeated_failed_attempts"})]);
+    return NextResponse.json({error:"Too many incorrect authenticator codes. Try again in 15 minutes."},{status:429});
+   }
    return NextResponse.json({error:"Authenticator or recovery code is invalid."},{status:401});
   }
   const consumed = await consumeMfaChallenge(challenge.challengeId);
