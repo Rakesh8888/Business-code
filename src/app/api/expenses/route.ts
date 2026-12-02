@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requireSession } from "@/lib/http";
+import { requireSession, requireSameOrigin } from "@/lib/http";
 
 export const runtime = "nodejs";
 
@@ -24,6 +24,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
   const { session, response } = await requireSession();
   if (response) return response;
   if (!managementRoles.includes(session!.role)) {
