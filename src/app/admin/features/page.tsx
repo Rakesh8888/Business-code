@@ -11,13 +11,19 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 export default function FeatureControlsPage() {
   const [features, setFeatures] = useState<Feature[]>([]);
+  const [authorized, setAuthorized] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const refresh = useCallback(async () => {
     setLoading(true); setError("");
-    try { const data = await api<{features:Feature[]}>("/api/admin/features"); setFeatures(data.features); }
+    try {
+      const me = await api<{user:{role:string}|null}>("/api/auth/me");
+      if (!me.user || !["owner", "admin"].includes(me.user.role)) { setAuthorized(false); setError("Only Owner/Admin can access feature controls."); return; }
+      setAuthorized(true);
+      const data = await api<{features:Feature[]}>("/api/admin/features"); setFeatures(data.features);
+    }
     catch (e) { setError(e instanceof Error ? e.message : "Could not load module settings."); }
     finally { setLoading(false); }
   }, []);
@@ -38,7 +44,7 @@ export default function FeatureControlsPage() {
       <p className="muted">Owner and Admin can enable or disable optional modules. Turning a module OFF blocks its page operations and API access. Existing records are not deleted.</p>
       {error && <div className="alert" role="alert">{error}</div>}
       {notice && <div className="success" role="status">{notice}</div>}
-      {loading ? <p className="muted">Loading module settings…</p> : <div className="stack">
+      {loading ? <p className="muted">Loading module settings…</p> : !authorized ? <p className="muted">Feature controls are restricted to Owner/Admin accounts.</p> : <div className="stack">
         {features.map(feature => <article key={feature.key} className="card" style={{padding:16}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:16,flexWrap:"wrap"}}>
             <div style={{flex:"1 1 220px"}}><strong>{feature.label}</strong><p className="muted small" style={{marginBottom:0}}>{feature.description}</p></div>
