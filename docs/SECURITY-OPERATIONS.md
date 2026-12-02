@@ -20,7 +20,7 @@ Configure these only in the TEST Cloudflare Worker secret store. Never commit va
 ## Operational controls implemented
 - Database-backed revocable sessions with 12-hour absolute expiry and 4-hour idle timeout.
 - Maximum 10 active sessions per account; oldest sessions are revoked when the limit is exceeded.
-- Owner MFA is mandatory before ERP API access.
+- Owner and Admin MFA are mandatory before ERP API access; both roles must enroll an authenticator before normal ERP use.
 - TOTP secrets are encrypted with AES-256-GCM; recovery codes are stored as keyed hashes and consumed once.
 - Login and MFA failures are rate-limited/locked; Turnstile is required at login and owner setup.
 - Same-origin checks protect login, logout, MFA verification, owner setup, and mutating ERP APIs.
@@ -41,6 +41,12 @@ Configure these only in the TEST Cloudflare Worker secret store. Never commit va
 - If Owner access is lost, do not manually edit MFA database fields. Use a separately verified administrative recovery procedure.
 - Keep encrypted database backups and test restores on a separate test branch.
 - Rotate secrets only with a planned migration and recovery window. Do not delete the old encryption key until encrypted data has been re-encrypted and verified.
+
+## Role access review
+- Owner/Admin: staff administration, reports, expenses, purchases and supplier management.
+- Manager: operational sales, products, purchases, expenses, reports and supplier workflows; cannot administer staff.
+- Cashier: sales, customer lookup/creation and payment collection; cannot access management-only purchases, expenses, supplier administration or reports.
+- All business queries must remain tenant-scoped. Review new API routes against this matrix before adding them.
 
 ## Not yet implemented / not to be represented as available
 - WebAuthn/FIDO2 passkey registration and sign-in.
