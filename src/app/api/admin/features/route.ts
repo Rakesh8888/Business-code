@@ -10,7 +10,7 @@ export async function GET() {
   const { session, response } = await requireSession();
   if (response) return response;
   const rows = await db()`SELECT feature_key, enabled, updated_at FROM tenant_feature_flags WHERE tenant_id=${session!.tenantId}`;
-  const saved = new Map(rows.map((row: {feature_key:string;enabled:boolean;updated_at:string}) => [row.feature_key, row]));
+  const saved = new Map<string, {feature_key:string;enabled:boolean;updated_at:string}>(rows.map((row: {feature_key:string;enabled:boolean;updated_at:string}) => [row.feature_key, row] as const));
   const features = keys.map(key => ({
     key,
     ...OPTIONAL_FEATURES[key],
