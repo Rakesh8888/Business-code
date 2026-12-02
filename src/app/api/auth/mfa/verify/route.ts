@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { requireSameOrigin } from "@/lib/http";
 import { createSession } from "@/lib/session";
 import { clearMfaChallenge, decryptTotpSecret, getMfaChallenge, recoveryCodeHash, verifyTotp, consumeMfaChallenge } from "@/lib/mfa";
 export const runtime="nodejs";
 export async function POST(request:NextRequest) {
+ const originError = requireSameOrigin(request);
+ if (originError) return originError;
  try {
   const challenge=await getMfaChallenge();
   if(!challenge) return NextResponse.json({error:"MFA login challenge expired. Sign in again."},{status:401});
