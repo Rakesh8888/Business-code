@@ -44,11 +44,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "An admin cannot create another admin account." }, { status: 403 });
     }
     const passwordHash = await hashPassword(password);
-    const rows = await db().unsafe(
-      'INSERT INTO users(tenant_id, email, full_name, phone, password_hash, role, active) VALUES($1,$2,$3,$4,$5,$6,true) RETURNING id, email, full_name AS "fullName", phone, role, active, created_at AS "createdAt"',
-      [session!.tenantId, email, fullName, phone, passwordHash, role]
-    );
-    return NextResponse.json({ staff: rows[0] }, { status: 201 });
+    const created = await db().begin(async tx => {
+      const rows = await tx.unsafe(
+        'INSERT INTO users(tenant_id, email, full_name, phone, password_hash, role, active) VALUES($1,$2,$3,$4,$5,$6,true) RETURNING id, email, full_name AS "fullName", phone, role, active, created_at AS "createdAt"',
+        [session!.tenantId, email, fullName, phone, passwordHash, role]
+      );
+      await tx.unsafe(
+        "INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome,details) VALUES ($1,$2,'staff.created','success',$3::jsonb)",
+        [session!.tenantId, session!.userId, JSON.stringify({ staffUserId: rows[0].id, assignedRole: role })]
+      );
+      return rows[0];
+    });
+    return NextResponse.json({ staff: created }, { status: 201 });
   } catch (error) {
     const message = String(error);
     return NextResponse.json({ error: message.includes("unique") ? "This email address or mobile number is already registered." : "Could not create staff account." }, { status: 400 });
