@@ -1,6 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { requireSameOrigin } from "@/lib/http";
 import { destroySession } from "@/lib/session";
-export async function POST() {
+export async function POST(request: NextRequest) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
   await destroySession();
   return NextResponse.json({ success: true });
 }
