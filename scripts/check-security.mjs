@@ -70,6 +70,7 @@ const checks = [
   ["repeated MFA failures create suspicious-login alerts", "src/app/api/auth/mfa/verify/route.ts", "'login.suspicious'"],
   ["passkey authentication has per-user rate limiting", "src/app/api/auth/passkeys/login/verify/route.ts", "passkey_login:"],
   ["passkey authentication failures are audited", "src/app/api/auth/passkeys/login/verify/route.ts", "'passkey.login','failure'"],
+  ["passkey signature counters update atomically", "src/lib/passkeys.ts", "AND sign_count=$5"],
 ];
 
 const failures = [];
