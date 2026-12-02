@@ -75,7 +75,7 @@ export async function currentSession(allowPasswordSetup = false) {
        JOIN users u ON u.id = s.user_id AND u.tenant_id = s.tenant_id
        WHERE s.id = $1 AND s.tenant_id = $2 AND s.user_id = $3
          AND s.token_hash = $4 AND s.revoked_at IS NULL
-         AND s.expires_at > now() AND u.active = true AND u.disabled_at IS NULL
+         AND s.expires_at > now() AND s.last_seen_at > now() - interval '4 hours' AND u.active = true AND u.disabled_at IS NULL
        LIMIT 1`,
       [String(payload.jti), payload.tenantId, payload.sub, tokenHash]
     );
