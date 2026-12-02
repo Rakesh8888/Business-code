@@ -40,6 +40,9 @@ const checks = [
   ["WhatsApp webhook enforces 1 MiB body limit", "src/app/api/webhooks/whatsapp/route.ts", "const maxWebhookBytes = 1_048_576"],
   ["WhatsApp webhook validates JSON content type", "src/app/api/webhooks/whatsapp/route.ts", "application/json"],
   ["WhatsApp webhook caps message processing", "src/app/api/webhooks/whatsapp/route.ts", "totalMessages > 500"],
+  ["WhatsApp webhook caps entry count", "src/app/api/webhooks/whatsapp/route.ts", "payload.entry.length > 20"],
+  ["WhatsApp webhook caps changes per entry", "src/app/api/webhooks/whatsapp/route.ts", "entry.changes.length > 50"],
+  ["WhatsApp webhook rejects invalid UTF-8", "src/app/api/webhooks/whatsapp/route.ts", 'new TextDecoder("utf-8", { fatal: true })'],
 ];
 
 const failures = [];
