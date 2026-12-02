@@ -26,6 +26,8 @@ jobs:
         run: npm install
       - name: Validate database schema
         run: npm run check:schema
+      - name: Validate security controls
+        run: npm run check:security
       - name: TypeScript check
         run: npm run typecheck
       - name: Build Next.js for Cloudflare
