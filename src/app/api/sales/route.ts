@@ -15,6 +15,7 @@ export async function POST(request:NextRequest){
   const b=await request.json();const lines=Array.isArray(b.items)?b.items:[];
   if(!lines.length||lines.length>100)return NextResponse.json({error:"A bill must contain 1 to 100 items."},{status:400});
   const discount=Number(b.discount||0);if(!Number.isFinite(discount)||discount<0)return NextResponse.json({error:"Invalid discount."},{status:400});
+  if(discount>0 && !["owner","admin","manager"].includes(session!.role))return NextResponse.json({error:"Only management can apply invoice discounts."},{status:403});
   const paymentStatus=String(b.paymentStatus||"paid");
   const paymentMethod=String(b.paymentMethod||"cash");
   if(!["paid","partial","due"].includes(paymentStatus))return NextResponse.json({error:"Invalid payment status."},{status:400});
