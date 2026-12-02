@@ -24,7 +24,7 @@ Configure these only in the TEST Cloudflare Worker secret store. Never commit va
 - TOTP secrets are encrypted with AES-256-GCM; recovery codes are stored as keyed hashes and consumed once.
 - Login and MFA failures are rate-limited/locked; Turnstile is required at login and owner setup.
 - Same-origin checks protect login, logout, MFA verification, owner setup, and mutating ERP APIs.
-- Staff creation, role changes, access deactivation, MFA and session activity are audited.
+- Staff creation, role changes, access deactivation, MFA and session activity are audited. Password/MFA failures and lockouts appear in the Security Center event history; this is an in-app audit trail, not an external push alert.
 - Staff deactivation or role changes revoke that staff member's sessions.
 - Sensitive authentication and recovery responses use no-store caching headers.
 - Browser security headers include HSTS, frame denial, MIME sniffing protection and cross-origin isolation.
@@ -38,7 +38,7 @@ Configure these only in the TEST Cloudflare Worker secret store. Never commit va
 ## Recovery and incident response
 - If a staff account is compromised, deactivate it from the staff administration flow; its sessions are revoked.
 - If a device is lost, use Security Center to revoke that session or all other sessions.
-- If Owner access is lost, do not manually edit MFA database fields. Use a separately verified administrative recovery procedure.
+- If Owner access is lost, do not use an email-only or public recovery bypass. Use the controlled Owner recovery procedure below.
 - Keep encrypted database backups and test restores on a separate test branch.
 - Rotate secrets only with a planned migration and recovery window. Do not delete the old encryption key until encrypted data has been re-encrypted and verified.
 
@@ -51,11 +51,11 @@ Configure these only in the TEST Cloudflare Worker secret store. Never commit va
 ## Not yet implemented / not to be represented as available
 - WebAuthn/FIDO2 passkey registration and sign-in.
 - Trusted-device remember-me tokens.
-- Owner-authorized MFA reset/disable workflow (recovery-code rotation is implemented for the signed-in account).
+- WebAuthn/FIDO2 passkey registration and sign-in.\n- Trusted-device remember-me tokens.
 - Full automated end-to-end authentication and role regression suite.
-- External alert delivery for suspicious sign-ins.
+- External alert delivery for suspicious sign-ins; Security Center currently records suspicious/failing sign-in events only.
 
-Do not deploy this branch until those remaining items are either implemented and tested or explicitly accepted as out of scope.
+The static source assertions are regression tripwires, not end-to-end tests. Do not describe them as proof that every route or role flow has been dynamically tested. Do not deploy this branch until remaining items are either implemented and tested or explicitly accepted as out of scope.
 
 ## Webhook abuse controls
 - WhatsApp webhook accepts JSON only and verifies the HMAC signature against the exact raw request body before parsing.
@@ -70,3 +70,11 @@ Do not deploy this branch until those remaining items are either implemented and
 - A reset clears the target user's TOTP secret and recovery codes, revokes all registered passkeys, and signs out every active session for that target.
 - The affected staff member must sign in again and complete MFA enrollment before accessing protected ERP functions.
 - Owner and non-Admin accounts cannot be reset through this route. If the Owner loses their authenticator and all recovery codes, use the organization's separately controlled identity-verification and database-administrator recovery procedure; never disable MFA through an unauthenticated public endpoint.
+
+\n## Owner account recovery — controlled offline procedure
+1. Require two-person approval from the business owner/authorized directors and verify identity using records independent of the locked-out email account or phone.
+2. Record the incident ID, reason, approvers, date/time, and the identity evidence checked. Do not accept a support chat, email request, or caller ID alone.
+3. Take and verify a protected database backup before any change. Restrict the operation to the TEST database until the process has been rehearsed and approved for production.
+4. A separately authorized database administrator may perform a one-time, reviewed recovery transaction: invalidate all Owner sessions, delete unused recovery codes, revoke all passkeys, clear the encrypted TOTP seed and enrollment flag, and write an immutable security event identifying the approvers and incident. Never expose the database credential or execute ad-hoc changes from a public endpoint.
+5. Restore Owner access only after the identity checks; require immediate password review and fresh authenticator enrollment. Verify the new MFA state and audit record before normal ERP use.
+6. If the database backup, audit record, two-person approval, or identity verification is unavailable, stop. Do not weaken authentication to regain access.
