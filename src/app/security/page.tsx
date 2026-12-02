@@ -144,13 +144,13 @@ export default function SecurityPage() {
             <p>In Google Authenticator or Microsoft Authenticator, choose manual setup and enter this key:</p>
             <code style={{display:"block",overflowWrap:"anywhere",padding:12,background:"var(--surface, #f3f4f6)"}}>{totpSecret}</code>
             <button type="button" className="secondary" onClick={()=>void navigator.clipboard?.writeText(totpSecret)}>Copy secret</button>
-            <label>6-digit authenticator code<input className="field" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={totpCode} onChange={e=>setTotpCode(e.target.value.replace(/\\D/g,"").slice(0,6))}/></label>
+            <label>6-digit authenticator code<input className="field" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={totpCode} onChange={e=>setTotpCode(e.target.value.replace(/\D/g,"").slice(0,6))}/></label>
             <button className="action" type="button" disabled={busy!==""||totpCode.length!==6} onClick={()=>void verifyMfa()}>{busy==="mfa"?"Verifying…":"Verify and enable MFA"}</button>
           </div>}
           {recoveryCodes.length>0 && <div className="stack">
             <strong>One-time recovery codes — save now</strong>
             <p className="muted small">Each code can be used once. They are not shown again.</p>
-            <code style={{display:"block",whiteSpace:"pre-wrap",padding:12,background:"var(--surface, #f3f4f6)"}}>{recoveryCodes.join("\\n")}</code>
+            <code style={{display:"block",whiteSpace:"pre-wrap",padding:12,background:"var(--surface, #f3f4f6)"}}>{recoveryCodes.join("\n")}</code>
             <button className="secondary" type="button" onClick={()=>void navigator.clipboard?.writeText(recoveryCodes.join("\\n"))}>Copy recovery codes</button>
           </div>}
         </section>
