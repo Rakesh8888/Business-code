@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requireSession } from "@/lib/http";
+import { requireSession, requireSameOrigin } from "@/lib/http";
 import { encryptTotpSecret, newTotpSecret } from "@/lib/mfa";
 
 export const runtime = "nodejs";
@@ -23,7 +23,9 @@ export async function GET() {
   });
 }
 
-export async function POST() {
+export async function POST(request: NextRequest) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
   const { session, response } = await requireSession({ allowMfaSetup: true });
   if (response) return response;
   if (session!.role !== "owner" && session!.role !== "admin") {
