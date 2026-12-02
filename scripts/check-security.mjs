@@ -30,6 +30,8 @@ const checks = [
   ["password setup invite uses origin validation", "src/app/api/auth/password/setup/invite/route.ts", "requireSameOrigin(request)"],
   ["password setup uses Turnstile", "src/app/api/auth/password/setup/route.ts", "verifyTurnstile("],
   ["session introspection validates database session", "src/app/api/auth/me/route.ts", "currentSession(true)"],
+  ["authentication introspection responses are not cached", "src/app/api/auth/me/route.ts", "Cache-Control"],
+  ["logout responses are not cached", "src/app/api/auth/logout/route.ts", "Cache-Control"],
   ["legacy OTP endpoints stay disabled", "src/app/api/auth/otp/request/route.ts", "status: 410"],
   ["WhatsApp webhook validates HMAC signature", "src/app/api/webhooks/whatsapp/route.ts", "x-hub-signature-256"],
   ["staff routes enforce admin roles", "src/app/api/staff/route.ts", "includes(session!.role)"],
