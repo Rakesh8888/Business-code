@@ -36,7 +36,7 @@ export default function Home(){
  useEffect(()=>{if(user)load().catch(e=>setError(e.message));},[user,load]);
  useEffect(()=>{if(user){api<{features:Array<{key:OptionalFeatureKey;enabled:boolean}>}>("/api/features").then(d=>setFeatureFlags(Object.fromEntries(d.features.map(f=>[f.key,f.enabled])))).catch(()=>{});}},[user]);
  const loadStaff=useCallback(async()=>{const d=await api<{staff:Staff[]}>("/api/staff");setStaff(d.staff);},[]);
- useEffect(()=>{if(user&&["owner","admin"].includes(user.role)&&featureFlags.staff!==false)loadStaff().catch(e=>setError(e.message));},[user,loadStaff,featureFlags.staff]);
+ useEffect(()=>{if(user&&["owner","admin"].includes(user.role)&&featureFlags.staff===true)loadStaff().catch(e=>setError(e.message));},[user,loadStaff,featureFlags.staff]);
  const lines=useMemo(()=>products.filter(p=>(cart[p.id]||0)>0).map(p=>({product:p,quantity:cart[p.id]})),[products,cart]);
  const total=useMemo(()=>lines.reduce((sum,l)=>sum+Number(l.product.selling_price)*l.quantity*(1+Number(l.product.tax_rate||0)/100),0),[lines]);
  const filtered=products.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())||p.sku.toLowerCase().includes(query.toLowerCase()));
