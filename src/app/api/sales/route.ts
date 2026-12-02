@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requireSession } from "@/lib/http";
+import { requireSession, requireSameOrigin } from "@/lib/http";
 export const runtime = "nodejs";
 const money=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 export async function GET(request:NextRequest){
@@ -10,6 +10,8 @@ export async function GET(request:NextRequest){
  return NextResponse.json({sales:rows});
 }
 export async function POST(request:NextRequest){
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
  const {session,response}=await requireSession();if(response)return response;
  try{
   const b=await request.json();const lines=Array.isArray(b.items)?b.items:[];
