@@ -60,8 +60,8 @@ export async function POST(request: NextRequest) {
       if (!consumed.length) return { kind: "invalid_invite" as const };
 
       const rows = await tx`
-        INSERT INTO users (tenant_id, email, full_name, password_hash, role, active)
-        VALUES (${tenantId}, ${email}, ${fullName}, ${passwordHash}, 'owner', true)
+        INSERT INTO users (tenant_id, email, full_name, password_hash, password_changed_at, role, active)
+        VALUES (${tenantId}, ${email}, ${fullName}, ${passwordHash}, now(), 'owner', true)
         RETURNING id, tenant_id, role
       `;
       await tx`
