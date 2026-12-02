@@ -1,0 +1,59 @@
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { getServerEnv } from "@/lib/server-env";
+import { verifyTurnstile } from "@/lib/turnstile";
+
+export const runtime = "nodejs";
+
+function matches(candidate: string, expected: string) {
+  const a = Buffer.from(candidate, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const captcha = await verifyTurnstile(body.captchaToken, request, "owner_invite");
+    if (!captcha.configured) return NextResponse.json({ error: "Security verification is not configured." }, { status: 503 });
+    if (!captcha.success) return NextResponse.json({ error: "Security verification failed. Please try again." }, { status: 403 });
+
+    const tenantId = getServerEnv("DEFAULT_TENANT_ID");
+    const expectedEmail = getServerEnv("OWNER_EMAIL")?.trim().toLowerCase();
+    const setupSecret = getServerEnv("OWNER_SETUP_TOKEN");
+    const email = String(body.email ?? "").trim().toLowerCase();
+    const suppliedSecret = typeof body.setupSecret === "string" ? body.setupSecret : "";
+    if (!tenantId || !expectedEmail || !setupSecret || setupSecret.length < 32) {
+      return NextResponse.json({ error: "Owner invitation is not configured." }, { status: 503 });
+    }
+    if (email !== expectedEmail || !matches(suppliedSecret, setupSecret)) {
+      return NextResponse.json({ error: "Owner email or administrator setup key is incorrect." }, { status: 403 });
+    }
+
+    const inviteToken = randomBytes(32).toString("base64url");
+    const digest = createHash("sha256").update(inviteToken, "utf8").digest("hex");
+    const result = await db().begin(async tx => {
+      const tenant = await tx`SELECT id FROM tenants WHERE id = ${tenantId} FOR UPDATE`;
+      if (!tenant[0]) return "tenant_missing" as const;
+      const users = await tx`SELECT id FROM users WHERE tenant_id = ${tenantId} LIMIT 1`;
+      if (users.length) return "already_setup" as const;
+      await tx`
+        UPDATE owner_setup_invites SET consumed_at = now()
+        WHERE tenant_id = ${tenantId} AND email = ${email}
+          AND consumed_at IS NULL AND expires_at <= now()
+      `;
+      await tx`
+        INSERT INTO owner_setup_invites (tenant_id, email, token_hash, expires_at, created_by)
+        VALUES (${tenantId}, ${email}, ${digest}, now() + interval '30 minutes', 'owner_setup_page')
+      `;
+      return "created" as const;
+    });
+
+    if (result === "tenant_missing") return NextResponse.json({ error: "ERP setup is incomplete." }, { status: 503 });
+    if (result === "already_setup") return NextResponse.json({ error: "Owner setup has already been completed. Please sign in." }, { status: 409 });
+    return NextResponse.json({ success: true, setupToken: inviteToken, expiresInMinutes: 30 });
+  } catch {
+    return NextResponse.json({ error: "Unable to generate the one-time invitation. Please try again." }, { status: 500 });
+  }
+}
