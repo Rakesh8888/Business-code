@@ -29,6 +29,8 @@ const checks = [
   ["security responses are not cached", "src/app/api/auth/security/mfa/recovery/route.ts", "Cache-Control"],
   ["Owner-only staff MFA recovery", "src/app/api/auth/security/mfa/reset-staff/route.ts", "session!.role !== \"owner\""],
   ["staff MFA reset is rate limited", "src/app/api/auth/security/mfa/reset-staff/route.ts", "owner_mfa_staff_reset:"],
+  ["MFA enrollment status is not cached", "src/app/api/auth/security/mfa/enroll/route.ts", "Cache-Control"],
+  ["session revocation response is not cached", "src/app/api/auth/security/sessions/route.ts", "Cache-Control"],
   ["staff MFA reset requires Owner password verification", "src/app/api/auth/security/mfa/reset-staff/route.ts", "verifyPassword(currentPassword"],
   ["staff MFA reset requires Owner TOTP", "src/app/api/auth/security/mfa/reset-staff/route.ts", "verifyTotp("],
   ["staff MFA reset revokes all target sessions", "src/app/api/auth/security/mfa/reset-staff/route.ts", "owner_mfa_reset"],
