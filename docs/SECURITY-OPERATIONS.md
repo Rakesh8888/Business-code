@@ -56,3 +56,10 @@ Configure these only in the TEST Cloudflare Worker secret store. Never commit va
 - External alert delivery for suspicious sign-ins.
 
 Do not deploy this branch until those remaining items are either implemented and tested or explicitly accepted as out of scope.
+
+## Webhook abuse controls
+- WhatsApp webhook accepts JSON only and verifies the HMAC signature against the exact raw request body before parsing.
+- Request bodies are streamed with a 1 MiB maximum; oversized bodies are rejected with HTTP 413.
+- Payload structure is validated before processing; each delivery is limited to 20 entries, 50 changes per entry and 500 total messages.
+- Provider message IDs are idempotent per tenant, preventing duplicate processing on webhook retries.
+- Re-test these limits when changing the WhatsApp provider or webhook schema.
