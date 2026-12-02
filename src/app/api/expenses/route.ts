@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession, requireSameOrigin } from "@/lib/http";
+import { requireFeature } from "@/lib/features";
 
 export const runtime = "nodejs";
 
@@ -9,6 +10,8 @@ const managementRoles = ["owner", "admin", "manager"];
 export async function GET() {
   const { session, response } = await requireSession();
   if (response) return response;
+  const disabled = await requireFeature(session!.tenantId, "expenses");
+  if (disabled) return disabled;
   if (!managementRoles.includes(session!.role)) {
     return NextResponse.json({ error: "Permission denied." }, { status: 403 });
   }
@@ -28,6 +31,8 @@ export async function POST(request: NextRequest) {
   if (originError) return originError;
   const { session, response } = await requireSession();
   if (response) return response;
+  const disabled = await requireFeature(session!.tenantId, "expenses");
+  if (disabled) return disabled;
   if (!managementRoles.includes(session!.role)) {
     return NextResponse.json({ error: "Permission denied." }, { status: 403 });
   }
