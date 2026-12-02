@@ -1,31 +1,109 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { db } from "@/lib/db";
 import { getServerEnv } from "@/lib/server-env";
+
 const cookieName = "siva_erp_session";
+const sessionHours = 12;
+
 function secret() {
   const value = getServerEnv("SESSION_SECRET");
   if (!value || value.length < 32) throw new Error("SESSION_SECRET must be set to a random value of at least 32 characters.");
   return new TextEncoder().encode(value);
 }
-export async function createSession(user: { id: string; tenantId: string; role: string; passwordSetupRequired?: boolean }) {
-  const token = await new SignJWT({ tenantId: user.tenantId, role: user.role, passwordSetupRequired: user.passwordSetupRequired === true })
-    .setProtectedHeader({ alg: "HS256" }).setSubject(user.id).setIssuedAt().setExpirationTime("12h").sign(secret());
-  const jar = await cookies();
-  jar.set(cookieName, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 12 });
+
+async function sha256(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
+
+export async function createSession(user: { id: string; tenantId: string; role: string; passwordSetupRequired?: boolean }) {
+  const sessionId = crypto.randomUUID();
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + sessionHours * 60 * 60 * 1000);
+  const token = await new SignJWT({
+    tenantId: user.tenantId,
+    role: user.role,
+    passwordSetupRequired: user.passwordSetupRequired === true,
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(user.id)
+    .setJti(sessionId)
+    .setIssuedAt()
+    .setExpirationTime("12h")
+    .sign(secret());
+
+  await db().unsafe(
+    `INSERT INTO auth_sessions (id, tenant_id, user_id, token_hash, expires_at)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [sessionId, user.tenantId, user.id, await sha256(token), expiresAt]
+  );
+
+  const jar = await cookies();
+  jar.set(cookieName, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: sessionHours * 60 * 60,
+  });
+}
+
 export async function currentSession(allowPasswordSetup = false) {
   const jar = await cookies();
   const token = jar.get(cookieName)?.value;
   if (!token) return null;
+
   try {
     const { payload } = await jwtVerify(token, secret());
-    if (!payload.sub || typeof payload.tenantId !== "string" || typeof payload.role !== "string") return null;
+    if (!payload.sub || !payload.jti || typeof payload.tenantId !== "string" || typeof payload.role !== "string") return null;
     const passwordSetupRequired = payload.passwordSetupRequired === true;
     if (passwordSetupRequired && !allowPasswordSetup) return null;
-    return { userId: payload.sub, tenantId: payload.tenantId, role: payload.role, passwordSetupRequired };
-  } catch { return null; }
+
+    const tokenHash = await sha256(token);
+    const rows = await db().unsafe(
+      `SELECT s.id, s.last_seen_at
+       FROM auth_sessions s
+       JOIN users u ON u.id = s.user_id AND u.tenant_id = s.tenant_id
+       WHERE s.id = $1 AND s.tenant_id = $2 AND s.user_id = $3
+         AND s.token_hash = $4 AND s.revoked_at IS NULL
+         AND s.expires_at > now() AND u.active = true
+       LIMIT 1`,
+      [String(payload.jti), payload.tenantId, payload.sub, tokenHash]
+    );
+    if (!rows[0]) return null;
+
+    const lastSeen = new Date(String(rows[0].last_seen_at)).getTime();
+    if (!Number.isFinite(lastSeen) || Date.now() - lastSeen > 5 * 60 * 1000) {
+      await db().unsafe("UPDATE auth_sessions SET last_seen_at = now() WHERE id = $1 AND revoked_at IS NULL", [String(payload.jti)]);
+    }
+
+    return {
+      userId: payload.sub,
+      tenantId: payload.tenantId,
+      role: payload.role,
+      passwordSetupRequired,
+      sessionId: String(payload.jti),
+    };
+  } catch {
+    return null;
+  }
 }
+
 export async function destroySession() {
+  const session = await currentSession(true);
+  if (session?.sessionId) {
+    await db().unsafe(
+      "UPDATE auth_sessions SET revoked_at = now(), revoke_reason = 'user_logout' WHERE id = $1 AND revoked_at IS NULL",
+      [session.sessionId]
+    );
+  }
   const jar = await cookies();
-  jar.set(cookieName, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 0 });
+  jar.set(cookieName, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
 }
