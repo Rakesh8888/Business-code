@@ -4,7 +4,7 @@ import { requireSession } from "@/lib/http";
 import { decryptTotpSecret, newRecoveryCodes, recoveryCodeHash, verifyTotp } from "@/lib/mfa";
 export const runtime="nodejs";
 export async function POST(request:NextRequest) {
- const {session,response}=await requireSession(); if(response) return response;
+ const {session,response}=await requireSession({ allowMfaSetup: true }); if(response) return response;
  try {
   const body=await request.json(); const code=String(body.code??"");
   const rows=await db().unsafe("SELECT totp_secret_encrypted FROM users WHERE id=$1 AND tenant_id=$2 AND active=true",[session!.userId,session!.tenantId]);
