@@ -1,0 +1,20 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { requireSession } from "@/lib/http";
+
+export const runtime = "nodejs";
+
+export async function GET() {
+  const { session, response } = await requireSession();
+  if (response) return response;
+  const rows = await db().unsafe(
+    `SELECT id, event_type AS "eventType", outcome, details,
+            created_at AS "createdAt"
+     FROM auth_security_events
+     WHERE tenant_id = $1 AND user_id = $2
+     ORDER BY created_at DESC
+     LIMIT 100`,
+    [session!.tenantId, session!.userId]
+  );
+  return NextResponse.json({ events: rows });
+}
