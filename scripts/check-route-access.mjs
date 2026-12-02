@@ -24,6 +24,11 @@ const policies = [
   ["MFA recovery API", "src/app/api/auth/security/mfa/recovery/route.ts", ["requireSession", "verifyTotp(", "Cache-Control"]],
   ["password change API", "src/app/api/auth/security/password/route.ts", ["requireSession", "verifyPassword(", "requireSameOrigin(request)"]],
   ["staff MFA reset API", "src/app/api/auth/security/mfa/reset-staff/route.ts", ["requireSession", "session!.role !== \"owner\"", "verifyTotp("]],
+  ["passkey registration options", "src/app/api/auth/passkeys/register/options/route.ts", ["requireSession", "requireSameOrigin(request)", "createRegistrationOptions"]],
+  ["passkey registration verification", "src/app/api/auth/passkeys/register/verify/route.ts", ["requireSession", "requireSameOrigin(request)", "verifyPasskeyRegistration"]],
+  ["passkey login options", "src/app/api/auth/passkeys/login/options/route.ts", ["requireSameOrigin(request)", "verifyTurnstile", "createAuthenticationOptions"]],
+  ["passkey login verification", "src/app/api/auth/passkeys/login/verify/route.ts", ["requireSameOrigin(request)", "verifyPasskeyAuthentication", "createSession", "setMfaChallenge"]],
+  ["passkey management API", "src/app/api/auth/security/passkeys/route.ts", ["requireSession", "requireSameOrigin(request)", "revoked_at=now()"]],
 ];
 
 const publicPolicies = [
