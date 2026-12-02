@@ -8,8 +8,8 @@ Configure secrets only in the TEST Cloudflare Worker secret store. Never commit 
 - `OWNER_EMAIL`: exact initial Owner email.
 - `OWNER_SETUP_TOKEN`: independent random setup key, at least 32 characters.
 - `DEFAULT_TENANT_ID`: test tenant UUID.
-- `PASSKEY_RP_ID`: exact relying-party domain (for the test Worker hostname, use its parent domain `sivaramtotti.workers.dev`).
-- `PASSKEY_ORIGIN`: exact HTTPS origin of the test Worker, with no trailing slash (for example `https://siva-billing-erp-test.sivaramtotti.workers.dev`).
+- `PASSKEY_RP_ID`: exact relying-party domain (use the exact test Worker hostname `siva-billing-erp-test.sivaramtotti.workers.dev` (not the parent `workers.dev` domain)).
+- `PASSKEY_ORIGIN`: exact HTTPS origin of the test Worker, with no trailing slash (use the exact test Worker origin `https://siva-billing-erp-test.sivaramtotti.workers.dev`).
 - Cloudflare Turnstile site/secret keys: configure for the test hostname.
 
 ## Owner first sign-in
@@ -32,7 +32,7 @@ Configure secrets only in the TEST Cloudflare Worker secret store. Never commit 
 - Sensitive authentication and recovery responses use no-store caching headers.
 - Browser security headers include HSTS, frame denial, MIME sniffing protection and cross-origin isolation.
 - API access policy markers are checked by `npm run check:routes` during CI.
-- WebAuthn registration/authentication use single-use, five-minute database challenges; verification enforces the configured origin, RP ID, and user verification.
+- WebAuthn registration/authentication use single-use, five-minute database challenges; verification enforces the configured origin, RP ID, and user verification. Passkey login verification is rate-limited per account and failures are written to the security event log.
 - Passkey credentials store public keys only; private keys and biometrics remain with the authenticator. Users can register and revoke their own passkeys in Security Center. Registration requires the current account password again.
 - `npm run smoke:security` performs read-only unauthenticated GET checks against an explicitly supplied test Worker URL.
 
