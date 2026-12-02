@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
         FOR UPDATE
       `;
       if (!targets[0]) return "missing" as const;
-      if (String(targets[0].role) === "owner") return "protected" as const;
+      if (String(targets[0].role) !== "admin") return "protected" as const;
 
       await tx`
         UPDATE users SET mfa_enabled=false, totp_secret_encrypted=NULL, mfa_enrolled_at=NULL
@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (result === "missing") return NextResponse.json({ error: "Staff account not found." }, { status: 404 });
-    if (result === "protected") return NextResponse.json({ error: "Owner MFA cannot be reset through the staff recovery route." }, { status: 403 });
+    if (result === "protected") return NextResponse.json({ error: "This recovery route is restricted to Admin accounts; Owner and non-Admin accounts are protected." }, { status: 403 });
     return NextResponse.json({
       success: true,
       message: "Staff MFA was reset. All their sessions were signed out. They must sign in again and enroll MFA.",
