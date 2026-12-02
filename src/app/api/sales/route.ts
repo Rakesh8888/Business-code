@@ -26,9 +26,10 @@ export async function POST(request:NextRequest){
    let subtotal=0,taxTotal=0;const prepared=[];
    let resolvedCustomerId=b.customerId?String(b.customerId):null;
    let phoneInput=String(b.customerPhone||"").trim();
-   if(!phoneInput&&resolvedCustomerId){
-    const foundCustomer=await tx.unsafe("SELECT phone FROM customers WHERE id=$1 AND tenant_id=$2",[resolvedCustomerId,session!.tenantId]);
-    phoneInput=String(foundCustomer[0]?.phone||"");
+   if(resolvedCustomerId){
+    const scopedCustomer=await tx`SELECT id,phone FROM customers WHERE id=${resolvedCustomerId} AND tenant_id=${session!.tenantId} FOR UPDATE`;
+    if(!scopedCustomer.length)throw new Error("Customer not found in this business account.");
+    if(!phoneInput)phoneInput=String(scopedCustomer[0].phone||"");
    }
    let phoneDigits=phoneInput.replace(/[^0-9]/g,"");
    if(phoneDigits.startsWith("00"))phoneDigits=phoneDigits.slice(2);
