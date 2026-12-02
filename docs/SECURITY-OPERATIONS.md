@@ -1,0 +1,46 @@
+# Siva Billing ERP Security Operations
+
+## Environment secrets
+Configure these only in the TEST Cloudflare Worker secret store. Never commit values or paste them into chat.
+
+- `SESSION_SECRET`: cryptographically random value, at least 32 characters.
+- `SECURITY_ENCRYPTION_KEY`: independent cryptographically random value, at least 32 characters. Keep a protected offline backup; losing it makes encrypted TOTP seeds unreadable.
+- `OWNER_EMAIL`: exact initial Owner email.
+- `OWNER_SETUP_TOKEN`: independent random setup key, at least 32 characters.
+- `DEFAULT_TENANT_ID`: test tenant UUID.
+- Cloudflare Turnstile site/secret keys: configure for the test hostname.
+
+## Owner first sign-in
+1. Generate the one-time invitation from the owner setup screen using the configured setup key and Turnstile.
+2. Complete Owner account setup before the 30-minute invitation expires.
+3. Sign in and enroll Google Authenticator or Microsoft Authenticator.
+4. Save all one-time recovery codes offline; they are displayed only once.
+5. Confirm that the Security Center reports MFA enabled before normal ERP use.
+
+## Operational controls implemented
+- Database-backed revocable sessions with 12-hour absolute expiry and 4-hour idle timeout.
+- Maximum 10 active sessions per account; oldest sessions are revoked when the limit is exceeded.
+- Owner MFA is mandatory before ERP API access.
+- TOTP secrets are encrypted with AES-256-GCM; recovery codes are stored as keyed hashes and consumed once.
+- Login and MFA failures are rate-limited/locked; Turnstile is required at login and owner setup.
+- Same-origin checks protect login, logout, MFA verification, owner setup, and mutating ERP APIs.
+- Staff creation, role changes, access deactivation, MFA and session activity are audited.
+- Staff deactivation or role changes revoke that staff member's sessions.
+- Sensitive authentication and recovery responses use no-store caching headers.
+- Browser security headers include HSTS, frame denial, MIME sniffing protection and cross-origin isolation.
+
+## Recovery and incident response
+- If a staff account is compromised, deactivate it from the staff administration flow; its sessions are revoked.
+- If a device is lost, use Security Center to revoke that session or all other sessions.
+- If Owner access is lost, do not manually edit MFA database fields. Use a separately verified administrative recovery procedure.
+- Keep encrypted database backups and test restores on a separate test branch.
+- Rotate secrets only with a planned migration and recovery window. Do not delete the old encryption key until encrypted data has been re-encrypted and verified.
+
+## Not yet implemented / not to be represented as available
+- WebAuthn/FIDO2 passkey registration and sign-in.
+- Trusted-device remember-me tokens.
+- Owner-authorized MFA reset/rotation workflow.
+- Full automated end-to-end authentication and role regression suite.
+- External alert delivery for suspicious sign-ins.
+
+Do not deploy this branch until those remaining items are either implemented and tested or explicitly accepted as out of scope.
