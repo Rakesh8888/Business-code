@@ -219,10 +219,8 @@ export default function SecurityPage() {
           {recoveryCodes.length>0 && <div className="stack">
             <strong>One-time recovery codes — save now</strong>
             <p className="muted small">Each code can be used once. They are not shown again.</p>
-            <code style={{display:"block",whiteSpace:"pre-wrap",padding:12,background:"var(--surface, #f3f4f6)"}}>{recoveryCodes.join("
-")}</code>
-            <button className="secondary" type="button" onClick={()=>void navigator.clipboard?.writeText(recoveryCodes.join("
-"))}>Copy recovery codes</button>
+            <code style={{display:"block",whiteSpace:"pre-wrap",padding:12,background:"var(--surface, #f3f4f6)"}}>{recoveryCodes.join("\n")}</code>
+            <button className="secondary" type="button" onClick={()=>void navigator.clipboard?.writeText(recoveryCodes.join("\n"))}>Copy recovery codes</button>
           </div>}
         </section>
         {mfa.enabled && <section className="card" style={{padding:16,margin:"18px 0"}}>
