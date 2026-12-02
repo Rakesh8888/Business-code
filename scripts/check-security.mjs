@@ -8,7 +8,7 @@ const checks = [
   ["concurrent session cap", "src/lib/session.ts", "maxActiveSessionsPerUser = 10"],
   ["TOTP AES-GCM encryption", "src/lib/mfa.ts", "aes-256-gcm"],
   ["TOTP time drift validation", "src/lib/mfa.ts", "30_000"],
-  ["keyed recovery-code hashes", "src/lib/mfa.ts", "createHmac('sha256'"],
+  ["keyed recovery-code hashes", "src/lib/mfa.ts", "createHmac("sha256""],
   ["single-use MFA challenge", "src/lib/mfa.ts", "mfa_challenge_used:"],
   ["owner mandatory MFA gate", "src/lib/http.ts", "MFA_SETUP_REQUIRED"],
   ["password login origin check", "src/app/api/auth/login/route.ts", "requireSameOrigin(request)"],
