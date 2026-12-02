@@ -8,6 +8,8 @@ Configure secrets only in the TEST Cloudflare Worker secret store. Never commit 
 - `OWNER_EMAIL`: exact initial Owner email.
 - `OWNER_SETUP_TOKEN`: independent random setup key, at least 32 characters.
 - `DEFAULT_TENANT_ID`: test tenant UUID.
+- `PASSKEY_RP_ID`: exact relying-party domain (for the test Worker hostname, use its parent domain `sivaramtotti.workers.dev`).
+- `PASSKEY_ORIGIN`: exact HTTPS origin of the test Worker, with no trailing slash (for example `https://siva-billing-erp-test.sivaramtotti.workers.dev`).
 - Cloudflare Turnstile site/secret keys: configure for the test hostname.
 
 ## Owner first sign-in
@@ -30,6 +32,8 @@ Configure secrets only in the TEST Cloudflare Worker secret store. Never commit 
 - Sensitive authentication and recovery responses use no-store caching headers.
 - Browser security headers include HSTS, frame denial, MIME sniffing protection and cross-origin isolation.
 - API access policy markers are checked by `npm run check:routes` during CI.
+- WebAuthn registration/authentication use single-use, five-minute database challenges; verification enforces the configured origin, RP ID, and user verification.
+- Passkey credentials store public keys only; private keys and biometrics remain with the authenticator. Users can register and revoke their own passkeys in Security Center.
 - `npm run smoke:security` performs read-only unauthenticated GET checks against an explicitly supplied test Worker URL.
 
 ## Role access matrix
@@ -80,7 +84,7 @@ This is a documented, controlled DBA procedure, not an in-app self-service featu
 - Provider message IDs are idempotent per tenant, preventing duplicate processing on webhook retries.
 
 ## Not yet implemented / not to be represented as available
-- WebAuthn/FIDO2 passkey registration and sign-in. The database table exists, but no browser registration/authentication ceremony is implemented.
+- Passkey login requires the 008 migration and PASSKEY_RP_ID/PASSKEY_ORIGIN configuration, then real-device verification on the HTTPS test Worker.
 - Trusted-device remember-me tokens.
 - Full authenticated end-to-end role regression tests. The new smoke test only verifies that unauthenticated GET requests are rejected; it does not test Owner/Admin/Manager/Cashier login flows.
 - External email/SMS/push delivery for suspicious sign-ins. Security Center records suspicious/failing sign-in events only.
