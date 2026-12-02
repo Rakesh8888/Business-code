@@ -29,6 +29,12 @@ Configure these only in the TEST Cloudflare Worker secret store. Never commit va
 - Sensitive authentication and recovery responses use no-store caching headers.
 - Browser security headers include HSTS, frame denial, MIME sniffing protection and cross-origin isolation.
 
+## Password and recovery maintenance
+- Signed-in users can change their password after verifying the current password; MFA-enabled accounts must also provide a current TOTP code.
+- Password changes revoke all other active sessions and create a security audit event.
+- MFA-enabled users can rotate recovery codes only after a valid current TOTP code; all prior codes are invalidated and other sessions are revoked.
+- Recovery-code rotation attempts are rate-limited. Store the newly displayed codes offline; they are not retrievable later.
+
 ## Recovery and incident response
 - If a staff account is compromised, deactivate it from the staff administration flow; its sessions are revoked.
 - If a device is lost, use Security Center to revoke that session or all other sessions.
@@ -39,7 +45,7 @@ Configure these only in the TEST Cloudflare Worker secret store. Never commit va
 ## Not yet implemented / not to be represented as available
 - WebAuthn/FIDO2 passkey registration and sign-in.
 - Trusted-device remember-me tokens.
-- Owner-authorized MFA reset/rotation workflow.
+- Owner-authorized MFA reset/disable workflow (recovery-code rotation is implemented for the signed-in account).
 - Full automated end-to-end authentication and role regression suite.
 - External alert delivery for suspicious sign-ins.
 
