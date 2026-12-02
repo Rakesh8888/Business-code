@@ -1,9 +1,11 @@
 import { NextRequest,NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/http";
+import { requireFeature } from "@/lib/features";
 export const runtime="nodejs";
 export async function GET(request:NextRequest){
  const {session,response}=await requireSession();if(response)return response;
+ const disabled=await requireFeature(session!.tenantId,"reports");if(disabled)return disabled;
  if(!["owner","admin","manager"].includes(session!.role))return NextResponse.json({error:"Permission denied."},{status:403});
  const from=request.nextUrl.searchParams.get("from")||new Date().toISOString().slice(0,10);
  const to=request.nextUrl.searchParams.get("to")||from;
