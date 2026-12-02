@@ -34,9 +34,9 @@ export default function Home(){
  const load=useCallback(async()=>{const [p,s,c]=await Promise.all([api<{products:Product[]}>("/api/products"),api<{sales:Sale[]}>("/api/sales?limit=30"),api<{customers:Customer[]}>("/api/customers")]);setProducts(p.products);setSales(s.sales);setCustomers(c.customers);},[]);
  useEffect(()=>{api<{user:{role:string}|null}>("/api/auth/me").then(d=>{if(d.user)setUser(d.user);}).catch(()=>{});},[]);
  useEffect(()=>{if(user)load().catch(e=>setError(e.message));},[user,load]);
- useEffect(()=>{if(user){api<{features:Array<{key:OptionalFeatureKey;enabled:boolean}>}>("/api/admin/features").then(d=>setFeatureFlags(Object.fromEntries(d.features.map(f=>[f.key,f.enabled])))).catch(()=>{});}},[user]);
+ useEffect(()=>{if(user){api<{features:Array<{key:OptionalFeatureKey;enabled:boolean}>}>("/api/features").then(d=>setFeatureFlags(Object.fromEntries(d.features.map(f=>[f.key,f.enabled])))).catch(()=>{});}},[user]);
  const loadStaff=useCallback(async()=>{const d=await api<{staff:Staff[]}>("/api/staff");setStaff(d.staff);},[]);
- useEffect(()=>{if(user&&["owner","admin"].includes(user.role))loadStaff().catch(e=>setError(e.message));},[user,loadStaff]);
+ useEffect(()=>{if(user&&["owner","admin"].includes(user.role)&&featureFlags.staff!==false)loadStaff().catch(e=>setError(e.message));},[user,loadStaff,featureFlags.staff]);
  const lines=useMemo(()=>products.filter(p=>(cart[p.id]||0)>0).map(p=>({product:p,quantity:cart[p.id]})),[products,cart]);
  const total=useMemo(()=>lines.reduce((sum,l)=>sum+Number(l.product.selling_price)*l.quantity*(1+Number(l.product.tax_rate||0)/100),0),[lines]);
  const filtered=products.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())||p.sku.toLowerCase().includes(query.toLowerCase()));
