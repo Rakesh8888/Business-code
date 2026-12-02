@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
       }
 
       await tx`UPDATE users SET password_failed_attempts = 0, password_locked_until = NULL WHERE id = ${user.id}`;
-      return { kind: "success" as const, user: { id: String(user.id), tenantId: String(user.tenant_id), role: String(user.role), mfaEnabled: user.mfa_enabled === true } };
+      return { kind: "success" as const, user: { id: String(user.id), tenantId: String(user.tenant_id), role: String(user.role), mfaEnabled: user.mfa_enabled === true, mfaSetupRequired: String(user.role) === "owner" && user.mfa_enabled !== true } };
     });
 
     if (outcome.kind === "locked") return NextResponse.json({ error: "Too many incorrect login attempts. Try again after 15 minutes." }, { status: 429 });
@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
        VALUES ($1, $2, 'login.password', 'success', $3, $4::jsonb)`,
       [outcome.user.tenantId, outcome.user.id, request.headers.get("user-agent") || "", JSON.stringify({ method: "password" })]
     );
-    return NextResponse.json({ success: true, role: outcome.user.role });
+    return NextResponse.json({ success: true, role: outcome.user.role, mfaSetupRequired: outcome.user.mfaSetupRequired });
   } catch {
     return NextResponse.json({ error: "Unable to sign in. Please try again." }, { status: 500 });
   }
