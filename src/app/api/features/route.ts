@@ -8,13 +8,13 @@ export const runtime = "nodejs";
 export async function GET() {
   const { session, response } = await requireSession();
   if (response) return response;
-  const rows = await db()`
+  const rows = (await db()`
     SELECT feature_key, enabled
     FROM tenant_feature_flags
     WHERE tenant_id = ${session!.tenantId}
-  `;
+  `) as Array<{ feature_key: string; enabled: boolean }>;
   const saved = new Map<string, boolean>(
-    rows.map((row: { feature_key: string; enabled: boolean }) => [row.feature_key, row.enabled === true])
+    rows.map(row => [row.feature_key, row.enabled === true])
   );
   const features = (Object.keys(OPTIONAL_FEATURES) as OptionalFeatureKey[]).map(key => ({
     key,
