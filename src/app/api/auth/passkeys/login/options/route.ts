@@ -11,7 +11,7 @@ export async function POST(request:NextRequest){
   const captcha=await verifyTurnstile(body.captchaToken,request);
   if(!captcha.configured||!captcha.success)return NextResponse.json({error:"Security verification failed."},{status:403});
   const email=String(body.email??"").trim().toLowerCase();
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email.length>254)return NextResponse.json({error:"Unable to start passkey sign-in."},{status:400});
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return NextResponse.json({error:"Unable to start passkey sign-in."},{status:400});
   const tenantId=(await import("@/lib/server-env")).getServerEnv("DEFAULT_TENANT_ID");
   if(!tenantId)return NextResponse.json({error:"Sign-in unavailable."},{status:503});
   const rows=await db().unsafe("SELECT id,tenant_id FROM users WHERE tenant_id=$1 AND lower(email)=$2 AND active=true AND disabled_at IS NULL LIMIT 1",[tenantId,email]);
