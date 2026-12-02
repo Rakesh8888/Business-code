@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
 type Feature = { key: string; label: string; description: string; enabled: boolean; updatedAt: string | null };
+type AuditEvent = { id: string; featureKey: string; oldEnabled: boolean; newEnabled: boolean; createdAt: string; changedBy: string };
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, credentials: "same-origin", headers: { "Content-Type": "application/json", ...(init?.headers || {}) } });
   const data = await response.json().catch(() => ({}));
@@ -11,6 +12,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 export default function FeatureControlsPage() {
   const [features, setFeatures] = useState<Feature[]>([]);
+  const [audit, setAudit] = useState<AuditEvent[]>([]);
   const [authorized, setAuthorized] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
@@ -22,7 +24,12 @@ export default function FeatureControlsPage() {
       const me = await api<{user:{role:string}|null}>("/api/auth/me");
       if (!me.user || !["owner", "admin"].includes(me.user.role)) { setAuthorized(false); setError("Only Owner/Admin can access feature controls."); return; }
       setAuthorized(true);
-      const data = await api<{features:Feature[]}>("/api/admin/features"); setFeatures(data.features);
+      const [data, history] = await Promise.all([
+        api<{features:Feature[]}>("/api/admin/features"),
+        api<{events:AuditEvent[]}>("/api/admin/features/audit")
+      ]);
+      setFeatures(data.features);
+      setAudit(history.events);
     }
     catch (e) { setError(e instanceof Error ? e.message : "Could not load module settings."); }
     finally { setLoading(false); }
@@ -34,6 +41,8 @@ export default function FeatureControlsPage() {
       const result = await api<{success:boolean;enabled:boolean}>("/api/admin/features", { method: "PATCH", body: JSON.stringify({ featureKey: feature.key, enabled: !feature.enabled }) });
       setFeatures(current => current.map(item => item.key === feature.key ? { ...item, enabled: result.enabled } : item));
       setNotice(feature.label + " turned " + (result.enabled ? "ON." : "OFF.") + " Existing data has been preserved.");
+      const history = await api<{events:AuditEvent[]}>("/api/admin/features/audit");
+      setAudit(history.events);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not update module."); }
     finally { setBusy(""); }
   }
@@ -58,6 +67,18 @@ export default function FeatureControlsPage() {
         <h2>Protected core features</h2>
         <p className="muted small">Billing, Products/Inventory, Login, MFA, Security Center and Audit Logs cannot be switched OFF here. This prevents accidental lockout or loss of essential business operations.</p>
       </section>
+      {authorized && <section className="card" style={{padding:16,marginTop:18}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+          <h2 style={{margin:0}}>Feature change history</h2>
+          <button type="button" className="secondary" onClick={()=>void refresh()} disabled={loading || busy!==""}>Refresh history</button>
+        </div>
+        <p className="muted small">Latest 100 changes for this business account.</p>
+        {audit.length === 0 ? <p className="muted small">No feature changes recorded yet.</p> : <div style={{overflowX:"auto"}}>
+          <table><thead><tr><th>Module</th><th>Change</th><th>Changed by</th><th>Date &amp; time</th></tr></thead>
+            <tbody>{audit.map(event=><tr key={event.id}><td>{event.featureKey}</td><td>{event.oldEnabled ? "ON" : "OFF"} → {event.newEnabled ? "ON" : "OFF"}</td><td>{event.changedBy}</td><td>{new Date(event.createdAt).toLocaleString()}</td></tr>)}</tbody>
+          </table>
+        </div>}
+      </section>}
     </section>
   </main>;
 }
