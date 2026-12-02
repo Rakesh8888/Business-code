@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
     if (outcome.kind === "locked") return NextResponse.json({ error: "Too many incorrect login attempts. Try again after 15 minutes." }, { status: 429 });
     if (outcome.kind !== "success") return NextResponse.json({ error: "Email or password is incorrect, or the account is inactive." }, { status: 401 });
 
-    await createSession(outcome.user);
+    await createSession(outcome.user, { userAgent: request.headers.get("user-agent"), deviceLabel: request.headers.get("user-agent") });
     await db().unsafe(
       `INSERT INTO auth_security_events (tenant_id, user_id, event_type, outcome, user_agent, details)
        VALUES ($1, $2, 'login.password', 'success', $3, $4::jsonb)`,
