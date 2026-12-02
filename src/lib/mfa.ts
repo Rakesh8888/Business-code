@@ -1,5 +1,34 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { getServerEnv } from "@/lib/server-env";
+import { SignJWT, jwtVerify } from "jose";
+import { cookies } from "next/headers";
+
+const challengeCookie = "siva_erp_mfa_challenge";
+function sessionSecret() {
+  const value = getServerEnv("SESSION_SECRET");
+  if (!value || value.length < 32) throw new Error("SESSION_SECRET is not configured.");
+  return new TextEncoder().encode(value);
+}
+export async function setMfaChallenge(user: {id:string;tenantId:string;role:string}) {
+  const token = await new SignJWT({tenantId:user.tenantId,role:user.role,purpose:"mfa_login"})
+    .setProtectedHeader({alg:"HS256"}).setSubject(user.id).setIssuedAt().setExpirationTime("5m").sign(sessionSecret());
+  const jar = await cookies();
+  jar.set(challengeCookie,token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict",path:"/",maxAge:300});
+}
+export async function getMfaChallenge() {
+  const jar = await cookies();
+  const token = jar.get(challengeCookie)?.value;
+  if (!token) return null;
+  try {
+    const {payload}=await jwtVerify(token,sessionSecret());
+    if(payload.purpose!=="mfa_login"||!payload.sub||typeof payload.tenantId!=="string"||typeof payload.role!=="string") return null;
+    return {userId:payload.sub,tenantId:payload.tenantId,role:payload.role};
+  } catch { return null; }
+}
+export async function clearMfaChallenge() {
+  const jar=await cookies();
+  jar.set(challengeCookie,"",{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict",path:"/",maxAge:0});
+}
 
 function encryptionKey() {
   const value = getServerEnv("SECURITY_ENCRYPTION_KEY");
