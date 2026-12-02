@@ -17,7 +17,7 @@ if (!databaseUrl) {
 if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || password.length < 12 || password.length > 128 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password) || !name ||
     (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenant)) {
-  console.error("Set OWNER_EMAIL, OWNER_PASSWORD (10-128 characters), OWNER_NAME, optional OWNER_PHONE, and a valid DEFAULT_TENANT_ID.");
+  console.error("Set OWNER_EMAIL, OWNER_PASSWORD (12-128 characters with uppercase, lowercase, number and symbol), OWNER_NAME, optional OWNER_PHONE, and a valid DEFAULT_TENANT_ID.");
   process.exit(1);
 }
 
