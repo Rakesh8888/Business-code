@@ -29,7 +29,8 @@ const policies = [
   ["passkey login options", "src/app/api/auth/passkeys/login/options/route.ts", ["requireSameOrigin(request)", "verifyTurnstile", "createAuthenticationOptions"]],
   ["passkey login verification", "src/app/api/auth/passkeys/login/verify/route.ts", ["requireSameOrigin(request)", "verifyPasskeyAuthentication", "createSession", "setMfaChallenge", "isBlocked(userId)"]],
   ["passkey management API", "src/app/api/auth/security/passkeys/route.ts", ["requireSession", "requireSameOrigin(request)", "revoked_at=now()"]],
-  ["admin feature controls API", "src/app/api/admin/features/route.ts", ["requireSession()", "requireSameOrigin(request)", '["owner", "admin"].includes(session!.role)']],
+  ["admin feature controls API", "src/app/api/admin/features/route.ts", ['requireSession({ roles: ["owner", "admin"] })', "requireSameOrigin(request)", "tenant_feature_audit"]],
+  ["authenticated feature flags API", "src/app/api/features/route.ts", ["requireSession()", "tenant_id = ${session!.tenantId}", "Cache-Control"]],
 ];
 
 const publicPolicies = [
