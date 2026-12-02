@@ -52,7 +52,7 @@ export async function DELETE(request: NextRequest) {
        VALUES ($1, $2, $3, 'success', $4::jsonb)`,
       [session!.tenantId, session!.userId, revokeAll ? "sessions.revoke_others" : "session.revoke", JSON.stringify({ sessionId: sessionId || null })]
     );
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch {
     return NextResponse.json({ error: "Could not revoke the selected session." }, { status: 500 });
   }
