@@ -72,6 +72,8 @@ export async function PATCH(request: NextRequest) {
   if (originError) return originError;
   const { session, response } = await requireSession();
   if (response) return response;
+  const disabled = await requireFeature(session!.tenantId, "staff");
+  if (disabled) return disabled;
   if (!["owner", "admin"].includes(session!.role)) {
     return NextResponse.json({ error: "Permission denied." }, { status: 403 });
   }
