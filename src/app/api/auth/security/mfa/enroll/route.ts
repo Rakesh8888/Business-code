@@ -6,7 +6,7 @@ import { encryptTotpSecret, newTotpSecret } from "@/lib/mfa";
 export const runtime = "nodejs";
 
 export async function GET() {
-  const { session, response } = await requireSession();
+  const { session, response } = await requireSession({ allowMfaSetup: true });
   if (response) return response;
   const rows = await db().unsafe(
     "SELECT mfa_enabled AS enabled, mfa_enrolled_at AS \"enrolledAt\" FROM users WHERE id=$1 AND tenant_id=$2",
@@ -24,7 +24,7 @@ export async function GET() {
 }
 
 export async function POST() {
-  const { session, response } = await requireSession();
+  const { session, response } = await requireSession({ allowMfaSetup: true });
   if (response) return response;
   if (session!.role !== "owner" && session!.role !== "admin") {
     return NextResponse.json({ error: "Only Owner/Admin can configure MFA." }, { status: 403 });
