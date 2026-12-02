@@ -5,6 +5,7 @@ import { getServerEnv } from "@/lib/server-env";
 
 const cookieName = "siva_erp_session";
 const sessionHours = 12;
+const maxActiveSessionsPerUser = 10;
 
 function secret() {
   const value = getServerEnv("SESSION_SECRET");
@@ -33,11 +34,18 @@ export async function createSession(user: { id: string; tenantId: string; role: 
     .setExpirationTime("12h")
     .sign(secret());
 
-  await db().unsafe(
-    `INSERT INTO auth_sessions (id, tenant_id, user_id, token_hash, expires_at, user_agent, device_label)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [sessionId, user.tenantId, user.id, await sha256(token), expiresAt, metadata.userAgent || null, metadata.deviceLabel || null]
-  );
+  await db().begin(async tx => {
+    await tx`INSERT INTO auth_sessions (id, tenant_id, user_id, token_hash, expires_at, user_agent, device_label)
+      VALUES (${sessionId}, ${user.tenantId}, ${user.id}, ${await sha256(token)}, ${expiresAt}, ${metadata.userAgent || null}, ${metadata.deviceLabel || null})`;
+    await tx`WITH ranked AS (
+      SELECT id, row_number() OVER (ORDER BY created_at DESC) AS position
+      FROM auth_sessions
+      WHERE tenant_id = ${user.tenantId} AND user_id = ${user.id}
+        AND revoked_at IS NULL AND expires_at > now()
+    )
+    UPDATE auth_sessions s SET revoked_at = now(), revoke_reason = 'session_limit'
+    FROM ranked r WHERE s.id = r.id AND r.position > ${maxActiveSessionsPerUser}`;
+  });
 
   const jar = await cookies();
   jar.set(cookieName, token, {
