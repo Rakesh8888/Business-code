@@ -15,6 +15,7 @@ const checks = [
   ["manager-only purchase routes", "src/app/api/purchases/route.ts", "includes(session!.role)"],
   ["management-only expenses", "src/app/api/expenses/route.ts", "const managementRoles"],
   ["reports management roles", "src/app/api/reports/summary/route.ts", "includes(session!.role)"],
+  ["expense date validation uses digit groups", "src/app/api/expenses/route.ts", "/^\\d{4}-\\d{2}-\\d{2}$/"],
   ["password login origin check", "src/app/api/auth/login/route.ts", "requireSameOrigin(request)"],
   ["MFA login origin check", "src/app/api/auth/mfa/verify/route.ts", "requireSameOrigin(request)"],
   ["MFA enrollment rate limit", "src/app/api/auth/security/mfa/verify/route.ts", "mfa_enroll_verify:"],
