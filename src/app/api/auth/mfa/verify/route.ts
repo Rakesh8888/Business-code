@@ -19,7 +19,19 @@ export async function POST(request:NextRequest) {
    valid=used.length>0;
   }
   if(!valid) {
+   const scope = "mfa_attempts:" + challenge.userId;
+   await db().unsafe(
+    `INSERT INTO auth_rate_limits (scope_key,window_started_at,attempts,blocked_until,updated_at)
+     VALUES ($1,date_trunc('hour',now()) + floor(extract(minute from now())/15)*interval '15 minutes',1,NULL,now())
+     ON CONFLICT (scope_key,window_started_at) DO UPDATE
+     SET attempts=auth_rate_limits.attempts+1,
+         blocked_until=CASE WHEN auth_rate_limits.attempts+1>=10 THEN now()+interval '15 minutes' ELSE auth_rate_limits.blocked_until END,
+         updated_at=now()`,
+    [scope]
+   );
    await db().unsafe("INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome,user_agent) VALUES ($1,$2,'login.mfa','failure',$3)",[challenge.tenantId,challenge.userId,request.headers.get("user-agent")||""]);
+   const lock = await db().unsafe("SELECT blocked_until FROM auth_rate_limits WHERE scope_key=$1 AND blocked_until>now() ORDER BY updated_at DESC LIMIT 1",[scope]);
+   if(lock.length) return NextResponse.json({error:"Too many incorrect authenticator codes. Try again in 15 minutes."},{status:429});
    return NextResponse.json({error:"Authenticator or recovery code is invalid."},{status:401});
   }
   const consumed = await consumeMfaChallenge(challenge.challengeId);
