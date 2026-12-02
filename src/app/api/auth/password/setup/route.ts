@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
 
     if (outcome.kind === "tenant_missing") return NextResponse.json({ error: "ERP test tenant was not found." }, { status: 503 });
     if (outcome.kind === "already_setup") return NextResponse.json({ error: "Owner setup has already been completed. Please sign in." }, { status: 409 });
-    await createSession(outcome.user);
+    await createSession(outcome.user, { userAgent: request.headers.get("user-agent"), deviceLabel: request.headers.get("user-agent") });
     return NextResponse.json({ success: true, role: "owner" }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Unable to complete owner setup. Please try again." }, { status: 500 });
