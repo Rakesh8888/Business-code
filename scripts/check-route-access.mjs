@@ -27,7 +27,7 @@ const policies = [
   ["passkey registration options", "src/app/api/auth/passkeys/register/options/route.ts", ["requireSession", "requireSameOrigin(request)", "createRegistrationOptions"]],
   ["passkey registration verification", "src/app/api/auth/passkeys/register/verify/route.ts", ["requireSession", "requireSameOrigin(request)", "verifyPasskeyRegistration"]],
   ["passkey login options", "src/app/api/auth/passkeys/login/options/route.ts", ["requireSameOrigin(request)", "verifyTurnstile", "createAuthenticationOptions"]],
-  ["passkey login verification", "src/app/api/auth/passkeys/login/verify/route.ts", ["requireSameOrigin(request)", "verifyPasskeyAuthentication", "createSession", "setMfaChallenge"]],
+  ["passkey login verification", "src/app/api/auth/passkeys/login/verify/route.ts", ["requireSameOrigin(request)", "verifyPasskeyAuthentication", "createSession", "setMfaChallenge", "isBlocked(userId)"]],
   ["passkey management API", "src/app/api/auth/security/passkeys/route.ts", ["requireSession", "requireSameOrigin(request)", "revoked_at=now()"]],
 ];
 
