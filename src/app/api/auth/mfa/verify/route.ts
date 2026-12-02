@@ -11,6 +11,9 @@ export async function POST(request:NextRequest) {
   const rows=await db().unsafe("SELECT totp_secret_encrypted,mfa_enabled,active,role FROM users WHERE id=$1 AND tenant_id=$2 LIMIT 1",[challenge.userId,challenge.tenantId]);
   const user=rows[0];
   if(!user||!user.active||!user.mfa_enabled||!user.totp_secret_encrypted) return NextResponse.json({error:"MFA is not active for this account."},{status:403});
+  const scope = "mfa_attempts:" + challenge.userId;
+  const activeLock = await db().unsafe("SELECT blocked_until FROM auth_rate_limits WHERE scope_key=$1 AND blocked_until>now() ORDER BY updated_at DESC LIMIT 1",[scope]);
+  if(activeLock.length) return NextResponse.json({error:"Too many incorrect authenticator codes. Try again in 15 minutes."},{status:429});
   let valid=false;
   try { valid=verifyTotp(decryptTotpSecret(String(user.totp_secret_encrypted)),code); } catch {}
   if(!valid && /^[A-Fa-f0-9]{4}(?:-[A-Fa-f0-9]{4}){3}$/.test(code)) {
@@ -19,7 +22,6 @@ export async function POST(request:NextRequest) {
    valid=used.length>0;
   }
   if(!valid) {
-   const scope = "mfa_attempts:" + challenge.userId;
    await db().unsafe(
     `INSERT INTO auth_rate_limits (scope_key,window_started_at,attempts,blocked_until,updated_at)
      VALUES ($1,date_trunc('hour',now()) + floor(extract(minute from now())/15)*interval '15 minutes',1,NULL,now())
