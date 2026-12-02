@@ -56,7 +56,8 @@ export default function SecurityPage() {
   const [passwordCurrent, setPasswordCurrent] = useState("");
   const [passwordNext, setPasswordNext] = useState("");
   const [passwordTotp, setPasswordTotp] = useState("");
-  const [passkeys,setPasskeys]=useState<PasskeyItem[]>([]);\n  const [passkeyPassword,setPasskeyPassword]=useState("");
+  const [passkeys,setPasskeys]=useState<PasskeyItem[]>([]);
+  const [passkeyPassword,setPasskeyPassword]=useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -91,7 +92,8 @@ export default function SecurityPage() {
       const credential=await navigator.credentials.create({publicKey});
       if(!(credential instanceof PublicKeyCredential))throw new Error("Passkey creation was cancelled.");
       await api("/api/auth/passkeys/register/verify",{method:"POST",body:JSON.stringify({response:registrationPayload(credential),label:navigator.userAgent.slice(0,70)||"This device"})});
-      setPasskeyPassword("");\n      setNotice("Passkey registered successfully on this device.");
+      setPasskeyPassword("");
+      setNotice("Passkey registered successfully on this device.");
       await refresh();
     }catch(err){setError(err instanceof Error?err.message:"Passkey registration failed.");}
     finally{setBusy("");}
