@@ -6,6 +6,7 @@ const otp = readFileSync(new URL("../database/migrations/003_mobile_whatsapp_otp
 const restaurant = readFileSync(new URL("../database/migrations/004_restaurant_core.sql", import.meta.url), "utf8");
 const password = readFileSync(new URL("../database/migrations/005_password_mfa.sql", import.meta.url), "utf8");
 const messaging = readFileSync(new URL("../database/migrations/006_customer_messaging_consent.sql", import.meta.url), "utf8");
+const security = readFileSync(new URL("../database/migrations/007_enterprise_security_foundation.sql", import.meta.url), "utf8");
 const checks = [
   ["initial schema", initial, [
     "UNIQUE (id, tenant_id)",
@@ -46,6 +47,18 @@ const checks = [
     "password_failed_attempts integer NOT NULL DEFAULT 0",
     "password_locked_until timestamptz",
   ]],
+  ["enterprise security foundation", security, [
+    "CREATE TABLE IF NOT EXISTS auth_sessions",
+    "token_hash text NOT NULL UNIQUE",
+    "revoked_at timestamptz",
+    "CREATE TABLE IF NOT EXISTS auth_security_events",
+    "CREATE TABLE IF NOT EXISTS auth_recovery_codes",
+    "CREATE TABLE IF NOT EXISTS auth_passkeys",
+    "CREATE TABLE IF NOT EXISTS owner_setup_invites",
+    "expires_at timestamptz NOT NULL",
+    "CREATE TABLE IF NOT EXISTS auth_rate_limits",
+    "ADD COLUMN IF NOT EXISTS mfa_enabled boolean NOT NULL DEFAULT false",
+  ]],
   ["restaurant module", restaurant, [
     "CREATE TABLE IF NOT EXISTS restaurant_settings",
     "CREATE TABLE IF NOT EXISTS restaurant_tables",
@@ -78,4 +91,4 @@ if (failures.length) {
   console.error("Database schema guard failed:\\n" + failures.join("\\n"));
   process.exit(1);
 }
-console.log("Database schema guard passed: tenant-scoped data, payment, restaurant and password MFA schema are present.");
+console.log("Database schema guard passed: tenant-scoped data, payments, restaurant, password MFA and enterprise security foundation are present.");
