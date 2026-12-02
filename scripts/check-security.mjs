@@ -57,6 +57,15 @@ const checks = [
   ["WhatsApp webhook caps entry count", "src/app/api/webhooks/whatsapp/route.ts", "payload.entry.length > 20"],
   ["WhatsApp webhook caps changes per entry", "src/app/api/webhooks/whatsapp/route.ts", "entry.changes.length > 50"],
   ["WhatsApp webhook rejects invalid UTF-8", "src/app/api/webhooks/whatsapp/route.ts", 'new TextDecoder("utf-8", { fatal: true })'],
+  ["sales customer references are tenant scoped", "src/app/api/sales/route.ts", "Customer not found in this business account."],
+  ["purchase supplier references are tenant scoped", "src/app/api/purchases/route.ts", "Supplier not found in this business account."],
+  ["cashier discounts are restricted", "src/app/api/sales/route.ts", "Only management can apply invoice discounts."],
+  ["supplier administration is management-only", "src/app/api/suppliers/route.ts", 'requireSession({roles:["owner","admin","manager"]})'],
+  ["product creation is management-only", "src/app/api/products/route.ts", '["owner","admin","manager"].includes(session!.role)'],
+  ["staff administration excludes cashier", "src/app/api/staff/route.ts", '["owner", "admin"].includes(session!.role)'],
+  ["security event history is tenant-scoped", "src/app/api/auth/security/events/route.ts", "WHERE tenant_id = $1"],
+  ["password lockouts create security events", "src/app/api/auth/login/route.ts", "'login.password'"],
+  ["MFA failures create security events", "src/app/api/auth/mfa/verify/route.ts", "'login.mfa','failure'"],
 ];
 
 const failures = [];
@@ -70,4 +79,4 @@ if (failures.length) {
   console.error("Security guard failed:\n" + failures.join("\n"));
   process.exit(1);
 }
-console.log("Security guard passed: " + checks.length + " critical control assertions.");
+console.log("Security guard passed: " + checks.length + " source-level security assertions.");
