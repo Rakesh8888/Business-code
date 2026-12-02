@@ -50,6 +50,8 @@ export async function POST(request: NextRequest) {
   if (originError) return originError;
   const { session, response } = await requireSession();
   if (response) return response;
+  const disabled = await requireFeature(session!.tenantId, "dues");
+  if (disabled) return disabled;
   try {
     const body = await request.json();
     const saleId = String(body.saleId || "");
