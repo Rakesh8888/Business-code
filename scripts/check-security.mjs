@@ -27,6 +27,15 @@ const checks = [
   ["password change revokes other sessions", "src/app/api/auth/security/password/route.ts", "revoke_reason='password_changed'"],
   ["staff access changes revoke sessions", "src/app/api/staff/route.ts", "staff_role_changed"],
   ["security responses are not cached", "src/app/api/auth/security/mfa/recovery/route.ts", "Cache-Control"],
+  ["password setup invite uses origin validation", "src/app/api/auth/password/setup/invite/route.ts", "requireSameOrigin(request)"],
+  ["password setup uses Turnstile", "src/app/api/auth/password/setup/route.ts", "verifyTurnstile("],
+  ["session introspection validates database session", "src/app/api/auth/me/route.ts", "currentSession(true)"],
+  ["legacy OTP endpoints stay disabled", "src/app/api/auth/otp/request/route.ts", "status: 410"],
+  ["WhatsApp webhook validates HMAC signature", "src/app/api/webhooks/whatsapp/route.ts", "x-hub-signature-256"],
+  ["staff routes enforce admin roles", "src/app/api/staff/route.ts", "includes(session!.role)"],
+  ["customer reads are tenant scoped", "src/app/api/customers/route.ts", "tenant_id="],
+  ["payment routes require sessions", "src/app/api/payments/route.ts", "requireSession()"],
+  ["health endpoint returns generic database status", "src/app/api/health/route.ts", "database: \"connected\""],
 ];
 
 const failures = [];
