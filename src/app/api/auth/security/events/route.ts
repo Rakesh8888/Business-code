@@ -16,5 +16,5 @@ export async function GET() {
      LIMIT 100`,
     [session!.tenantId, session!.userId, ["owner", "admin"].includes(session!.role)]
   );
-  return NextResponse.json({ events: rows });
+  return NextResponse.json({ events: rows }, { headers: { "Cache-Control": "no-store, max-age=0" } });
 }
