@@ -5,7 +5,7 @@ import { requireSession } from "@/lib/http";
 export const runtime = "nodejs";
 
 export async function GET() {
-  const { session, response } = await requireSession();
+  const { session, response } = await requireSession({ allowMfaSetup: true });
   if (response) return response;
   const rows = await db().unsafe(
     `SELECT id, device_label AS "deviceLabel", user_agent AS "userAgent",
@@ -21,7 +21,7 @@ export async function GET() {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { session, response } = await requireSession();
+  const { session, response } = await requireSession({ allowMfaSetup: true });
   if (response) return response;
   try {
     const body = await request.json().catch(() => ({}));
