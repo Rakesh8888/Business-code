@@ -36,6 +36,10 @@ const checks = [
   ["customer reads are tenant scoped", "src/app/api/customers/route.ts", "tenant_id="],
   ["payment routes require sessions", "src/app/api/payments/route.ts", "requireSession()"],
   ["health endpoint returns generic database status", "src/app/api/health/route.ts", "database: \"connected\""],
+  ["WhatsApp webhook streams bounded request bodies", "src/app/api/webhooks/whatsapp/route.ts", "readLimitedBody(request, maxWebhookBytes)"],
+  ["WhatsApp webhook enforces 1 MiB body limit", "src/app/api/webhooks/whatsapp/route.ts", "const maxWebhookBytes = 1_048_576"],
+  ["WhatsApp webhook validates JSON content type", "src/app/api/webhooks/whatsapp/route.ts", "application/json"],
+  ["WhatsApp webhook caps message processing", "src/app/api/webhooks/whatsapp/route.ts", "totalMessages > 500"],
 ];
 
 const failures = [];
