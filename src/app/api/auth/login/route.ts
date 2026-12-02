@@ -58,6 +58,10 @@ export async function POST(request: NextRequest) {
         const blocked = Number(updated[0]?.password_failed_attempts ?? 0) >= 5;
         await tx`INSERT INTO auth_security_events (tenant_id, user_id, event_type, outcome, user_agent, details)
           VALUES (${user.tenant_id}, ${user.id}, 'login.password', ${blocked ? "blocked" : "failure"}, ${request.headers.get("user-agent") || ""}, ${JSON.stringify({ method: "password" })}::jsonb)`;
+        if (blocked) {
+          await tx`INSERT INTO auth_security_events (tenant_id, user_id, event_type, outcome, user_agent, details)
+            VALUES (${user.tenant_id}, ${user.id}, 'login.suspicious', 'blocked', ${request.headers.get("user-agent") || ""}, ${JSON.stringify({ method: "password", reason: "repeated_failed_attempts" })}::jsonb)`;
+        }
         return { kind: blocked ? "locked" as const : "invalid" as const };
       }
 
