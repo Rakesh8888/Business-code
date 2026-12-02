@@ -17,7 +17,7 @@ async function sha256(value: string) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function createSession(user: { id: string; tenantId: string; role: string; passwordSetupRequired?: boolean }) {
+export async function createSession(user: { id: string; tenantId: string; role: string; passwordSetupRequired?: boolean }, metadata: { userAgent?: string | null; deviceLabel?: string | null } = {}) {
   const sessionId = crypto.randomUUID();
   const now = new Date();
   const expiresAt = new Date(now.getTime() + sessionHours * 60 * 60 * 1000);
@@ -34,9 +34,9 @@ export async function createSession(user: { id: string; tenantId: string; role: 
     .sign(secret());
 
   await db().unsafe(
-    `INSERT INTO auth_sessions (id, tenant_id, user_id, token_hash, expires_at)
-     VALUES ($1, $2, $3, $4, $5)`,
-    [sessionId, user.tenantId, user.id, await sha256(token), expiresAt]
+    `INSERT INTO auth_sessions (id, tenant_id, user_id, token_hash, expires_at, user_agent, device_label)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [sessionId, user.tenantId, user.id, await sha256(token), expiresAt, metadata.userAgent || null, metadata.deviceLabel || null]
   );
 
   const jar = await cookies();
@@ -62,7 +62,7 @@ export async function currentSession(allowPasswordSetup = false) {
 
     const tokenHash = await sha256(token);
     const rows = await db().unsafe(
-      `SELECT s.id, s.last_seen_at
+      `SELECT s.id, s.last_seen_at, u.role
        FROM auth_sessions s
        JOIN users u ON u.id = s.user_id AND u.tenant_id = s.tenant_id
        WHERE s.id = $1 AND s.tenant_id = $2 AND s.user_id = $3
@@ -81,7 +81,7 @@ export async function currentSession(allowPasswordSetup = false) {
     return {
       userId: payload.sub,
       tenantId: payload.tenantId,
-      role: payload.role,
+      role: String(rows[0].role),
       passwordSetupRequired,
       sessionId: String(payload.jti),
     };
