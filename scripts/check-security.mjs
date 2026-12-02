@@ -68,6 +68,8 @@ const checks = [
   ["MFA failures create security events", "src/app/api/auth/mfa/verify/route.ts", "'login.mfa','failure'"],
   ["repeated password failures create suspicious-login alerts", "src/app/api/auth/login/route.ts", "'login.suspicious'"],
   ["repeated MFA failures create suspicious-login alerts", "src/app/api/auth/mfa/verify/route.ts", "'login.suspicious'"],
+  ["passkey authentication has per-user rate limiting", "src/app/api/auth/passkeys/login/verify/route.ts", "passkey_login:"],
+  ["passkey authentication failures are audited", "src/app/api/auth/passkeys/login/verify/route.ts", "'passkey.login','failure'"],
 ];
 
 const failures = [];
