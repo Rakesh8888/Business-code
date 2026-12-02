@@ -32,6 +32,6 @@ export async function POST(request:NextRequest) {
    await tx`UPDATE auth_sessions SET revoked_at=now(),revoke_reason='mfa_enabled' WHERE tenant_id=${session!.tenantId} AND user_id=${session!.userId} AND id<>${session!.sessionId} AND revoked_at IS NULL`;
    await tx`INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome) VALUES (${session!.tenantId},${session!.userId},'mfa.enabled','success')`;
   });
-  return NextResponse.json({success:true,recoveryCodes:codes,warning:"Save these recovery codes now. They will not be shown again."});
+  return NextResponse.json({success:true,recoveryCodes:codes,warning:"Save these recovery codes now. They will not be shown again."},{headers:{"Cache-Control":"no-store, max-age=0"}});
  } catch { return NextResponse.json({error:"Could not verify MFA. Check SECURITY_ENCRYPTION_KEY and try again."},{status:503}); }
 }
