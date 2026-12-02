@@ -8,6 +8,7 @@ const password = readFileSync(new URL("../database/migrations/005_password_mfa.s
 const messaging = readFileSync(new URL("../database/migrations/006_customer_messaging_consent.sql", import.meta.url), "utf8");
 const security = readFileSync(new URL("../database/migrations/007_enterprise_security_foundation.sql", import.meta.url), "utf8");
 const passkeys = readFileSync(new URL("../database/migrations/008_webauthn_passkeys.sql", import.meta.url), "utf8");
+const features = readFileSync(new URL("../database/migrations/009_feature_controls.sql", import.meta.url), "utf8");
 const checks = [
   ["initial schema", initial, [
     "UNIQUE (id, tenant_id)",
@@ -59,6 +60,14 @@ const checks = [
     "expires_at timestamptz NOT NULL",
     "CREATE TABLE IF NOT EXISTS auth_rate_limits",
     "ADD COLUMN IF NOT EXISTS mfa_enabled boolean NOT NULL DEFAULT false",
+  ]],
+  ["optional feature controls", features, [
+    "CREATE TABLE IF NOT EXISTS tenant_feature_flags",
+    "feature_key text NOT NULL",
+    "enabled boolean NOT NULL DEFAULT true",
+    "CREATE TABLE IF NOT EXISTS tenant_feature_audit",
+    "old_enabled boolean NOT NULL",
+    "new_enabled boolean NOT NULL",
   ]],
   ["WebAuthn passkey challenges", passkeys, [
     "CREATE TABLE IF NOT EXISTS auth_passkey_challenges",
