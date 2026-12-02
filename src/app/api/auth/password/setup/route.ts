@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getServerEnv } from "@/lib/server-env";
 import { verifyTurnstile } from "@/lib/turnstile";
+import { requireSameOrigin } from "@/lib/http";
 import { hashPassword } from "@/lib/password";
 import { createSession } from "@/lib/session";
 
@@ -13,6 +14,8 @@ function tokenDigest(token: string) {
 }
 
 export async function POST(request: NextRequest) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
   try {
     const body = await request.json();
     const captcha = await verifyTurnstile(body.captchaToken, request, "owner_setup");
