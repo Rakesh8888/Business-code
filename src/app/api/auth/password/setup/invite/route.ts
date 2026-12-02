@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
 
     if (result === "tenant_missing") return NextResponse.json({ error: "ERP setup is incomplete." }, { status: 503 });
     if (result === "already_setup") return NextResponse.json({ error: "Owner setup has already been completed. Please sign in." }, { status: 409 });
-    return NextResponse.json({ success: true, setupToken: inviteToken, expiresInMinutes: 30 });
+    return NextResponse.json({ success: true, setupToken: inviteToken, expiresInMinutes: 30 }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch {
     return NextResponse.json({ error: "Unable to generate the one-time invitation. Please try again." }, { status: 500 });
   }
