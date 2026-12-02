@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requireSession } from "@/lib/http";
+import { requireSession, requireSameOrigin } from "@/lib/http";
 
 export const runtime = "nodejs";
 
@@ -21,6 +21,8 @@ export async function GET() {
 }
 
 export async function DELETE(request: NextRequest) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
   const { session, response } = await requireSession({ allowMfaSetup: true });
   if (response) return response;
   try {
