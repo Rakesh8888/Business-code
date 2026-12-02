@@ -92,7 +92,7 @@ export async function currentSession(allowPasswordSetup = false) {
       tenantId: payload.tenantId,
       role,
       passwordSetupRequired,
-      mfaSetupRequired: role === "owner" && rows[0].mfa_enabled !== true,
+      mfaSetupRequired: ["owner", "admin"].includes(role) && rows[0].mfa_enabled !== true,
       sessionId: String(payload.jti),
     };
   } catch {
