@@ -71,6 +71,14 @@ const checks = [
   ["passkey authentication has per-user rate limiting", "src/app/api/auth/passkeys/login/verify/route.ts", "passkey_login:"],
   ["passkey authentication failures are audited", "src/app/api/auth/passkeys/login/verify/route.ts", "'passkey.login','failure'"],
   ["passkey signature counters update atomically", "src/lib/passkeys.ts", "AND sign_count=$5"],
+  ["feature flags are tenant scoped", "src/lib/features.ts", "WHERE tenant_id=${tenantId}"],
+  ["feature toggle changes require Owner/Admin", "src/app/api/admin/features/route.ts", '["owner", "admin"].includes(session!.role)'],
+  ["feature toggle changes are audited", "src/app/api/admin/features/route.ts", "INSERT INTO tenant_feature_audit"],
+  ["disabled purchases blocked at API", "src/app/api/purchases/route.ts", 'requireFeature(session!.tenantId,"purchases")'],
+  ["disabled expenses blocked at API", "src/app/api/expenses/route.ts", 'requireFeature(session!.tenantId, "expenses")'],
+  ["disabled reports blocked at API", "src/app/api/reports/summary/route.ts", 'requireFeature(session!.tenantId,"reports")'],
+  ["disabled dues blocked at API", "src/app/api/payments/route.ts", 'requireFeature(session!.tenantId, "dues")'],
+  ["disabled staff blocked at API", "src/app/api/staff/route.ts", 'requireFeature(session!.tenantId, "staff")'],
 ];
 
 const failures = [];
