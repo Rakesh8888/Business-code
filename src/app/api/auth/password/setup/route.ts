@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
     if (outcome.kind === "invalid_invite") return NextResponse.json({ error: "This invitation is invalid, expired, or already used. Generate a new invitation." }, { status: 410 });
 
     await createSession(outcome.user, { userAgent: request.headers.get("user-agent"), deviceLabel: request.headers.get("user-agent") });
-    return NextResponse.json({ success: true, role: "owner" }, { status: 201 });
+    return NextResponse.json({ success: true, role: "owner" }, { status: 201, headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch {
     return NextResponse.json({ error: "Unable to complete owner setup. Please try again." }, { status: 500 });
   }
