@@ -65,8 +65,8 @@ Do not deploy this branch until those remaining items are either implemented and
 - Re-test these limits when changing the WhatsApp provider or webhook schema.
 
 ## Staff MFA recovery
-- Only the tenant Owner can reset another staff account's authenticator MFA.
+- Only the tenant Owner can reset an Admin account's authenticator MFA.
 - The Owner must provide the current Owner password and a valid Owner authenticator code; the route does not accept a support override or email-only recovery.
 - A reset clears the target user's TOTP secret and recovery codes, revokes all registered passkeys, and signs out every active session for that target.
 - The affected staff member must sign in again and complete MFA enrollment before accessing protected ERP functions.
-- Owner accounts cannot be reset through this staff recovery route. If the Owner loses their authenticator and all recovery codes, use the organization's separately controlled identity-verification and database-administrator recovery procedure; never disable MFA through an unauthenticated public endpoint.
+- Owner and non-Admin accounts cannot be reset through this route. If the Owner loses their authenticator and all recovery codes, use the organization's separately controlled identity-verification and database-administrator recovery procedure; never disable MFA through an unauthenticated public endpoint.
