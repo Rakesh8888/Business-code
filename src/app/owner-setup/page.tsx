@@ -33,6 +33,8 @@ export default function OwnerSetupPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("sivamultiservices143.erpbilling@gmail.com");
   const [setupToken, setSetupToken] = useState("");
+  const [setupSecret, setSetupSecret] = useState("");
+  const [captchaAction, setCaptchaAction] = useState<"owner_invite" | "owner_setup">("owner_invite");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -41,6 +43,30 @@ export default function OwnerSetupPage() {
   const [captchaKey, setCaptchaKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  async function issueInvitation() {
+    setError("");
+    setBusy(true);
+    try {
+      const response = await fetch("/api/auth/password/setup/invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ email, setupSecret, captchaToken })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not generate invitation.");
+      setSetupToken(String(data.setupToken));
+      setSetupSecret("");
+      setCaptchaToken("");
+      setCaptchaAction("owner_setup");
+      setCaptchaKey(k => k + 1);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not generate invitation.");
+      setCaptchaToken("");
+      setCaptchaKey(k => k + 1);
+    } finally { setBusy(false); }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -64,14 +90,22 @@ export default function OwnerSetupPage() {
     <form onSubmit={submit} className="stack">
       <label>Owner full name<input className="field" value={fullName} onChange={e=>setFullName(e.target.value)} maxLength={120} required disabled={busy}/></label>
       <label>Registered owner email<input className="field" type="email" value={email} onChange={e=>setEmail(e.target.value.trimStart())} required disabled={busy}/></label>
-      <label>One-time setup code<input className="field" type="password" value={setupToken} onChange={e=>setSetupToken(e.target.value)} minLength={32} maxLength={256} autoComplete="off" required disabled={busy}/></label>
+      {!setupToken ? <>
+        <label>Administrator setup key<input className="field" type="password" value={setupSecret} onChange={e=>setSetupSecret(e.target.value)} minLength={32} maxLength={256} autoComplete="off" required disabled={busy}/></label>
+        <Turnstile key={captchaKey} resetKey={captchaKey} action={captchaAction} onVerify={setCaptchaToken}/>
+        <button type="button" className="action" disabled={busy||!captchaToken||!setupSecret||!email} onClick={issueInvitation}>{busy?"Generating…":"Generate 30-minute Owner Invitation"}</button>
+      </> : <>
+        <label>One-time invitation code<input className="field" type="text" value={setupToken} readOnly autoComplete="off"/></label>
+        <p className="muted small">This invitation expires in 30 minutes and can be used once. Keep it private.</p>
+        <Turnstile key={captchaKey} resetKey={captchaKey} action={captchaAction} onVerify={setCaptchaToken}/>
+      </>}
       <label>Create password (10–128 characters)<div style={{display:"flex",gap:8,alignItems:"center"}}><input className="field" style={{flex:1,minWidth:0}} type={showPassword?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} minLength={10} maxLength={128} autoComplete="new-password" required disabled={busy}/><button type="button" className="secondary" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?"Hide password":"Show password"} aria-pressed={showPassword} title={showPassword?"Hide password":"Show password"} disabled={busy} style={{width:44,minWidth:44,height:44,minHeight:44,padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><EyeIcon visible={showPassword}/></button></div></label>
       <label>Confirm password<div style={{display:"flex",gap:8,alignItems:"center"}}><input className="field" style={{flex:1,minWidth:0}} type={showConfirmPassword?"text":"password"} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} minLength={10} maxLength={128} autoComplete="new-password" required disabled={busy}/><button type="button" className="secondary" onClick={()=>setShowConfirmPassword(v=>!v)} aria-label={showConfirmPassword?"Hide confirm password":"Show confirm password"} aria-pressed={showConfirmPassword} title={showConfirmPassword?"Hide password":"Show password"} disabled={busy} style={{width:44,minWidth:44,height:44,minHeight:44,padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><EyeIcon visible={showConfirmPassword}/></button></div></label>
       <Turnstile key={captchaKey} resetKey={captchaKey} action="owner_setup" onVerify={setCaptchaToken}/>
       <button className="action" disabled={busy||!captchaToken||!setupToken||password.length<10||password!==confirmPassword}>{busy?"Setting up…":"Create Owner Account"}</button>
     </form>
     {error&&<p className="error">{error}</p>}
-    <p className="muted small">This page works only once, for the registered owner email, with the private setup code configured by the administrator.</p>
+    <p className="muted small">The administrator setup key is exchanged for a one-time invitation. The invitation expires after 30 minutes and is consumed atomically when the Owner account is created.</p>
     <p><Link href="/">Back to sign in</Link></p>
   </section></main>;
 }
