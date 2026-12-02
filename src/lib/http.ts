@@ -1,5 +1,16 @@
 import { NextResponse } from "next/server";
 import { currentSession } from "@/lib/session";
+import { NextRequest } from "next/server";
+
+export function requireSameOrigin(request: NextRequest) {
+  const origin = request.headers.get("origin");
+  const referer = request.headers.get("referer");
+  const candidate = origin || (referer ? (() => { try { return new URL(referer).origin; } catch { return ""; } })() : "");
+  if (!candidate || candidate !== request.nextUrl.origin) {
+    return NextResponse.json({ error: "Request origin could not be verified." }, { status: 403 });
+  }
+  return null;
+}
 
 type SessionOptions = {
   allowMfaSetup?: boolean;
