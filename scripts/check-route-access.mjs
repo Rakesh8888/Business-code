@@ -13,7 +13,7 @@ const policies = [
   ["supplier API", "src/app/api/suppliers/route.ts", ["requireSession", "owner","admin","manager", "tenant_id="]],
   ["security event API", "src/app/api/auth/security/events/route.ts", ["requireSession", "allowMfaSetup: true", "WHERE tenant_id = $1"]],
   ["session API", "src/app/api/auth/security/sessions/route.ts", ["requireSession", "session!.userId", "requireSameOrigin"]],
-  ["login API", "src/app/api/auth/login/route.ts", ["requireSameOrigin(request)", "auth_rate_limits"]],
+  ["login API", "src/app/api/auth/login/route.ts", ["requireSameOrigin(request)", "password_locked_until"]],
   ["MFA login API", "src/app/api/auth/mfa/verify/route.ts", ["requireSameOrigin(request)", "consumeMfaChallenge"]],
   ["logout API", "src/app/api/auth/logout/route.ts", ["requireSameOrigin(request)", "destroySession"]],
   ["session introspection API", "src/app/api/auth/me/route.ts", ["currentSession(true)", "Cache-Control"]],
