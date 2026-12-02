@@ -33,7 +33,7 @@ Configure secrets only in the TEST Cloudflare Worker secret store. Never commit 
 - Browser security headers include HSTS, frame denial, MIME sniffing protection and cross-origin isolation.
 - API access policy markers are checked by `npm run check:routes` during CI.
 - WebAuthn registration/authentication use single-use, five-minute database challenges; verification enforces the configured origin, RP ID, and user verification.
-- Passkey credentials store public keys only; private keys and biometrics remain with the authenticator. Users can register and revoke their own passkeys in Security Center.
+- Passkey credentials store public keys only; private keys and biometrics remain with the authenticator. Users can register and revoke their own passkeys in Security Center. Registration requires the current account password again.
 - `npm run smoke:security` performs read-only unauthenticated GET checks against an explicitly supplied test Worker URL.
 
 ## Role access matrix
