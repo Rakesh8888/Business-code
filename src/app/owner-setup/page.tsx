@@ -75,7 +75,7 @@ export default function OwnerSetupPage() {
     setBusy(true);
     try {
       await api({ fullName, email, setupToken, password, captchaToken });
-      window.location.href = "/";
+      window.location.href = "/security";
     } catch (e) {
       setError(e instanceof Error ? e.message : "Owner setup failed.");
       setCaptchaToken("");
