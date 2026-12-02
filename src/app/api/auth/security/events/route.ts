@@ -5,7 +5,7 @@ import { requireSession } from "@/lib/http";
 export const runtime = "nodejs";
 
 export async function GET() {
-  const { session, response } = await requireSession();
+  const { session, response } = await requireSession({ allowMfaSetup: true });
   if (response) return response;
   const rows = await db().unsafe(
     `SELECT id, event_type AS "eventType", outcome, details,
