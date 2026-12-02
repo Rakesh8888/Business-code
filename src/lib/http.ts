@@ -25,7 +25,7 @@ export async function requireSession(options: SessionOptions = {}) {
     return {
       session: null,
       response: NextResponse.json(
-        { error: "Owner MFA setup is required before using the ERP.", code: "MFA_SETUP_REQUIRED", redirectTo: "/security" },
+        { error: "Owner/Admin MFA setup is required before using the ERP.", code: "MFA_SETUP_REQUIRED", redirectTo: "/security" },
         { status: 403 }
       ),
     };
