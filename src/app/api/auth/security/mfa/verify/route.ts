@@ -16,6 +16,7 @@ export async function POST(request:NextRequest) {
    await tx`DELETE FROM auth_recovery_codes WHERE tenant_id=${session!.tenantId} AND user_id=${session!.userId}`;
    for(const value of codes) await tx`INSERT INTO auth_recovery_codes (tenant_id,user_id,code_hash) VALUES (${session!.tenantId},${session!.userId},${recoveryCodeHash(value)})`;
    await tx`UPDATE users SET mfa_enabled=true,mfa_enrolled_at=now() WHERE id=${session!.userId} AND tenant_id=${session!.tenantId}`;
+   await tx`UPDATE auth_sessions SET revoked_at=now(),revoke_reason='mfa_enabled' WHERE tenant_id=${session!.tenantId} AND user_id=${session!.userId} AND id<>${session!.sessionId} AND revoked_at IS NULL`;
    await tx`INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome) VALUES (${session!.tenantId},${session!.userId},'mfa.enabled','success')`;
   });
   return NextResponse.json({success:true,recoveryCodes:codes,warning:"Save these recovery codes now. They will not be shown again."});
