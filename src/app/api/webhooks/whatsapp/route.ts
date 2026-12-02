@@ -9,6 +9,36 @@ const normalizePhone = (value: string) => {
 };
 const stopWords = new Set(["STOP", "UNSUBSCRIBE", "CANCEL", "END", "QUIT", "OPT OUT", "OPT-OUT", "ఆపు", "వద్దు", "ఆపండి"]);
 
+const maxWebhookBytes = 1_048_576;
+
+async function readLimitedBody(request: NextRequest, limit: number): Promise<string | null> {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 async function validSignature(raw: string, signature: string | null) {
   const secret = getServerEnv("WHATSAPP_APP_SECRET");
   if (!secret || !signature?.startsWith("sha256=")) return false;
@@ -33,12 +63,46 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const raw = await request.text();
+  const contentType = request.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().startsWith("application/json")) {
+    return NextResponse.json({ error: "Webhook content type must be application/json." }, { status: 415 });
+  }
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > maxWebhookBytes) {
+    return NextResponse.json({ error: "Webhook payload is too large." }, { status: 413 });
+  }
+  let raw = "";
+  try {
+    const body = await readLimitedBody(request, maxWebhookBytes);
+    if (body === null) return NextResponse.json({ error: "Webhook payload is too large." }, { status: 413 });
+    raw = body;
+  } catch {
+    return NextResponse.json({ error: "Webhook payload is not valid UTF-8." }, { status: 400 });
+  }
   if (!(await validSignature(raw, request.headers.get("x-hub-signature-256")))) {
     return NextResponse.json({ error: "Invalid webhook signature." }, { status: 401 });
   }
   let payload: any;
   try { payload = JSON.parse(raw); } catch { return NextResponse.json({ error: "Invalid JSON." }, { status: 400 }); }
+  if (!payload || typeof payload !== "object" || !Array.isArray(payload.entry) || payload.entry.length > 20) {
+    return NextResponse.json({ error: "Webhook payload structure is invalid or exceeds limits." }, { status: 400 });
+  }
+  let totalMessages = 0;
+  for (const entry of payload.entry) {
+    if (!entry || !Array.isArray(entry.changes) || entry.changes.length > 50) {
+      return NextResponse.json({ error: "Webhook changes are invalid or exceed limits." }, { status: 400 });
+    }
+    for (const change of entry.changes) {
+      const messages = change?.value?.messages;
+      if (messages !== undefined && !Array.isArray(messages)) {
+        return NextResponse.json({ error: "Webhook messages must be an array." }, { status: 400 });
+      }
+      totalMessages += Array.isArray(messages) ? messages.length : 0;
+      if (totalMessages > 500) {
+        return NextResponse.json({ error: "Webhook message count exceeds the limit." }, { status: 413 });
+      }
+    }
+  }
 
   const expectedPhoneId = getServerEnv("WHATSAPP_PHONE_NUMBER_ID");
   const defaultTenantId = getServerEnv("DEFAULT_TENANT_ID");
@@ -46,8 +110,8 @@ export async function POST(request: NextRequest) {
   let processed = 0;
   let ignored = 0;
 
-  for (const entry of payload.entry || []) {
-    for (const change of entry.changes || []) {
+  for (const entry of payload.entry) {
+    for (const change of entry.changes) {
       const value = change.value || {};
       const phoneNumberId = String(value.metadata?.phone_number_id || "");
       if (!phoneNumberId) continue;
