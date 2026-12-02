@@ -16,6 +16,7 @@ export async function PATCH(request:NextRequest,context:Ctx){
  return NextResponse.json({product:rows[0]});
 }
 export async function DELETE(_request:NextRequest,context:Ctx){
+ const originError = requireSameOrigin(_request); if(originError)return originError;
  const {session,response}=await requireSession();if(response)return response;
  if(!["owner","admin"].includes(session!.role))return NextResponse.json({error:"Permission denied."},{status:403});
  const {id}=await context.params;
