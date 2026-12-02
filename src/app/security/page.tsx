@@ -39,17 +39,23 @@ export default function SecurityPage() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [mfa, setMfa] = useState<{enabled:boolean;recoveryCodesRemaining:number}>({enabled:false,recoveryCodesRemaining:0});
+  const [totpSecret, setTotpSecret] = useState("");
+  const [totpCode, setTotpCode] = useState("");
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [s, e] = await Promise.all([
+      const [s, e, m] = await Promise.all([
         api<{ sessions: Session[] }>("/api/auth/security/sessions"),
         api<{ events: SecurityEvent[] }>("/api/auth/security/events"),
+        api<{enabled:boolean;recoveryCodesRemaining:number}>("/api/auth/security/mfa/enroll"),
       ]);
       setSessions(s.sessions);
       setEvents(e.events);
+      setMfa(m);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load security information.");
     } finally {
@@ -58,6 +64,29 @@ export default function SecurityPage() {
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  async function startMfa() {
+    setBusy("mfa");
+    setError(""); setNotice(""); setRecoveryCodes([]);
+    try {
+      const result=await api<{secret:string}>("/api/auth/security/mfa/enroll",{method:"POST"});
+      setTotpSecret(result.secret);
+      setNotice("Add this secret to your authenticator app, then enter its 6-digit code.");
+    } catch(err) { setError(err instanceof Error?err.message:"Could not start MFA setup."); }
+    finally { setBusy(""); }
+  }
+  async function verifyMfa() {
+    setBusy("mfa");
+    setError(""); setNotice("");
+    try {
+      const result=await api<{success:boolean;recoveryCodes:string[]}>("/api/auth/security/mfa/verify",{method:"POST",body:JSON.stringify({code:totpCode})});
+      setRecoveryCodes(result.recoveryCodes);
+      setTotpSecret(""); setTotpCode("");
+      setNotice("MFA enabled. Save these recovery codes in a secure place.");
+      await refresh();
+    } catch(err) { setError(err instanceof Error?err.message:"Could not verify authenticator code."); }
+    finally { setBusy(""); }
+  }
 
   async function revoke(sessionId: string) {
     setBusy(sessionId);
@@ -107,6 +136,24 @@ export default function SecurityPage() {
         <p className="muted">Review signed-in devices and recent security activity. Revoking a session immediately blocks that device on its next request.</p>
         {error && <div className="alert" role="alert">{error}</div>}
         {notice && <div className="success" role="status">{notice}</div>}
+        <section className="card" style={{padding:16,margin:"18px 0"}}>
+          <h2>Authenticator MFA</h2>
+          <p className="muted">{mfa.enabled?"Two-step sign-in is enabled for this account.":"Add an authenticator app for a second sign-in factor."} Recovery codes remaining: {mfa.recoveryCodesRemaining}</p>
+          {!mfa.enabled && !totpSecret && <button className="action" type="button" disabled={busy!==""} onClick={()=>void startMfa()}>{busy==="mfa"?"Preparing…":"Set up authenticator MFA"}</button>}
+          {totpSecret && <div className="stack">
+            <p>In Google Authenticator or Microsoft Authenticator, choose manual setup and enter this key:</p>
+            <code style={{display:"block",overflowWrap:"anywhere",padding:12,background:"var(--surface, #f3f4f6)"}}>{totpSecret}</code>
+            <button type="button" className="secondary" onClick={()=>void navigator.clipboard?.writeText(totpSecret)}>Copy secret</button>
+            <label>6-digit authenticator code<input className="field" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={totpCode} onChange={e=>setTotpCode(e.target.value.replace(/\\D/g,"").slice(0,6))}/></label>
+            <button className="action" type="button" disabled={busy!==""||totpCode.length!==6} onClick={()=>void verifyMfa()}>{busy==="mfa"?"Verifying…":"Verify and enable MFA"}</button>
+          </div>}
+          {recoveryCodes.length>0 && <div className="stack">
+            <strong>One-time recovery codes — save now</strong>
+            <p className="muted small">Each code can be used once. They are not shown again.</p>
+            <code style={{display:"block",whiteSpace:"pre-wrap",padding:12,background:"var(--surface, #f3f4f6)"}}>{recoveryCodes.join("\\n")}</code>
+            <button className="secondary" type="button" onClick={()=>void navigator.clipboard?.writeText(recoveryCodes.join("\\n"))}>Copy recovery codes</button>
+          </div>}
+        </section>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <h2>Active sessions</h2>
           <button className="secondary" type="button" onClick={revokeOthers} disabled={loading || busy !== "" || sessions.filter(s => !s.current).length === 0}>
@@ -139,7 +186,7 @@ export default function SecurityPage() {
             ))}
           </div>
         )}
-        <p className="muted small" style={{ marginTop: 20 }}>Multi-factor authentication and passkey controls are not enabled in this release yet. Do not treat this page as proof that MFA is active.</p>
+        <p className="muted small" style={{ marginTop: 20 }}>Passkeys are not yet available. MFA is enforced at sign-in for accounts after enrollment.</p>
       </section>
     </main>
   );
