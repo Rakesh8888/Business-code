@@ -47,6 +47,10 @@ export async function POST(request: NextRequest) {
           AND consumed_at IS NULL AND expires_at <= now()
       `;
       await tx`
+        UPDATE owner_setup_invites SET consumed_at = now()
+        WHERE tenant_id = ${tenantId} AND email = ${email} AND consumed_at IS NULL
+      `;
+      await tx`
         INSERT INTO owner_setup_invites (tenant_id, email, token_hash, expires_at, created_by)
         VALUES (${tenantId}, ${email}, ${digest}, now() + interval '30 minutes', 'owner_setup_page')
       `;
