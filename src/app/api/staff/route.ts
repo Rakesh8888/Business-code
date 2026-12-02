@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     const passwordHash = await hashPassword(password);
     const created = await db().begin(async tx => {
       const rows = await tx.unsafe(
-        'INSERT INTO users(tenant_id, email, full_name, phone, password_hash, role, active) VALUES($1,$2,$3,$4,$5,$6,true) RETURNING id, email, full_name AS "fullName", phone, role, active, created_at AS "createdAt"',
+        'INSERT INTO users(tenant_id, email, full_name, phone, password_hash, password_changed_at, role, active) VALUES($1,$2,$3,$4,$5,now(),$6,true) RETURNING id, email, full_name AS "fullName", phone, role, active, created_at AS "createdAt"',
         [session!.tenantId, email, fullName, phone, passwordHash, role]
       );
       await tx.unsafe(
