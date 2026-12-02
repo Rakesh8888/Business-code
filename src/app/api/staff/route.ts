@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession, requireSameOrigin } from "@/lib/http";
 import { hashPassword } from "@/lib/password";
+import { requireFeature } from "@/lib/features";
 
 export const runtime = "nodejs";
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -10,6 +11,8 @@ const phonePattern = /^\+[1-9]\d{7,14}$/;
 export async function GET() {
   const { session, response } = await requireSession();
   if (response) return response;
+  const disabled = await requireFeature(session!.tenantId, "staff");
+  if (disabled) return disabled;
   if (!["owner", "admin"].includes(session!.role)) return NextResponse.json({ error: "Permission denied." }, { status: 403 });
   const rows = await db().unsafe(
     'SELECT id, email, full_name AS "fullName", phone, role, active, created_at AS "createdAt" FROM users WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 200',
@@ -23,6 +26,8 @@ export async function POST(request: NextRequest) {
   if (originError) return originError;
   const { session, response } = await requireSession();
   if (response) return response;
+  const disabled = await requireFeature(session!.tenantId, "staff");
+  if (disabled) return disabled;
   if (!["owner", "admin"].includes(session!.role)) return NextResponse.json({ error: "Permission denied." }, { status: 403 });
   try {
     const body = await request.json();
