@@ -8,7 +8,7 @@ export async function POST(request:NextRequest) {
   const challenge=await getMfaChallenge();
   if(!challenge) return NextResponse.json({error:"MFA login challenge expired. Sign in again."},{status:401});
   const body=await request.json(); const code=String(body.code??"").trim();
-  const rows=await db().unsafe("SELECT u.totp_secret_encrypted,u.mfa_enabled,u.active,s.role FROM users u JOIN (SELECT role FROM users WHERE id=$1 AND tenant_id=$2) s ON true WHERE u.id=$1 AND u.tenant_id=$2 LIMIT 1",[challenge.userId,challenge.tenantId]);
+  const rows=await db().unsafe("SELECT totp_secret_encrypted,mfa_enabled,active,role FROM users WHERE id=$1 AND tenant_id=$2 LIMIT 1",[challenge.userId,challenge.tenantId]);
   const user=rows[0];
   if(!user||!user.active||!user.mfa_enabled||!user.totp_secret_encrypted) return NextResponse.json({error:"MFA is not active for this account."},{status:403});
   let valid=false;
