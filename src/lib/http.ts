@@ -1,10 +1,30 @@
 import { NextResponse } from "next/server";
 import { currentSession } from "@/lib/session";
-export async function requireSession() {
-  const session = await currentSession();
+
+type SessionOptions = {
+  allowMfaSetup?: boolean;
+  allowPasswordSetup?: boolean;
+  roles?: string[];
+};
+
+export async function requireSession(options: SessionOptions = {}) {
+  const session = await currentSession(options.allowPasswordSetup === true);
   if (!session) return { session: null, response: NextResponse.json({ error: "Authentication required." }, { status: 401 }) };
+  if (session.mfaSetupRequired && !options.allowMfaSetup) {
+    return {
+      session: null,
+      response: NextResponse.json(
+        { error: "Owner MFA setup is required before using the ERP.", code: "MFA_SETUP_REQUIRED", redirectTo: "/security" },
+        { status: 403 }
+      ),
+    };
+  }
+  if (options.roles && !options.roles.includes(session.role)) {
+    return { session: null, response: NextResponse.json({ error: "Permission denied." }, { status: 403 }) };
+  }
   return { session, response: null };
 }
+
 export function errorResponse(error: unknown) {
   const message = error instanceof Error ? error.message : "Unexpected server error.";
   return NextResponse.json({ error: message }, { status: 400 });
