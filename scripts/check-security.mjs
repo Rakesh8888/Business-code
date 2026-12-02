@@ -11,6 +11,7 @@ const checks = [
   ["keyed recovery-code hashes", "src/lib/mfa.ts", 'createHmac("sha256"'],
   ["single-use MFA challenge", "src/lib/mfa.ts", "mfa_challenge_used:"],
   ["owner and admin mandatory MFA gate", "src/lib/session.ts", "includes(role) && rows[0].mfa_enabled !== true"],
+  ["login response flags admin MFA enrollment", "src/app/api/auth/login/route.ts", '["owner", "admin"].includes(String(user.role))'],
   ["MFA setup blocks ERP routes", "src/lib/http.ts", "MFA_SETUP_REQUIRED"],
   ["manager-only purchase routes", "src/app/api/purchases/route.ts", "includes(session!.role)"],
   ["management-only expenses", "src/app/api/expenses/route.ts", "const managementRoles"],
