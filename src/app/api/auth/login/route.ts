@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
          VALUES ($1, $2, 'login.password', 'success', $3, $4::jsonb)`,
         [outcome.user.tenantId, outcome.user.id, request.headers.get("user-agent") || "", JSON.stringify({ method: "password", mfaPending: true })]
       );
-      return NextResponse.json({ success: false, mfaRequired: true }, { status: 202 });
+      return NextResponse.json({ success: false, mfaRequired: true }, { status: 202, headers: { "Cache-Control": "no-store, max-age=0" } });
     }
     await createSession(outcome.user, { userAgent: request.headers.get("user-agent"), deviceLabel: request.headers.get("user-agent") });
     await db().unsafe(
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
        VALUES ($1, $2, 'login.password', 'success', $3, $4::jsonb)`,
       [outcome.user.tenantId, outcome.user.id, request.headers.get("user-agent") || "", JSON.stringify({ method: "password" })]
     );
-    return NextResponse.json({ success: true, role: outcome.user.role, mfaSetupRequired: outcome.user.mfaSetupRequired });
+    return NextResponse.json({ success: true, role: outcome.user.role, mfaSetupRequired: outcome.user.mfaSetupRequired }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch {
     return NextResponse.json({ error: "Unable to sign in. Please try again." }, { status: 500 });
   }
