@@ -24,7 +24,7 @@ export async function POST(request:NextRequest) {
   if(!valid) {
    await db().unsafe(
     `INSERT INTO auth_rate_limits (scope_key,window_started_at,attempts,blocked_until,updated_at)
-     VALUES ($1,date_trunc('hour',now()) + floor(extract(minute from now())/15)*interval '15 minutes',1,NULL,now())
+     VALUES ($1,date_trunc('hour',now()) + floor(extract(minute from now())/15)::int*interval '15 minutes',1,NULL,now())
      ON CONFLICT (scope_key,window_started_at) DO UPDATE
      SET attempts=auth_rate_limits.attempts+1,
          blocked_until=CASE WHEN auth_rate_limits.attempts+1>=10 THEN now()+interval '15 minutes' ELSE auth_rate_limits.blocked_until END,
