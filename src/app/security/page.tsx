@@ -43,6 +43,10 @@ export default function SecurityPage() {
   const [totpSecret, setTotpSecret] = useState("");
   const [totpCode, setTotpCode] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const [rotateCode, setRotateCode] = useState("");
+  const [passwordCurrent, setPasswordCurrent] = useState("");
+  const [passwordNext, setPasswordNext] = useState("");
+  const [passwordTotp, setPasswordTotp] = useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -85,6 +89,34 @@ export default function SecurityPage() {
       setNotice("MFA enabled. Save these recovery codes in a secure place.");
       await refresh();
     } catch(err) { setError(err instanceof Error?err.message:"Could not verify authenticator code."); }
+    finally { setBusy(""); }
+  }
+
+  async function rotateRecoveryCodes() {
+    setBusy("recovery"); setError(""); setNotice(""); setRecoveryCodes([]);
+    try {
+      const result = await api<{success:boolean;recoveryCodes:string[]}>("/api/auth/security/mfa/recovery", {
+        method: "POST", body: JSON.stringify({ code: rotateCode }),
+      });
+      setRecoveryCodes(result.recoveryCodes);
+      setRotateCode("");
+      setNotice("Recovery codes replaced. Save the new codes; all previous codes are invalid.");
+      await refresh();
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not rotate recovery codes."); }
+    finally { setBusy(""); }
+  }
+
+  async function changePassword() {
+    setBusy("password"); setError(""); setNotice("");
+    try {
+      const result = await api<{message:string}>("/api/auth/security/password", {
+        method: "POST",
+        body: JSON.stringify({ currentPassword: passwordCurrent, newPassword: passwordNext, totpCode: passwordTotp }),
+      });
+      setNotice(result.message);
+      setPasswordCurrent(""); setPasswordNext(""); setPasswordTotp("");
+      await refresh();
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not change password."); }
     finally { setBusy(""); }
   }
 
@@ -153,6 +185,22 @@ export default function SecurityPage() {
             <code style={{display:"block",whiteSpace:"pre-wrap",padding:12,background:"var(--surface, #f3f4f6)"}}>{recoveryCodes.join("\n")}</code>
             <button className="secondary" type="button" onClick={()=>void navigator.clipboard?.writeText(recoveryCodes.join("\n"))}>Copy recovery codes</button>
           </div>}
+        </section>
+        {mfa.enabled && <section className="card" style={{padding:16,margin:"18px 0"}}>
+          <h2>Rotate recovery codes</h2>
+          <p className="muted">Verify with your current authenticator. All previous recovery codes will stop working.</p>
+          <label>6-digit authenticator code<input className="field" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={rotateCode} onChange={e=>setRotateCode(e.target.value.replace(/\\D/g,"").slice(0,6))}/></label>
+          <button className="secondary" type="button" disabled={busy!==""||rotateCode.length!==6} onClick={()=>void rotateRecoveryCodes()}>{busy==="recovery"?"Rotating…":"Generate new recovery codes"}</button>
+        </section>}
+        <section className="card" style={{padding:16,margin:"18px 0"}}>
+          <h2>Change password</h2>
+          <p className="muted">Requires your current password. If MFA is enabled, also enter your authenticator code. Other devices will be signed out.</p>
+          <div className="stack">
+            <label>Current password<input className="field" type="password" autoComplete="current-password" value={passwordCurrent} onChange={e=>setPasswordCurrent(e.target.value)}/></label>
+            <label>New password<input className="field" type="password" autoComplete="new-password" value={passwordNext} onChange={e=>setPasswordNext(e.target.value)}/></label>
+            {mfa.enabled && <label>Authenticator code<input className="field" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={passwordTotp} onChange={e=>setPasswordTotp(e.target.value.replace(/\\D/g,"").slice(0,6))}/></label>}
+            <button className="action" type="button" disabled={busy!==""||!passwordCurrent||!passwordNext||(mfa.enabled&&passwordTotp.length!==6)} onClick={()=>void changePassword()}>{busy==="password"?"Updating…":"Update password"}</button>
+          </div>
         </section>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <h2>Active sessions</h2>
