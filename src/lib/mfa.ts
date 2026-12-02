@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { getServerEnv } from "@/lib/server-env";
+import { db } from "@/lib/db";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
@@ -11,7 +12,7 @@ function sessionSecret() {
 }
 export async function setMfaChallenge(user: {id:string;tenantId:string;role:string}) {
   const token = await new SignJWT({tenantId:user.tenantId,role:user.role,purpose:"mfa_login"})
-    .setProtectedHeader({alg:"HS256"}).setSubject(user.id).setIssuedAt().setExpirationTime("5m").sign(sessionSecret());
+    .setProtectedHeader({alg:"HS256"}).setSubject(user.id).setJti(randomBytes(16).toString("hex")).setIssuedAt().setExpirationTime("5m").sign(sessionSecret());
   const jar = await cookies();
   jar.set(challengeCookie,token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict",path:"/",maxAge:300});
 }
@@ -99,4 +100,15 @@ export function recoveryCodeHash(code: string) {
   const pepper = getServerEnv("SECURITY_ENCRYPTION_KEY");
   if (!pepper || pepper.length < 32) throw new Error("SECURITY_ENCRYPTION_KEY is not configured.");
   return createHmac("sha256", pepper).update(code.replace(/-/g,"").toUpperCase()).digest("hex");
+}
+
+export async function consumeMfaChallenge(challengeId: string) {
+  const rows = await db().unsafe(
+    `INSERT INTO auth_rate_limits (scope_key, window_started_at, attempts, updated_at)
+     VALUES ($1, '1970-01-01T00:00:00Z'::timestamptz, 1, now())
+     ON CONFLICT (scope_key, window_started_at) DO NOTHING
+     RETURNING id`,
+    ["mfa_challenge_used:" + challengeId]
+  );
+  return rows.length === 1;
 }
