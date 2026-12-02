@@ -31,8 +31,8 @@ export async function POST(request: NextRequest) {
     const token = typeof body.setupToken === "string" ? body.setupToken : "";
     const password = typeof body.password === "string" ? body.password : "";
     if (email !== expectedEmail || !fullName || token.length < 32 || token.length > 128 ||
-        password.length < 10 || password.length > 128) {
-      return NextResponse.json({ error: "Enter the registered owner email, a valid one-time invitation and a password of at least 10 characters." }, { status: 400 });
+        password.length < 12 || password.length > 128 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+      return NextResponse.json({ error: "Use a 12–128 character password with uppercase, lowercase, a number and a symbol." }, { status: 400 });
     }
 
     const passwordHash = await hashPassword(password);

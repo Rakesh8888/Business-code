@@ -1,4 +1,4 @@
-// Run once after migrations 001-006 and setting DATABASE_URL + DEFAULT_TENANT_ID.
+// Run once after the TEST database schema is ready and DATABASE_URL + DEFAULT_TENANT_ID are set.
 // Usage: OWNER_EMAIL=owner@example.com OWNER_PASSWORD="a-strong-password" OWNER_NAME="Owner Name" [OWNER_PHONE=+919876543210] node scripts/create-owner.mjs
 import postgres from "postgres";
 import { pbkdf2Sync, randomBytes } from "node:crypto";
@@ -14,7 +14,7 @@ if (!databaseUrl) {
   console.error("DATABASE_URL is required.");
   process.exit(1);
 }
-if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || password.length < 10 || password.length > 128 || !name ||
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || password.length < 12 || password.length > 128 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password) || !name ||
     (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenant)) {
   console.error("Set OWNER_EMAIL, OWNER_PASSWORD (10-128 characters), OWNER_NAME, optional OWNER_PHONE, and a valid DEFAULT_TENANT_ID.");
