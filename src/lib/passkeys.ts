@@ -5,7 +5,6 @@ import {
   verifyAuthenticationResponse,
 } from "@simplewebauthn/server";
 import type { RegistrationResponseJSON, AuthenticationResponseJSON } from "@simplewebauthn/server";
-import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { getServerEnv } from "@/lib/server-env";
 
