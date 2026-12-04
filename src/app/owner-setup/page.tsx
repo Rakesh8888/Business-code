@@ -34,6 +34,7 @@ export default function OwnerSetupPage() {
   const [email, setEmail] = useState("sivamultiservices143.erpbilling@gmail.com");
   const [setupToken, setSetupToken] = useState("");
   const [setupSecret, setSetupSecret] = useState("");
+  const [showSetupSecret, setShowSetupSecret] = useState(false);
   const [captchaAction, setCaptchaAction] = useState<"owner_invite" | "owner_setup">("owner_invite");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -91,7 +92,7 @@ export default function OwnerSetupPage() {
       <label>Owner full name<input className="field" value={fullName} onChange={e=>setFullName(e.target.value)} maxLength={120} required disabled={busy}/></label>
       <label>Registered owner email<input className="field" type="email" value={email} onChange={e=>setEmail(e.target.value.trimStart())} required disabled={busy}/></label>
       {!setupToken ? <>
-        <label>Administrator setup key<input className="field" type="password" value={setupSecret} onChange={e=>setSetupSecret(e.target.value)} minLength={32} maxLength={256} autoComplete="off" required disabled={busy}/></label>
+        <label>Administrator setup key<div style={{display:"flex",gap:8,alignItems:"center"}}><input className="field" style={{flex:1,minWidth:0}} type={showSetupSecret?"text":"password"} value={setupSecret} onChange={e=>setSetupSecret(e.target.value)} minLength={32} maxLength={256} autoComplete="off" required disabled={busy}/><button type="button" className="secondary" onClick={()=>setShowSetupSecret(v=>!v)} aria-label={showSetupSecret?"Hide administrator setup key":"Show administrator setup key"} aria-pressed={showSetupSecret} title={showSetupSecret?"Hide setup key":"Show setup key"} disabled={busy} style={{width:44,minWidth:44,height:44,minHeight:44,padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><EyeIcon visible={showSetupSecret}/></button></div></label>
         <Turnstile key={captchaKey} resetKey={captchaKey} action={captchaAction} onVerify={setCaptchaToken}/>
         <button type="button" className="action" disabled={busy||!captchaToken||!setupSecret||!email} onClick={issueInvitation}>{busy?"Generating…":"Generate 30-minute Owner Invitation"}</button>
       </> : <>
