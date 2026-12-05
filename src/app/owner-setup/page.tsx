@@ -11,7 +11,15 @@ async function api(body: Record<string, string>) {
     body: JSON.stringify(body)
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "Owner setup failed.");
+  if (!response.ok) {
+    const missing = Array.isArray(data.missing)
+      ? data.missing.filter((item: unknown) => typeof item === "string")
+      : [];
+    throw new Error([
+      data.error || "Owner setup failed.",
+      ...(missing.length ? ["Missing configuration: " + missing.join(", ")] : [])
+    ].join(" "));
+  }
   return data;
 }
 
