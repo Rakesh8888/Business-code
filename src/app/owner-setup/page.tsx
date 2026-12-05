@@ -56,7 +56,7 @@ export default function OwnerSetupPage() {
         body: JSON.stringify({ email, setupSecret, captchaToken })
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Could not generate invitation.");
+      if (!response.ok) {\n        const missing = Array.isArray(data.missing) ? data.missing.filter((item: unknown) => typeof item === "string") : [];\n        throw new Error([data.error || "Could not generate invitation.", ...(missing.length ? ["Missing configuration: " + missing.join(", ")] : [])].join(" "));\n      }
       setSetupToken(String(data.setupToken));
       setSetupSecret("");
       setCaptchaToken("");
