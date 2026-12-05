@@ -27,10 +27,17 @@ export async function POST(request: NextRequest) {
     const setupSecret = getServerEnv("OWNER_SETUP_TOKEN");
     const email = String(body.email ?? "").trim().toLowerCase();
     const suppliedSecret = typeof body.setupSecret === "string" ? body.setupSecret : "";
-    if (!tenantId || !expectedEmail || !setupSecret || setupSecret.length < 32) {
-      return NextResponse.json({ error: "Owner invitation is not configured." }, { status: 503 });
+    const missing: string[] = [];
+    if (!tenantId) missing.push("DEFAULT_TENANT_ID");
+    if (!expectedEmail) missing.push("OWNER_EMAIL");
+    if (!setupSecret || setupSecret.length < 32) missing.push("OWNER_SETUP_TOKEN (must be at least 32 characters)");
+    if (missing.length) {
+      return NextResponse.json(
+        { error: "Owner invitation is not configured.", missing },
+        { status: 503, headers: { "Cache-Control": "no-store" } }
+      );
     }
-    if (email !== expectedEmail || !matches(suppliedSecret, setupSecret)) {
+    if (email !== expectedEmail || !matches(suppliedSecret, setupSecret!)) {
       return NextResponse.json({ error: "Owner email or administrator setup key is incorrect." }, { status: 403 });
     }
 
