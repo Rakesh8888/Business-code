@@ -4,17 +4,16 @@ import { getServerEnv } from "@/lib/server-env";
 
 type SqlClient = ReturnType<typeof postgres>;
 type HyperdriveBinding = { connectionString?: string };
-type WorkerExecutionContext = { waitUntil(promise: Promise<unknown>): void };
 
-const requestClients = new WeakMap<object, SqlClient>();
-let localClient: SqlClient | undefined;
+// Keep one postgres.js client per Worker isolate. Hyperdrive manages the
+// upstream connection pool; closing this client at request start can race
+// with the query that the caller is about to issue.
+let sharedClient: SqlClient | undefined;
 
 function getConnectionString() {
   // Cloudflare Workers should use Hyperdrive rather than a direct database URL.
   try {
     const { env } = getCloudflareContext();
-    // Accept the canonical HYPERDRIVE binding and the existing dashboard name
-    // Hyperdrive so a case mismatch does not silently bypass the binding.
     const bindings = env as typeof env & {
       HYPERDRIVE?: HyperdriveBinding;
       Hyperdrive?: HyperdriveBinding;
@@ -43,26 +42,8 @@ function createClient() {
 }
 
 export function db() {
-  // Reuse one lightweight client only within the current Worker request.
-  // Hyperdrive pools the actual PostgreSQL connections between requests.
-  try {
-    const context = getCloudflareContext();
-    const execution = context.ctx as unknown as WorkerExecutionContext;
-    if (execution && typeof execution === "object") {
-      let client = requestClients.get(execution as object);
-      if (!client) {
-        client = createClient();
-        requestClients.set(execution as object, client);
-        execution.waitUntil(client.end({ timeout: 5 }).catch(() => undefined));
-      }
-      return client;
-    }
-  } catch {
-    // Fall through to the persistent local-development client.
-  }
-
-  if (!localClient) localClient = createClient();
-  return localClient;
+  if (!sharedClient) sharedClient = createClient();
+  return sharedClient;
 }
 
 export function getTenantId() {
