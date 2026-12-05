@@ -37,6 +37,7 @@ export async function POST(request: NextRequest) {
         { status: 503, headers: { "Cache-Control": "no-store" } }
       );
     }
+    const validTenantId = tenantId as string;
     if (email !== expectedEmail || !matches(suppliedSecret, setupSecret!)) {
       return NextResponse.json({ error: "Owner email or administrator setup key is incorrect." }, { status: 403 });
     }
@@ -44,22 +45,22 @@ export async function POST(request: NextRequest) {
     const inviteToken = randomBytes(32).toString("base64url");
     const digest = createHash("sha256").update(inviteToken, "utf8").digest("hex");
     const result = await db().begin(async tx => {
-      const tenant = await tx`SELECT id FROM tenants WHERE id = ${tenantId} FOR UPDATE`;
+      const tenant = await tx`SELECT id FROM tenants WHERE id = ${validTenantId} FOR UPDATE`;
       if (!tenant[0]) return "tenant_missing" as const;
-      const users = await tx`SELECT id FROM users WHERE tenant_id = ${tenantId} LIMIT 1`;
+      const users = await tx`SELECT id FROM users WHERE tenant_id = ${validTenantId} LIMIT 1`;
       if (users.length) return "already_setup" as const;
       await tx`
         UPDATE owner_setup_invites SET consumed_at = now()
-        WHERE tenant_id = ${tenantId} AND email = ${email}
+        WHERE tenant_id = ${validTenantId} AND email = ${email}
           AND consumed_at IS NULL AND expires_at <= now()
       `;
       await tx`
         UPDATE owner_setup_invites SET consumed_at = now()
-        WHERE tenant_id = ${tenantId} AND email = ${email} AND consumed_at IS NULL
+        WHERE tenant_id = ${validTenantId} AND email = ${email} AND consumed_at IS NULL
       `;
       await tx`
         INSERT INTO owner_setup_invites (tenant_id, email, token_hash, expires_at, created_by)
-        VALUES (${tenantId}, ${email}, ${digest}, now() + interval '30 minutes', 'owner_setup_page')
+        VALUES (${validTenantId}, ${email}, ${digest}, now() + interval '30 minutes', 'owner_setup_page')
       `;
       return "created" as const;
     });
