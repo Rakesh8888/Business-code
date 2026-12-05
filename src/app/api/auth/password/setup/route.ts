@@ -31,8 +31,17 @@ export async function POST(request: NextRequest) {
     const tenantId = getServerEnv("DEFAULT_TENANT_ID");
     const expectedEmail = getServerEnv("OWNER_EMAIL")?.trim().toLowerCase();
     const expectedSetupSecret = getServerEnv("OWNER_SETUP_TOKEN");
-    if (!tenantId || !expectedEmail || !expectedSetupSecret || expectedSetupSecret.length < 32) {
-      return NextResponse.json({ error: "Owner setup is not configured. Check the required server settings." }, { status: 503 });
+    const missing: string[] = [];
+    if (!tenantId) missing.push("DEFAULT_TENANT_ID");
+    if (!expectedEmail) missing.push("OWNER_EMAIL");
+    if (!expectedSetupSecret || expectedSetupSecret.length < 32) {
+      missing.push("OWNER_SETUP_TOKEN (must be at least 32 characters)");
+    }
+    if (missing.length) {
+      return NextResponse.json(
+        { error: "Owner setup is not configured. Check these server settings.", missing },
+        { status: 503, headers: { "Cache-Control": "no-store" } }
+      );
     }
 
     const email = String(body.email ?? "").trim().toLowerCase();
