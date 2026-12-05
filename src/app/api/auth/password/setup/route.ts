@@ -1,11 +1,12 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { SignJWT } from "jose";
+import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getServerEnv } from "@/lib/server-env";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { requireSameOrigin } from "@/lib/http";
 import { hashPassword } from "@/lib/password";
-import { createSession } from "@/lib/session";
 
 export const runtime = "nodejs";
 
@@ -22,20 +23,22 @@ function tokenDigest(token: string) {
 export async function POST(request: NextRequest) {
   const originError = requireSameOrigin(request);
   if (originError) return originError;
+
   try {
     const body = await request.json();
-    const captcha = await verifyTurnstile(body.captchaToken, request, "owner_setup");
-    if (!captcha.configured) return NextResponse.json({ error: "Security verification is not configured." }, { status: 503 });
-    if (!captcha.success) return NextResponse.json({ error: "Security verification failed. Please try again." }, { status: 403 });
-
     const tenantId = getServerEnv("DEFAULT_TENANT_ID");
     const expectedEmail = getServerEnv("OWNER_EMAIL")?.trim().toLowerCase();
     const expectedSetupSecret = getServerEnv("OWNER_SETUP_TOKEN");
+    const sessionSecret = getServerEnv("SESSION_SECRET");
+
     const missing: string[] = [];
     if (!tenantId) missing.push("DEFAULT_TENANT_ID");
     if (!expectedEmail) missing.push("OWNER_EMAIL");
     if (!expectedSetupSecret || expectedSetupSecret.length < 32) {
       missing.push("OWNER_SETUP_TOKEN (must be at least 32 characters)");
+    }
+    if (!sessionSecret || sessionSecret.length < 32) {
+      missing.push("SESSION_SECRET (must be at least 32 characters)");
     }
     if (missing.length) {
       return NextResponse.json(
@@ -44,11 +47,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const captcha = await verifyTurnstile(body.captchaToken, request, "owner_setup");
+    if (!captcha.configured) {
+      return NextResponse.json({ error: "Security verification is not configured. Check TURNSTILE_SECRET_KEY." }, { status: 503 });
+    }
+    if (!captcha.success) {
+      return NextResponse.json({ error: "Security verification failed. Please try again." }, { status: 403 });
+    }
+
     const email = String(body.email ?? "").trim().toLowerCase();
     const fullName = String(body.fullName ?? "").trim().slice(0, 120);
     const suppliedSecret = typeof body.setupSecret === "string" ? body.setupSecret : "";
     const password = typeof body.password === "string" ? body.password : "";
-    if (email !== expectedEmail || !fullName || !matches(suppliedSecret, expectedSetupSecret)) {
+    if (email !== expectedEmail || !fullName || !matches(suppliedSecret, expectedSetupSecret!)) {
       return NextResponse.json({ error: "Owner details or administrator setup key are incorrect." }, { status: 403 });
     }
     if (password.length < 12 || password.length > 128 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
@@ -58,14 +69,14 @@ export async function POST(request: NextRequest) {
     const passwordHash = await hashPassword(password);
     const invitationToken = randomBytes(32).toString("base64url");
     const invitationHash = tokenDigest(invitationToken);
+    const sessionId = randomUUID();
+    const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
     const outcome = await db().begin(async tx => {
       const tenant = await tx`SELECT id FROM tenants WHERE id = ${tenantId} FOR UPDATE`;
       if (!tenant[0]) return { kind: "tenant_missing" as const };
       const existing = await tx`SELECT id FROM users WHERE tenant_id = ${tenantId} LIMIT 1`;
       if (existing.length) return { kind: "already_setup" as const };
 
-      // Create and consume the one-time invitation inside this same transaction.
-      // The token is never returned to the browser or exposed to the user.
       const invitations = await tx`
         INSERT INTO owner_setup_invites (tenant_id, email, token_hash, expires_at, created_by)
         VALUES (${tenantId}, ${email}, ${invitationHash}, now() + interval '30 minutes', 'owner_setup_page')
@@ -83,20 +94,41 @@ export async function POST(request: NextRequest) {
         VALUES (${tenantId}, ${email}, ${fullName}, ${passwordHash}, now(), 'owner', true)
         RETURNING id, tenant_id, role
       `;
+      const user = { id: String(rows[0].id), tenantId: String(rows[0].tenant_id), role: String(rows[0].role) };
+      const sessionToken = await new SignJWT({ tenantId: user.tenantId, role: user.role, passwordSetupRequired: false })
+        .setProtectedHeader({ alg: "HS256" })
+        .setSubject(user.id)
+        .setJti(sessionId)
+        .setIssuedAt()
+        .setExpirationTime("12h")
+        .sign(new TextEncoder().encode(sessionSecret!));
+
+      await tx`
+        INSERT INTO auth_sessions (id, tenant_id, user_id, token_hash, expires_at, user_agent, device_label)
+        VALUES (${sessionId}, ${user.tenantId}, ${user.id}, ${tokenDigest(sessionToken)}, ${expiresAt}, ${request.headers.get("user-agent")}, ${request.headers.get("user-agent")})
+      `;
       await tx`
         INSERT INTO auth_security_events (tenant_id, user_id, event_type, outcome, details)
-        VALUES (${tenantId}, ${rows[0].id}, 'owner.setup', 'success', ${JSON.stringify({ invitationExpiryMinutes: 30, invitationConsumedInternally: true })}::jsonb)
+        VALUES (${tenantId}, ${user.id}, 'owner.setup', 'success', ${JSON.stringify({ invitationExpiryMinutes: 30, invitationConsumedInternally: true, sessionCreatedAtomically: true })}::jsonb)
       `;
-      return { kind: "created" as const, user: { id: String(rows[0].id), tenantId: String(rows[0].tenant_id), role: String(rows[0].role) } };
+      return { kind: "created" as const, sessionToken };
     });
 
     if (outcome.kind === "tenant_missing") return NextResponse.json({ error: "ERP test tenant was not found." }, { status: 503 });
     if (outcome.kind === "already_setup") return NextResponse.json({ error: "Owner setup has already been completed. Please sign in." }, { status: 409 });
     if (outcome.kind === "invite_failed") return NextResponse.json({ error: "Unable to complete the secure invitation step. Please try again." }, { status: 500 });
 
-    await createSession(outcome.user, { userAgent: request.headers.get("user-agent"), deviceLabel: request.headers.get("user-agent") });
+    const jar = await cookies();
+    jar.set("siva_erp_session", outcome.sessionToken, {
+      httpOnly: true,
+      secure: new URL(request.url).protocol === "https:",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 12 * 60 * 60,
+    });
     return NextResponse.json({ success: true, role: "owner" }, { status: 201, headers: { "Cache-Control": "no-store, max-age=0" } });
-  } catch {
+  } catch (error) {
+    console.error("Owner setup failed:", error);
     return NextResponse.json({ error: "Unable to complete owner setup. Please try again." }, { status: 500 });
   }
 }
