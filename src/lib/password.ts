@@ -1,29 +1,25 @@
-import { timingSafeEqual } from "node:crypto";
+import { pbkdf2, timingSafeEqual } from "node:crypto";
 
-const encoder = new TextEncoder();
 const iterations = 210_000;
+const keyLength = 32;
+const digest = "sha256";
 
-function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  return copy.buffer;
-}
-
-async function derive(password: string, salt: Uint8Array) {
-  let stage = "import_key";
+async function derive(password: string, salt: Uint8Array): Promise<Uint8Array> {
   try {
-    const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
-    stage = "derive_bits";
-    const bits = await crypto.subtle.deriveBits(
-      { name: "PBKDF2", hash: "SHA-256", salt: toArrayBuffer(salt), iterations },
-      key,
-      256
-    );
-    return new Uint8Array(bits);
+    // Use Node's native crypto PBKDF2 implementation in Workers. This avoids
+    // the failing WebCrypto deriveBits path while keeping the same stored hash
+    // format and work factor for existing accounts.
+    const derived = await new Promise<Buffer>((resolve, reject) => {
+      pbkdf2(password, Buffer.from(salt), iterations, keyLength, digest, (error, key) => {
+        if (error) reject(error);
+        else resolve(key);
+      });
+    });
+    return new Uint8Array(derived);
   } catch (error) {
     const name = error instanceof Error ? error.name : "UnknownError";
-    console.error("PBKDF2 operation failed:", stage, name, error);
-    throw new Error(`pbkdf2_${stage}:${name}`);
+    console.error("Node crypto PBKDF2 failed:", name, error);
+    throw new Error(`pbkdf2_node_crypto:${name}`);
   }
 }
 
@@ -49,7 +45,8 @@ export async function hashPassword(password: string) {
     return `pbkdf2-sha256:${iterations}:${b64(salt)}:${b64(derived)}`;
   } catch (error) {
     console.error("Password hash failed at:", stage, error);
-    throw new Error(`password_hash:${stage}`);
+    const detail = error instanceof Error ? error.message : "unknown_error";
+    throw new Error(`password_hash:${stage}:${detail}`);
   }
 }
 
