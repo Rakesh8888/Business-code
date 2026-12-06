@@ -17,7 +17,8 @@ async function api(body: Record<string, string>) {
       : [];
     throw new Error([
       data.error || "Owner setup failed.",
-      ...(missing.length ? ["Missing configuration: " + missing.join(", ")] : [])
+      ...(missing.length ? ["Missing configuration: " + missing.join(", ")] : []),
+      ...(typeof data.diagnosticStage === "string" ? ["Diagnostic stage: " + data.diagnosticStage] : [])
     ].join(" "));
   }
   return data;
