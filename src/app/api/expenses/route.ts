@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requireSession, requireSameOrigin } from "@/lib/http";
+import { requireSession, requireSameOrigin, isValidDateOnly } from "@/lib/http";
 import { requireFeature } from "@/lib/features";
 
 export const runtime = "nodejs";
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     }
 
     const spentOn = body.spentOn ? String(body.spentOn) : new Date().toISOString().slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(spentOn)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(spentOn) || !isValidDateOnly(spentOn)) {
       return NextResponse.json({ error: "Enter a valid expense date." }, { status: 400 });
     }
 
