@@ -47,6 +47,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Explicit guard lets TypeScript narrow all required environment values.
+    if (!tenantId || !expectedEmail || !expectedSetupSecret || !sessionSecret) {
+      return NextResponse.json(
+        { error: "Owner setup is not configured." },
+        { status: 503, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
     const captcha = await verifyTurnstile(body.captchaToken, request, "owner_setup");
     if (!captcha.configured) {
       return NextResponse.json({ error: "Security verification is not configured. Check TURNSTILE_SECRET_KEY." }, { status: 503 });
@@ -59,7 +67,7 @@ export async function POST(request: NextRequest) {
     const fullName = String(body.fullName ?? "").trim().slice(0, 120);
     const suppliedSecret = typeof body.setupSecret === "string" ? body.setupSecret : "";
     const password = typeof body.password === "string" ? body.password : "";
-    if (email !== expectedEmail || !fullName || !matches(suppliedSecret, expectedSetupSecret!)) {
+    if (email !== expectedEmail || !fullName || !matches(suppliedSecret, expectedSetupSecret)) {
       return NextResponse.json({ error: "Owner details or administrator setup key are incorrect." }, { status: 403 });
     }
     if (password.length < 12 || password.length > 128 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
@@ -101,7 +109,7 @@ export async function POST(request: NextRequest) {
         .setJti(sessionId)
         .setIssuedAt()
         .setExpirationTime("12h")
-        .sign(new TextEncoder().encode(sessionSecret!));
+        .sign(new TextEncoder().encode(sessionSecret));
 
       await tx`
         INSERT INTO auth_sessions (id, tenant_id, user_id, token_hash, expires_at, user_agent, device_label)
