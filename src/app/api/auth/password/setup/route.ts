@@ -150,7 +150,9 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ success: true, role: "owner" }, { status: 201, headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) {
-    console.error("Owner setup failed at stage:", failureStage, error);
-    return NextResponse.json({ error: "Unable to complete owner setup. Please try again.", diagnosticStage: failureStage }, { status: 500, headers: { "Cache-Control": "no-store" } });
+    const detail = error instanceof Error ? error.message : "";
+    const reportedStage = detail.startsWith("password_hash:") ? detail : failureStage;
+    console.error("Owner setup failed at stage:", reportedStage, error);
+    return NextResponse.json({ error: "Unable to complete owner setup. Please try again.", diagnosticStage: reportedStage }, { status: 500, headers: { "Cache-Control": "no-store" } });
   }
 }
