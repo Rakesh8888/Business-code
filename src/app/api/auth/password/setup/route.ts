@@ -24,8 +24,10 @@ export async function POST(request: NextRequest) {
   const originError = requireSameOrigin(request);
   if (originError) return originError;
 
+  let failureStage = "request_body";
   try {
     const body = await request.json();
+    failureStage = "environment_validation";
     const tenantId = getServerEnv("DEFAULT_TENANT_ID");
     const expectedEmail = getServerEnv("OWNER_EMAIL")?.trim().toLowerCase();
     const expectedSetupSecret = getServerEnv("OWNER_SETUP_TOKEN");
@@ -55,6 +57,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    failureStage = "turnstile_verification";
     const captcha = await verifyTurnstile(body.captchaToken, request, "owner_setup");
     if (!captcha.configured) {
       return NextResponse.json({ error: "Security verification is not configured. Check TURNSTILE_SECRET_KEY." }, { status: 503 });
@@ -74,22 +77,28 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Use a 12–128 character password with uppercase, lowercase, a number and a symbol." }, { status: 400 });
     }
 
+    failureStage = "password_hash";
     const passwordHash = await hashPassword(password);
     const invitationToken = randomBytes(32).toString("base64url");
     const invitationHash = tokenDigest(invitationToken);
     const sessionId = randomUUID();
     const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
+    failureStage = "database_transaction_start";
     const outcome = await db().begin(async tx => {
+      failureStage = "database_tenant_lock";
       const tenant = await tx`SELECT id FROM tenants WHERE id = ${tenantId} FOR UPDATE`;
       if (!tenant[0]) return { kind: "tenant_missing" as const };
+      failureStage = "database_existing_owner_check";
       const existing = await tx`SELECT id FROM users WHERE tenant_id = ${tenantId} LIMIT 1`;
       if (existing.length) return { kind: "already_setup" as const };
 
+      failureStage = "database_invitation_insert";
       const invitations = await tx`
         INSERT INTO owner_setup_invites (tenant_id, email, token_hash, expires_at, created_by)
         VALUES (${tenantId}, ${email}, ${invitationHash}, now() + interval '30 minutes', 'owner_setup_page')
         RETURNING id
       `;
+      failureStage = "database_invitation_consume";
       const consumed = await tx`
         UPDATE owner_setup_invites SET consumed_at = now()
         WHERE id = ${invitations[0].id} AND consumed_at IS NULL AND expires_at > now()
@@ -97,12 +106,14 @@ export async function POST(request: NextRequest) {
       `;
       if (!consumed.length) return { kind: "invite_failed" as const };
 
+      failureStage = "database_owner_insert";
       const rows = await tx`
         INSERT INTO users (tenant_id, email, full_name, password_hash, password_changed_at, role, active)
         VALUES (${tenantId}, ${email}, ${fullName}, ${passwordHash}, now(), 'owner', true)
         RETURNING id, tenant_id, role
       `;
       const user = { id: String(rows[0].id), tenantId: String(rows[0].tenant_id), role: String(rows[0].role) };
+      failureStage = "session_token_sign";
       const sessionToken = await new SignJWT({ tenantId: user.tenantId, role: user.role, passwordSetupRequired: false })
         .setProtectedHeader({ alg: "HS256" })
         .setSubject(user.id)
@@ -111,10 +122,12 @@ export async function POST(request: NextRequest) {
         .setExpirationTime("12h")
         .sign(new TextEncoder().encode(sessionSecret));
 
+      failureStage = "database_session_insert";
       await tx`
         INSERT INTO auth_sessions (id, tenant_id, user_id, token_hash, expires_at, user_agent, device_label)
         VALUES (${sessionId}, ${user.tenantId}, ${user.id}, ${tokenDigest(sessionToken)}, ${expiresAt}, ${request.headers.get("user-agent")}, ${request.headers.get("user-agent")})
       `;
+      failureStage = "database_audit_insert";
       await tx`
         INSERT INTO auth_security_events (tenant_id, user_id, event_type, outcome, details)
         VALUES (${tenantId}, ${user.id}, 'owner.setup', 'success', ${JSON.stringify({ invitationExpiryMinutes: 30, invitationConsumedInternally: true, sessionCreatedAtomically: true })}::jsonb)
@@ -126,6 +139,7 @@ export async function POST(request: NextRequest) {
     if (outcome.kind === "already_setup") return NextResponse.json({ error: "Owner setup has already been completed. Please sign in." }, { status: 409 });
     if (outcome.kind === "invite_failed") return NextResponse.json({ error: "Unable to complete the secure invitation step. Please try again." }, { status: 500 });
 
+    failureStage = "session_cookie";
     const jar = await cookies();
     jar.set("siva_erp_session", outcome.sessionToken, {
       httpOnly: true,
@@ -136,7 +150,7 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ success: true, role: "owner" }, { status: 201, headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) {
-    console.error("Owner setup failed:", error);
-    return NextResponse.json({ error: "Unable to complete owner setup. Please try again." }, { status: 500 });
+    console.error("Owner setup failed at stage:", failureStage, error);
+    return NextResponse.json({ error: "Unable to complete owner setup. Please try again.", diagnosticStage: failureStage }, { status: 500, headers: { "Cache-Control": "no-store" } });
   }
 }
