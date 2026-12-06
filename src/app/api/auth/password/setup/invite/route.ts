@@ -1,4 +1,3 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getServerEnv } from "@/lib/server-env";
@@ -10,7 +9,10 @@ export const runtime = "nodejs";
 function matches(candidate: string, expected: string) {
   const a = Buffer.from(candidate, "utf8");
   const b = Buffer.from(expected, "utf8");
-  return a.length === b.length && timingSafeEqual(a, b);
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+  return difference === 0;
 }
 
 export async function POST(request: NextRequest) {
@@ -42,8 +44,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Owner email or administrator setup key is incorrect." }, { status: 403 });
     }
 
-    const inviteToken = randomBytes(32).toString("base64url");
-    const digest = createHash("sha256").update(inviteToken, "utf8").digest("hex");
+    const inviteBytes = crypto.getRandomValues(new Uint8Array(32));
+    const inviteToken = Buffer.from(inviteBytes).toString("base64url");
+    const digestBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(inviteToken));
+    const digest = Array.from(new Uint8Array(digestBytes), byte => byte.toString(16).padStart(2, "0")).join("");
     const result = await db().begin(async tx => {
       const tenant = await tx`SELECT id FROM tenants WHERE id = ${validTenantId} FOR UPDATE`;
       if (!tenant[0]) return "tenant_missing" as const;
