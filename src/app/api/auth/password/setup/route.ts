@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
       failureStage = "database_session_insert";
       await tx`
         INSERT INTO auth_sessions (id, tenant_id, user_id, token_hash, expires_at, user_agent, device_label)
-        VALUES (${sessionId}, ${user.tenantId}, ${user.id}, ${tokenDigest(sessionToken)}, ${expiresAt}, ${request.headers.get("user-agent")}, ${request.headers.get("user-agent")})
+        VALUES (${sessionId}, ${user.tenantId}, ${user.id}, ${await tokenDigest(sessionToken)}, ${expiresAt}, ${request.headers.get("user-agent")}, ${request.headers.get("user-agent")})
       `;
       failureStage = "database_audit_insert";
       await tx`
