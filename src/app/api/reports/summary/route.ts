@@ -1,6 +1,6 @@
 import { NextRequest,NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requireSession } from "@/lib/http";
+import { requireSession, isValidDateOnly } from "@/lib/http";
 import { requireFeature } from "@/lib/features";
 export const runtime="nodejs";
 export async function GET(request:NextRequest){
@@ -9,7 +9,7 @@ export async function GET(request:NextRequest){
  if(!["owner","admin","manager"].includes(session!.role))return NextResponse.json({error:"Permission denied."},{status:403});
  const from=request.nextUrl.searchParams.get("from")||new Date().toISOString().slice(0,10);
  const to=request.nextUrl.searchParams.get("to")||from;
- if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||from>to)return NextResponse.json({error:"Use valid from/to dates."},{status:400});
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||!isValidDateOnly(from)||!isValidDateOnly(to)||from>to)return NextResponse.json({error:"Use valid from/to dates."},{status:400});
  const sql=db(),tenant=session!.tenantId;
  const [sales,top,low,expenses]=await Promise.all([
   sql`SELECT count(*)::int AS bills,coalesce(sum(grand_total),0) AS sales,coalesce(sum(tax_total),0) AS tax,coalesce(sum(discount),0) AS discounts FROM sales WHERE tenant_id=${tenant} AND created_at >= ${from}::date AND created_at < (${to}::date + interval '1 day')`,
