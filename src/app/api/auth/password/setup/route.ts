@@ -1,4 +1,3 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { SignJWT } from "jose";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
@@ -13,11 +12,15 @@ export const runtime = "nodejs";
 function matches(candidate: string, expected: string) {
   const a = Buffer.from(candidate, "utf8");
   const b = Buffer.from(expected, "utf8");
-  return a.length === b.length && timingSafeEqual(a, b);
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+  return difference === 0;
 }
 
-function tokenDigest(token: string) {
-  return createHash("sha256").update(token, "utf8").digest("hex");
+async function tokenDigest(token: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export async function POST(request: NextRequest) {
@@ -79,9 +82,10 @@ export async function POST(request: NextRequest) {
 
     failureStage = "password_hash";
     const passwordHash = await hashPassword(password);
-    const invitationToken = randomBytes(32).toString("base64url");
-    const invitationHash = tokenDigest(invitationToken);
-    const sessionId = randomUUID();
+    const invitationBytes = crypto.getRandomValues(new Uint8Array(32));
+    const invitationToken = Buffer.from(invitationBytes).toString("base64url");
+    const invitationHash = await tokenDigest(invitationToken);
+    const sessionId = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
     failureStage = "database_transaction_start";
     const outcome = await db().begin(async tx => {
