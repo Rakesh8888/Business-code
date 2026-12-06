@@ -10,12 +10,21 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 }
 
 async function derive(password: string, salt: Uint8Array) {
-  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
-  return new Uint8Array(await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt: toArrayBuffer(salt), iterations },
-    key,
-    256
-  ));
+  let stage = "import_key";
+  try {
+    const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+    stage = "derive_bits";
+    const bits = await crypto.subtle.deriveBits(
+      { name: "PBKDF2", hash: "SHA-256", salt: toArrayBuffer(salt), iterations },
+      key,
+      256
+    );
+    return new Uint8Array(bits);
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "UnknownError";
+    console.error("PBKDF2 operation failed:", stage, name, error);
+    throw new Error(`pbkdf2_${stage}:${name}`);
+  }
 }
 
 function b64(bytes: Uint8Array) {
