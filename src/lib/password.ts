@@ -1,8 +1,9 @@
-import { pbkdf2Sync, timingSafeEqual } from "node:crypto";
+import { pbkdf2 } from "@noble/hashes/pbkdf2";
+import { sha256 } from "@noble/hashes/sha256";
+import { utf8ToBytes } from "@noble/hashes/utils";
 
 const iterations = 210_000;
 const keyLength = 32;
-const digest = "sha256";
 
 function b64(bytes: Uint8Array) {
   return Buffer.from(bytes).toString("base64");
@@ -13,17 +14,19 @@ function fromB64(value: string) {
 }
 
 function derive(password: string, salt: Uint8Array): Uint8Array {
-  try {
-    // Use the synchronous OpenSSL-backed implementation exposed by node:crypto.
-    // The asynchronous Workers shim previously failed with NotSupportedError.
-    return new Uint8Array(
-      pbkdf2Sync(password, Buffer.from(salt), iterations, keyLength, digest)
-    );
-  } catch (error) {
-    const name = error instanceof Error ? error.name : "UnknownError";
-    console.error("Synchronous Node PBKDF2 failed:", name, error);
-    throw new Error(`pbkdf2_node_crypto_sync:${name}`);
-  }
+  // Pure JavaScript PBKDF2-HMAC-SHA256 avoids unsupported Node/WebCrypto
+  // compatibility shims in the Cloudflare Workers runtime.
+  return pbkdf2(sha256, utf8ToBytes(password), salt, {
+    c: iterations,
+    dkLen: keyLength,
+  });
+}
+
+function constantTimeEqual(a: Uint8Array, b: Uint8Array) {
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+  return difference === 0;
 }
 
 export async function hashPassword(password: string) {
@@ -58,7 +61,7 @@ export async function verifyPassword(password: string, stored: string) {
     if (algorithm !== "pbkdf2-sha256" || Number(count) !== iterations || !saltText || !hashText) return false;
     const actual = derive(password, fromB64(saltText));
     const expected = fromB64(hashText);
-    return actual.length === expected.length && timingSafeEqual(Buffer.from(actual), Buffer.from(expected));
+    return constantTimeEqual(actual, expected);
   } catch {
     return false;
   }
