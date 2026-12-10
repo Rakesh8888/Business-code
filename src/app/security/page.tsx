@@ -65,18 +65,29 @@ export default function SecurityPage() {
       api<{ sessions: Session[] }>("/api/auth/security/sessions"),
       api<{ events: SecurityEvent[] }>("/api/auth/security/events"),
       api<{enabled:boolean;recoveryCodesRemaining:number}>("/api/auth/security/mfa/enroll"),
-      api<{passkeys:PasskeyItem[]}>("/api/auth/security/passkeys"),
     ]);
-    const labels = ["Active sessions", "Security activity", "Authenticator status", "Passkeys"];
     const failures: string[] = [];
     if (checks[0].status === "fulfilled") setSessions(checks[0].value.sessions);
-    else failures.push(labels[0] + ": " + (checks[0].reason instanceof Error ? checks[0].reason.message : "Could not load."));
+    else failures.push("Active sessions: " + (checks[0].reason instanceof Error ? checks[0].reason.message : "Could not load."));
     if (checks[1].status === "fulfilled") setEvents(checks[1].value.events);
-    else failures.push(labels[1] + ": " + (checks[1].reason instanceof Error ? checks[1].reason.message : "Could not load."));
-    if (checks[2].status === "fulfilled") setMfa(checks[2].value);
-    else failures.push(labels[2] + ": " + (checks[2].reason instanceof Error ? checks[2].reason.message : "Could not load."));
-    if (checks[3].status === "fulfilled") setPasskeys(checks[3].value.passkeys);
-    else failures.push(labels[3] + ": " + (checks[3].reason instanceof Error ? checks[3].reason.message : "Could not load."));
+    else failures.push("Security activity: " + (checks[1].reason instanceof Error ? checks[1].reason.message : "Could not load."));
+    if (checks[2].status === "fulfilled") {
+      setMfa(checks[2].value);
+      if (checks[2].value.enabled) {
+        try {
+          const pk = await api<{passkeys:PasskeyItem[]}>("/api/auth/security/passkeys");
+          setPasskeys(pk.passkeys);
+        } catch (err) {
+          failures.push("Passkeys: " + (err instanceof Error ? err.message : "Could not load."));
+        }
+      } else {
+        // Passkey management is not needed until authenticator MFA is enabled.
+        setPasskeys([]);
+      }
+    } else {
+      failures.push("Authenticator status: " + (checks[2].reason instanceof Error ? checks[2].reason.message : "Could not load."));
+      setPasskeys([]);
+    }
     setError(failures.length ? failures.join(" · ") : ""); 
     setLoading(false);
   }, []);
