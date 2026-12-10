@@ -3,7 +3,9 @@ import {db} from "@/lib/db";
 import {requireSession,requireSameOrigin} from "@/lib/http";
 export const runtime="nodejs";
 export async function GET(){
- const {session,response}=await requireSession();if(response)return response;
+ // Security Center must remain accessible while an Owner/Admin is enrolling MFA.
+ // Passkey creation and deletion remain blocked until MFA is enabled.
+ const {session,response}=await requireSession({allowMfaSetup:true});if(response)return response;
  const rows=await db().unsafe("SELECT id,label,device_type AS \"deviceType\",backed_up AS \"backedUp\",created_at AS \"createdAt\",last_used_at AS \"lastUsedAt\" FROM auth_passkeys WHERE tenant_id=$1 AND user_id=$2 AND revoked_at IS NULL ORDER BY created_at DESC",[session!.tenantId,session!.userId]);
  return NextResponse.json({passkeys:rows},{headers:{"Cache-Control":"no-store, max-age=0"}});
 }
