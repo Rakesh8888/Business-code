@@ -16,13 +16,13 @@ export async function POST(request: NextRequest) {
     const tenantId = getServerEnv("DEFAULT_TENANT_ID"), pepper = getServerEnv("SECURITY_ENCRYPTION_KEY");
     if (!tenantId || !pepper || pepper.length < 32) return NextResponse.json({ error: "SMS OTP verification is not configured." }, { status: 503 });
     const result = await db().begin(async tx => {
-      const rows = await tx`SELECT c.id,c.otp_hash,c.attempts,c.expires_at,u.id AS user_id,u.role
+      const rows = await tx`SELECT c.id,c.otp_hash,c.attempts,c.expires_at,c.locked_until,u.id AS user_id,u.role
         FROM login_otp_challenges c JOIN users u ON u.tenant_id=c.tenant_id AND u.phone=c.phone
         WHERE c.tenant_id=${tenantId} AND c.phone=${phone} AND c.consumed_at IS NULL
           AND c.expires_at>now() AND u.role IN ('owner','admin') AND u.active=true AND u.disabled_at IS NULL
         ORDER BY c.created_at DESC LIMIT 1 FOR UPDATE OF c`;
       const row = rows[0];
-      if (!row || Number(row.attempts) >= 3) return { kind: "invalid" as const };
+      if (!row || Number(row.attempts) >= 3 || (row.locked_until && new Date(String(row.locked_until)).getTime() > Date.now())) return { kind: "invalid" as const };
       const expected = Buffer.from(String(row.otp_hash), "hex");
       const actual = createHmac("sha256", pepper).update(tenantId + ":" + phone + ":" + code).digest();
       const valid = expected.length === actual.length && timingSafeEqual(expected, actual);
