@@ -4,14 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
 
-type PasskeyItem = {id:string;label:string;deviceType:string;backedUp:boolean;createdAt:string;lastUsedAt?:string|null};
-function fromB64url(value:string){const padded=value.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((value.length+3)%4);return Uint8Array.from(atob(padded),x=>x.charCodeAt(0));}
-function toB64url(value:ArrayBuffer){return btoa(String.fromCharCode(...new Uint8Array(value))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");}
-function registrationPayload(credential:PublicKeyCredential){
- const response=credential.response as AuthenticatorAttestationResponse;
- return {id:credential.id,rawId:toB64url(credential.rawId),type:credential.type,clientExtensionResults:credential.getClientExtensionResults(),response:{attestationObject:toB64url(response.attestationObject),clientDataJSON:toB64url(response.clientDataJSON),transports:response.getTransports?.()||[]}};
-}
-
 type Session = {
   id: string;
   deviceLabel?: string | null;
@@ -48,114 +40,27 @@ export default function SecurityPage() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [mfa, setMfa] = useState<{enabled:boolean;recoveryCodesRemaining:number}>({enabled:false,recoveryCodesRemaining:0});
-  const [totpSecret, setTotpSecret] = useState("");
-  const [totpCode, setTotpCode] = useState("");
-  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
-  const [rotateCode, setRotateCode] = useState("");
   const [passwordNext, setPasswordNext] = useState("");
   const [loginPhone, setLoginPhone] = useState("");
   const [phonePassword, setPhonePassword] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
-  const [passkeys,setPasskeys]=useState<PasskeyItem[]>([]);
-  const [passkeyPassword,setPasskeyPassword]=useState("");
 
   const refresh = useCallback(async () => {
-    setLoading(true);
-    setError("");
+    setLoading(true); setError("");
     const checks = await Promise.allSettled([
       api<{ sessions: Session[] }>("/api/auth/security/sessions"),
       api<{ events: SecurityEvent[] }>("/api/auth/security/events"),
-      api<{enabled:boolean;recoveryCodesRemaining:number}>("/api/auth/security/mfa/enroll"),
     ]);
     const failures: string[] = [];
     if (checks[0].status === "fulfilled") setSessions(checks[0].value.sessions);
     else failures.push("Active sessions: " + (checks[0].reason instanceof Error ? checks[0].reason.message : "Could not load."));
     if (checks[1].status === "fulfilled") setEvents(checks[1].value.events);
     else failures.push("Security activity: " + (checks[1].reason instanceof Error ? checks[1].reason.message : "Could not load."));
-    if (checks[2].status === "fulfilled") {
-      setMfa(checks[2].value);
-      if (checks[2].value.enabled) {
-        try {
-          const pk = await api<{passkeys:PasskeyItem[]}>("/api/auth/security/passkeys");
-          setPasskeys(pk.passkeys);
-        } catch (err) {
-          failures.push("Passkeys: " + (err instanceof Error ? err.message : "Could not load."));
-        }
-      } else {
-        // Passkey management is not needed until authenticator MFA is enabled.
-        setPasskeys([]);
-      }
-    } else {
-      failures.push("Authenticator status: " + (checks[2].reason instanceof Error ? checks[2].reason.message : "Could not load."));
-      setPasskeys([]);
-    }
-    setError(failures.length ? failures.join(" · ") : ""); 
-    setLoading(false);
+    setError(failures.length ? failures.join(" · ") : ""); setLoading(false);
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-
-  async function addPasskey(){
-    setBusy("passkey");setError("");setNotice("");
-    try{
-      if(!window.PublicKeyCredential||!navigator.credentials?.create)throw new Error("This browser or device does not support passkeys.");
-      const options=await api<Omit<PublicKeyCredentialCreationOptions,"challenge"|"user"|"excludeCredentials"> & {challenge:string;user:{id:string;name:string;displayName:string};excludeCredentials?:Array<Omit<PublicKeyCredentialDescriptor,"id"> & {id:string}>}>("/api/auth/passkeys/register/options",{method:"POST",body:JSON.stringify({currentPassword:passkeyPassword})});
-      const publicKey={...options,challenge:fromB64url(options.challenge),user:{...options.user,id:fromB64url(options.user.id)},excludeCredentials:(options.excludeCredentials||[]).map(x=>({...x,id:fromB64url(x.id)}))} as PublicKeyCredentialCreationOptions;
-      const credential=await navigator.credentials.create({publicKey});
-      if(!(credential instanceof PublicKeyCredential))throw new Error("Passkey creation was cancelled.");
-      await api("/api/auth/passkeys/register/verify",{method:"POST",body:JSON.stringify({response:registrationPayload(credential),label:navigator.userAgent.slice(0,70)||"This device"})});
-      setPasskeyPassword("");
-      setNotice("Passkey registered successfully on this device.");
-      await refresh();
-    }catch(err){setError(err instanceof Error?err.message:"Passkey registration failed.");}
-    finally{setBusy("");}
-  }
-  async function removePasskey(id:string){
-    if(!window.confirm("Remove this passkey from your account?"))return;
-    setBusy("passkey");setError("");setNotice("");
-    try{await api("/api/auth/security/passkeys",{method:"DELETE",body:JSON.stringify({id})});setNotice("Passkey removed.");await refresh();}
-    catch(err){setError(err instanceof Error?err.message:"Could not remove passkey.");}
-    finally{setBusy("");}
-  }
-
-  async function startMfa() {
-    setBusy("mfa");
-    setError(""); setNotice(""); setRecoveryCodes([]);
-    try {
-      const result=await api<{secret:string}>("/api/auth/security/mfa/enroll",{method:"POST"});
-      setTotpSecret(result.secret);
-      setNotice("Add this secret to your authenticator app, then enter its 6-digit code.");
-    } catch(err) { setError(err instanceof Error?err.message:"Could not start MFA setup."); }
-    finally { setBusy(""); }
-  }
-  async function verifyMfa() {
-    setBusy("mfa");
-    setError(""); setNotice("");
-    try {
-      const result=await api<{success:boolean;recoveryCodes:string[]}>("/api/auth/security/mfa/verify",{method:"POST",body:JSON.stringify({code:totpCode})});
-      setRecoveryCodes(result.recoveryCodes);
-      setTotpSecret(""); setTotpCode("");
-      setNotice("MFA enabled. Save these recovery codes in a secure place.");
-      await refresh();
-    } catch(err) { setError(err instanceof Error?err.message:"Could not verify authenticator code."); }
-    finally { setBusy(""); }
-  }
-
-  async function rotateRecoveryCodes() {
-    setBusy("recovery"); setError(""); setNotice(""); setRecoveryCodes([]);
-    try {
-      const result = await api<{success:boolean;recoveryCodes:string[]}>("/api/auth/security/mfa/recovery", {
-        method: "POST", body: JSON.stringify({ code: rotateCode }),
-      });
-      setRecoveryCodes(result.recoveryCodes);
-      setRotateCode("");
-      setNotice("Recovery codes replaced. Save the new codes; all previous codes are invalid.");
-      await refresh();
-    } catch (err) { setError(err instanceof Error ? err.message : "Could not rotate recovery codes."); }
-    finally { setBusy(""); }
-  }
 
   async function changePassword() {
     setBusy("password"); setError(""); setNotice("");
@@ -228,7 +133,7 @@ export default function SecurityPage() {
         <p className="muted">Review signed-in devices and recent security activity. Revoking a session immediately blocks that device on its next request.</p>
         {error && <div className="alert" role="alert">{error}</div>}
         {notice && <div className="success" role="status">{notice}</div>}
-        <p className="muted">Owner/Admin sign in uses mobile SMS OTP. Staff sign in uses email and password. Authenticator-app codes are not required.</p>
+        <p className="muted">Owner/Admin sign in uses mobile SMS OTP. Staff sign in uses email and password.</p>
         <section className="card" style={{padding:16,margin:"18px 0"}}>
           <h2>Set a new password</h2>
           <p className="muted">Confirm your current password to change it. Other devices will be signed out.</p>
@@ -280,7 +185,7 @@ export default function SecurityPage() {
             ))}
           </div>
         )}
-        <p className="muted small" style={{ marginTop: 20 }}>Owner accounts must enable authenticator MFA before using ERP features. Passkeys are managed above. Passkey login is enabled through the sign-in screen when configured.</p>
+        
       </section>
     </main>
   );
