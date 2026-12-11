@@ -5,7 +5,6 @@ import { getServerEnv } from "@/lib/server-env";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { verifyPassword } from "@/lib/password";
 import { createSession } from "@/lib/session";
-import { setMfaChallenge } from "@/lib/mfa";
 import { requireSameOrigin } from "@/lib/http";
 
 export const runtime = "nodejs";
