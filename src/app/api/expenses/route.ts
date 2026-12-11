@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession, requireSameOrigin, isValidDateOnly } from "@/lib/http";
 import { requireFeature } from "@/lib/features";
+import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
 
@@ -51,11 +52,15 @@ export async function POST(request: NextRequest) {
     }
 
     const note = body.note == null ? null : String(body.note).trim().slice(0, 1000);
-    const rows = await db()`
-      INSERT INTO expenses(tenant_id, category, amount, note, spent_on)
-      VALUES (${session!.tenantId}, ${category}, ${amount}, ${note}, ${spentOn}::date)
-      RETURNING id, category, amount, spent_on
-    `;
+    const rows = await db().begin(async tx => {
+      const created = await tx`
+        INSERT INTO expenses(tenant_id, category, amount, note, spent_on)
+        VALUES (${session!.tenantId}, ${category}, ${amount}, ${note}, ${spentOn}::date)
+        RETURNING id, category, amount, note, spent_on
+      `;
+      await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "expense.created", entityType: "expense", entityId: String(created[0].id), summary: `Recorded ${category} expense of ₹${amount.toFixed(2)}`, afterData: created[0] });
+      return created;
+    });
     return NextResponse.json({ expense: rows[0] }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Could not save expense. Check the supplied details." }, { status: 400 });
