@@ -9,14 +9,6 @@ type Tab="billing"|"products"|"purchases"|"expenses"|"reports"|"dues"|"staff";
 type Staff={id:string;email:string;fullName:string;phone?:string|null;role:string;active:boolean;createdAt:string};
 type Customer={id:string;name:string;phone?:string}; type Due={saleId:string;invoiceNo:string;customerId?:string|null;customerName?:string|null;billTotal:number;paidAmount:number;balanceDue:number;billDate:string}; type Payment={id:string;invoiceNo:string;customerName:string;amount:number;paymentMethod:string;receivedAt:string};
 
-function fromB64url(value:string){const padded=value.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((value.length+3)%4);return Uint8Array.from(atob(padded),x=>x.charCodeAt(0));}
-function toB64url(value:ArrayBuffer){return btoa(String.fromCharCode(...new Uint8Array(value))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");}
-
-function passkeyAuthPayload(credential:PublicKeyCredential){
- const response=credential.response as AuthenticatorAssertionResponse;
- return {id:credential.id,rawId:toB64url(credential.rawId),type:credential.type,clientExtensionResults:credential.getClientExtensionResults(),response:{authenticatorData:toB64url(response.authenticatorData),clientDataJSON:toB64url(response.clientDataJSON),signature:toB64url(response.signature),userHandle:response.userHandle?toB64url(response.userHandle):null}};
-}
-
 const money=(n:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n||0);
 async function api<T>(url:string,init?:RequestInit):Promise<T>{const r=await fetch(url,{...init,headers:{"Content-Type":"application/json",...(init?.headers||{})},credentials:"same-origin"});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||"Request failed");return data as T;}
 export default function Home(){
