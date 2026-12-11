@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSameOrigin, requireSession } from "@/lib/http";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { decryptTotpSecret, verifyTotp } from "@/lib/mfa";
+
 
 export const runtime = "nodejs";
 
@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
-    const totpCode = typeof body.totpCode === "string" ? body.totpCode : "";
+    const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
     if (newPassword.length < 12 || newPassword.length > 128 ||
         !/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) ||
         !/[0-9]/.test(newPassword) || !/[^A-Za-z0-9]/.test(newPassword)) {
@@ -27,19 +27,9 @@ export async function POST(request: NextRequest) {
     if (!rows[0]?.password_hash) {
       return NextResponse.json({ error: "This account cannot update its password. Contact the administrator." }, { status: 403 });
     }
-    if (rows[0].mfa_enabled !== true || !rows[0].totp_secret_encrypted) {
-      return NextResponse.json({ error: "Set up authenticator verification before changing your password." }, { status: 403 });
-    }
-    let valid = false;
-    try {
-      valid = verifyTotp(decryptTotpSecret(String(rows[0].totp_secret_encrypted)), totpCode);
-    } catch {}
-    if (!valid) {
-      await db().unsafe(
-        "INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome) VALUES ($1,$2,'password.change','failure')",
-        [session!.tenantId, session!.userId]
-      );
-      return NextResponse.json({ error: "The authenticator code is incorrect or expired." }, { status: 403 });
+    if (!currentPassword || !(await verifyPassword(currentPassword, String(rows[0].password_hash)))) {
+      await db().unsafe("INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome) VALUES ($1,$2,'password.change','failure')", [session!.tenantId, session!.userId]);
+      return NextResponse.json({ error: "Current password is incorrect." }, { status: 403 });
     }
     if (await verifyPassword(newPassword, String(rows[0].password_hash))) {
       return NextResponse.json({ error: "Choose a password you have not used before." }, { status: 400 });
