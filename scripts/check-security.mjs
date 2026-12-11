@@ -32,6 +32,13 @@ const checks = [
   ["security responses are not cached", "src/app/api/auth/security/sessions/route.ts", "Cache-Control"],
   ["legacy OTP endpoints remain disabled", "src/app/api/auth/otp/request/route.ts", "status: 410"],
   ["WhatsApp webhook validates HMAC signature", "src/app/api/webhooks/whatsapp/route.ts", "x-hub-signature-256"],
+  ["legacy TOTP login endpoint is disabled", "src/app/api/auth/mfa/verify/route.ts", "status: 410"],
+  ["TOTP enrollment endpoint is disabled", "src/app/api/auth/security/mfa/enroll/route.ts", "status: 410"],
+  ["TOTP verification endpoint is disabled", "src/app/api/auth/security/mfa/verify/route.ts", "status: 410"],
+  ["TOTP recovery endpoint is disabled", "src/app/api/auth/security/mfa/recovery/route.ts", "status: 410"],
+  ["passkey login endpoint is disabled", "src/app/api/auth/passkeys/login/verify/route.ts", "status: 410"],
+  ["passkey registration endpoint is disabled", "src/app/api/auth/passkeys/register/verify/route.ts", "status: 410"],
+  ["passkey management endpoint is disabled", "src/app/api/auth/security/passkeys/route.ts", "status: 410"],
 ];
 
 const negativeChecks = [
@@ -41,13 +48,6 @@ const negativeChecks = [
   ["login screen has no passkey sign-in control", "src/app/page.tsx", "signInWithPasskey"],
   ["Security Center has no authenticator setup UI", "src/app/security/page.tsx", "authenticator"],
   ["Security Center has no passkey management UI", "src/app/security/page.tsx", "passkey"],
-  ["legacy TOTP login endpoint is disabled", "src/app/api/auth/mfa/verify/route.ts", "status: 410"],
-  ["TOTP enrollment endpoint is disabled", "src/app/api/auth/security/mfa/enroll/route.ts", "status: 410"],
-  ["TOTP verification endpoint is disabled", "src/app/api/auth/security/mfa/verify/route.ts", "status: 410"],
-  ["TOTP recovery endpoint is disabled", "src/app/api/auth/security/mfa/recovery/route.ts", "status: 410"],
-  ["passkey login endpoint is disabled", "src/app/api/auth/passkeys/login/verify/route.ts", "status: 410"],
-  ["passkey registration endpoint is disabled", "src/app/api/auth/passkeys/register/verify/route.ts", "status: 410"],
-  ["passkey management endpoint is disabled", "src/app/api/auth/security/passkeys/route.ts", "status: 410"],
 ];
 
 const failures = [];
