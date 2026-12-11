@@ -9,6 +9,7 @@ const messaging = readFileSync(new URL("../database/migrations/006_customer_mess
 const security = readFileSync(new URL("../database/migrations/007_enterprise_security_foundation.sql", import.meta.url), "utf8");
 const passkeys = readFileSync(new URL("../database/migrations/008_webauthn_passkeys.sql", import.meta.url), "utf8");
 const features = readFileSync(new URL("../database/migrations/009_feature_controls.sql", import.meta.url), "utf8");
+const smsOtp = readFileSync(new URL("../database/migrations/011_sms_otp_login.sql", import.meta.url), "utf8");
 const checks = [
   ["initial schema", initial, [
     "UNIQUE (id, tenant_id)",
@@ -61,6 +62,7 @@ const checks = [
     "CREATE TABLE IF NOT EXISTS auth_rate_limits",
     "ADD COLUMN IF NOT EXISTS mfa_enabled boolean NOT NULL DEFAULT false",
   ]],
+  ["SMS OTP login", smsOtp, ["login_otp_challenges_active_idx", "consumed_at IS NULL"]],
   ["optional feature controls", features, [
     "CREATE TABLE IF NOT EXISTS tenant_feature_flags",
     "feature_key text NOT NULL",
