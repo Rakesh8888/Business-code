@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession, requireSameOrigin } from "@/lib/http";
+import { writeAudit } from "@/lib/audit";
 export const runtime = "nodejs";
 const money=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 export async function GET(request:NextRequest){
@@ -81,6 +82,7 @@ export async function POST(request:NextRequest){
     await tx`UPDATE products SET stock=stock-${item.qty},updated_at=now() WHERE id=${item.id} AND tenant_id=${session!.tenantId}`;
     await tx`INSERT INTO sale_items(tenant_id,sale_id,product_id,product_name,quantity,unit_price,tax_rate,tax_amount,line_total) VALUES(${session!.tenantId},${sale.id},${item.id},${item.name},${item.qty},${item.price},${item.rate},${item.tax},${item.total})`;
    }
+   await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "sale.created", entityType: "sale", entityId: String(sale.id), summary: `Created invoice ${sale.invoice_no} for ₹${grand.toFixed(2)}`, afterData: { invoiceNo: sale.invoice_no, items: prepared, subtotal, taxTotal, discount, grandTotal: grand, paidAmount, balanceDue: money(grand-paidAmount), paymentMethod, paymentStatus } });
    return {sale,items:prepared,subtotal,taxTotal,discount,grandTotal:grand,paidAmount,balanceDue:money(grand-paidAmount)};
   });
   return NextResponse.json(result,{status:201});
