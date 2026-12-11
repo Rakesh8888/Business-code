@@ -54,6 +54,8 @@ export default function SecurityPage() {
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [rotateCode, setRotateCode] = useState("");
   const [passwordNext, setPasswordNext] = useState("");
+  const [loginPhone, setLoginPhone] = useState("");
+  const [phonePassword, setPhonePassword] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [passkeys,setPasskeys]=useState<PasskeyItem[]>([]);
   const [passkeyPassword,setPasskeyPassword]=useState("");
@@ -169,6 +171,15 @@ export default function SecurityPage() {
     finally { setBusy(""); }
   }
 
+  async function updateLoginPhone() {
+    setBusy("phone"); setError(""); setNotice("");
+    try {
+      const result = await api<{message:string}>("/api/auth/security/phone", { method:"POST", body:JSON.stringify({ phone:loginPhone, currentPassword:phonePassword }) });
+      setNotice(result.message); setPhonePassword("");
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not update mobile number."); }
+    finally { setBusy(""); }
+  }
+
   async function revoke(sessionId: string) {
     setBusy(sessionId);
     setError("");
@@ -226,6 +237,15 @@ export default function SecurityPage() {
             <label>New password<input className="field" type="password" autoComplete="new-password" value={passwordNext} onChange={e=>setPasswordNext(e.target.value)}/></label>
             <p className="muted small">Use at least 12 characters, including uppercase, lowercase, a number and a symbol.</p>
             <button className="action" type="button" disabled={busy!==""||!currentPassword||!passwordNext} onClick={()=>void changePassword()}>{busy==="password"?"Updating…":"Verify and change password"}</button>
+          </div>
+        </section>
+        <section className="card" style={{padding:16,margin:"18px 0"}}>
+          <h2>Owner/Admin sign-in mobile</h2>
+          <p className="muted">Enter the number that should receive SMS login codes. Include country code, for example +919876543210.</p>
+          <div className="stack">
+            <label>Mobile number<input className="field" type="tel" value={loginPhone} onChange={e=>setLoginPhone(e.target.value.trim())} placeholder="+919876543210" autoComplete="tel"/></label>
+            <label>Current password<input className="field" type="password" value={phonePassword} onChange={e=>setPhonePassword(e.target.value)} autoComplete="current-password"/></label>
+            <button className="action" type="button" disabled={busy!==""||!loginPhone||!phonePassword} onClick={()=>void updateLoginPhone()}>{busy==="phone"?"Saving…":"Save mobile number"}</button>
           </div>
         </section>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
