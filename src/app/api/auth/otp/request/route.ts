@@ -24,8 +24,17 @@ export async function POST(request: NextRequest) {
     const apiKey = getServerEnv("TEXTBEE_API_KEY");
     const deviceId = getServerEnv("TEXTBEE_DEVICE_ID");
     if (!tenantId || !pepper || pepper.length < 32 || !apiKey) return NextResponse.json({ error: "SMS OTP is not configured yet. Contact the administrator." }, { status: 503 });
-    const scope = "otp_send:" + phoneHash(phone);
     const windowStart = new Date(Math.floor(Date.now() / 900000) * 900000);
+    const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const ipScope = "otp_send_ip:" + phoneHash(ip);
+    const ipLimit = await db().unsafe(
+      `INSERT INTO auth_rate_limits(scope_key,window_started_at,attempts,blocked_until,updated_at)
+       VALUES($1,$2,1,NULL,now())
+       ON CONFLICT(scope_key,window_started_at) DO UPDATE SET attempts=auth_rate_limits.attempts+1,
+       blocked_until=CASE WHEN auth_rate_limits.attempts+1>10 THEN now()+interval '15 minutes' ELSE auth_rate_limits.blocked_until END,
+       updated_at=now() RETURNING attempts,blocked_until`, [ipScope, windowStart]);
+    if (Number(ipLimit[0]?.attempts) > 10 || ipLimit[0]?.blocked_until) return NextResponse.json({ error: "Too many OTP requests from this network. Try again after 15 minutes." }, { status: 429 });
+    const scope = "otp_send:" + phoneHash(phone);
     const limit = await db().unsafe(
       `INSERT INTO auth_rate_limits(scope_key,window_started_at,attempts,blocked_until,updated_at)
        VALUES($1,$2,1,NULL,now())
