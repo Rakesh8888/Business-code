@@ -72,7 +72,7 @@ export async function currentSession(allowPasswordSetup = false) {
 
     const tokenHash = await sha256(token);
     const rows = await db().unsafe(
-      `SELECT s.id, s.last_seen_at, u.role, u.mfa_enabled
+      `SELECT s.id, s.last_seen_at, u.role
        FROM auth_sessions s
        JOIN users u ON u.id = s.user_id AND u.tenant_id = s.tenant_id
        WHERE s.id = $1 AND s.tenant_id = $2 AND s.user_id = $3
@@ -94,7 +94,6 @@ export async function currentSession(allowPasswordSetup = false) {
       tenantId: payload.tenantId,
       role,
       passwordSetupRequired,
-      mfaSetupRequired: ["owner", "admin"].includes(role) && rows[0].mfa_enabled !== true,
       sessionId: String(payload.jti),
     };
   } catch {
