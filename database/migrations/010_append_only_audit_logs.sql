@@ -1,7 +1,7 @@
 -- Append-only business audit trail. Apply to TEST database before deploying code.
 CREATE TABLE IF NOT EXISTS audit_logs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  tenant_id uuid NOT NULL,
   actor_user_id uuid,
   actor_role text NOT NULL,
   action text NOT NULL,
@@ -11,8 +11,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   before_data jsonb,
   after_data jsonb,
   user_agent text,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  FOREIGN KEY (actor_user_id, tenant_id) REFERENCES users(id, tenant_id) ON DELETE SET NULL (actor_user_id)
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS audit_logs_tenant_created_idx ON audit_logs(tenant_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS audit_logs_actor_created_idx ON audit_logs(tenant_id, actor_user_id, created_at DESC);
