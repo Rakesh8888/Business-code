@@ -34,20 +34,6 @@ export default function Home(){
  const total=useMemo(()=>lines.reduce((sum,l)=>sum+Number(l.product.selling_price)*l.quantity*(1+Number(l.product.tax_rate||0)/100),0),[lines]);
  const filtered=products.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())||p.sku.toLowerCase().includes(query.toLowerCase()));
 
- async function signInWithPasskey(){
-  setBusy(true);setError("");
-  try{
-   if(!window.PublicKeyCredential||!navigator.credentials?.get)throw new Error("This browser or device does not support passkeys.");
-   if(!email||!captchaToken)throw new Error("Enter your email and complete security verification first.");
-   const started=await api<{options:Omit<PublicKeyCredentialRequestOptions,"challenge"|"allowCredentials"> & {challenge:string;allowCredentials?:Array<Omit<PublicKeyCredentialDescriptor,"id"> & {id:string}>};userId:string}>("/api/auth/passkeys/login/options",{method:"POST",body:JSON.stringify({email,captchaToken})});
-   const publicKey={...started.options,challenge:fromB64url(started.options.challenge),allowCredentials:(started.options.allowCredentials||[]).map(x=>({...x,id:fromB64url(x.id)}))} as PublicKeyCredentialRequestOptions;
-   const credential=await navigator.credentials.get({publicKey});
-   if(!(credential instanceof PublicKeyCredential))throw new Error("Passkey sign-in was cancelled.");
-   const result=await api<{success:boolean;role?:string;mfaRequired?:boolean}>("/api/auth/passkeys/login/verify",{method:"POST",body:JSON.stringify({userId:started.userId,response:passkeyAuthPayload(credential)})});
-   if(result.success&&result.role){setUser({role:result.role});setNotice("");}
-  }catch(err){setError(err instanceof Error?err.message:"Passkey sign-in failed.");}
-  finally{setBusy(false);setCaptchaToken("");setCaptchaKey(k=>k+1);}
- }
  async function signIn(e:FormEvent){e.preventDefault();setError("");if(!email.trim()){setError("Enter your registered email address.");return;}if(password.length<10){setError("Password must contain at least 10 characters.");return;}if(!captchaToken){setError("Complete Cloudflare verification.");return;}setBusy(true);try{const d=await api<{success:boolean;role:string}>("/api/auth/login",{method:"POST",body:JSON.stringify({email,password,captchaToken})});setUser({role:d.role});setPassword("");}catch(e){setError(e instanceof Error?e.message:"Sign in failed");}finally{setBusy(false);setCaptchaToken("");setCaptchaKey(k=>k+1);}}
  async function requestMobileOtp(){setError("");if(!/^\+[1-9]\d{7,14}$/.test(mobile.trim())){setError("Enter mobile number with country code, e.g. +919876543210.");return;}if(!captchaToken){setError("Complete Cloudflare verification.");return;}setBusy(true);try{await api("/api/auth/otp/request",{method:"POST",body:JSON.stringify({phone:mobile.trim(),captchaToken})});setOtpSent(true);setNotice("If this number belongs to an active Owner/Admin account, an OTP has been sent.");}catch(e){setError(e instanceof Error?e.message:"Could not send OTP.");}finally{setBusy(false);setCaptchaToken("");setCaptchaKey(k=>k+1);}}
  async function verifyMobileOtp(e:FormEvent){e.preventDefault();setError("");setBusy(true);try{const d=await api<{success:boolean;role:string}>("/api/auth/otp/verify",{method:"POST",body:JSON.stringify({phone:mobile.trim(),code:otpCode})});setUser({role:d.role});setOtpSent(false);setOtpCode("");setNotice("");}catch(e){setError(e instanceof Error?e.message:"OTP verification failed.");}finally{setBusy(false);}}
