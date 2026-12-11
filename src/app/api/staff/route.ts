@@ -100,7 +100,7 @@ export async function PATCH(request: NextRequest) {
 
     const result = await db().begin(async tx => {
       const targetRows = await tx.unsafe(
-        "SELECT id, role, active FROM users WHERE id=$1 AND tenant_id=$2 FOR UPDATE",
+        "SELECT id, role, active, phone FROM users WHERE id=$1 AND tenant_id=$2 FOR UPDATE",
         [userId, session!.tenantId]
       );
       const target = targetRows[0];
@@ -108,6 +108,7 @@ export async function PATCH(request: NextRequest) {
       if (String(target.role) === "owner") return { kind: "protected" as const };
       if (session!.role === "admin" && String(target.role) === "admin") return { kind: "protected" as const };
       const nextRole = requestedRole ?? String(target.role);
+      if (nextRole === "admin" && !target.phone) return { kind: "phone_required" as const };
       const nextActive = active ?? (target.active === true);
       await tx.unsafe(
         "UPDATE users SET role=$1, active=$2, disabled_at=CASE WHEN $2 THEN NULL ELSE now() END WHERE id=$3 AND tenant_id=$4",
@@ -128,6 +129,7 @@ export async function PATCH(request: NextRequest) {
     });
     if (result.kind === "missing") return NextResponse.json({ error: "Staff account not found." }, { status: 404 });
     if (result.kind === "protected") return NextResponse.json({ error: "This account cannot be changed by your role." }, { status: 403 });
+    if (result.kind === "phone_required") return NextResponse.json({ error: "Add and verify a mobile number before assigning the Admin role." }, { status: 400 });
     return NextResponse.json({ success: true, staff: { id: userId, role: result.role, active: result.active } });
   } catch {
     return NextResponse.json({ error: "Could not update staff account." }, { status: 400 });
