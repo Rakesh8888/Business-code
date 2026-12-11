@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requireSession, requireSameOrigin } from "@/lib/http";
 import type { TransactionSql } from "postgres";
 import { requireFeature } from "@/lib/features";
+import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
 
@@ -89,6 +90,7 @@ export async function POST(request: NextRequest) {
         UPDATE sales SET payment_status = ${newDue === 0 ? "paid" : newPaid > 0 ? "partial" : "due"}
         WHERE id = ${saleId} AND tenant_id = ${session!.tenantId}
       `;
+      await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "payment.received", entityType: "sale", entityId: saleId, summary: `Received ₹${amount.toFixed(2)} by ${method}`, afterData: { paymentId: inserted[0].id, amount, method, paidAmount: newPaid, balanceDue: newDue } });
       return { payment: inserted[0], paidAmount: newPaid, balanceDue: newDue };
     });
     return NextResponse.json(result, { status: 201 });
