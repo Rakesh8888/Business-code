@@ -9,7 +9,7 @@ const checks = [
   ["Owner/Admin password login redirects to SMS OTP", "src/app/api/auth/login/route.ts", "Owner and Admin accounts must sign in with their registered mobile number and SMS OTP."],
   ["staff password login creates session", "src/app/api/auth/login/route.ts", "createSession(outcome.user"],
   ["password login lockout", "src/app/api/auth/login/route.ts", "password_locked_until"],
-  ["OTP request validates international phone", "src/app/api/auth/otp/request/route.ts", "phonePattern"],
+  ["OTP request validates international phone", "src/app/api/auth/otp/request/route.ts", "Enter mobile number with country code"],
   ["OTP generated with cryptographic random integer", "src/app/api/auth/otp/request/route.ts", "randomInt(0, 1000000)"],
   ["OTP is HMAC hashed", "src/app/api/auth/otp/request/route.ts", 'createHmac("sha256", pepper)'],
   ["OTP expires after five minutes", "src/app/api/auth/otp/request/route.ts", "interval '5 minutes'"],
@@ -41,6 +41,13 @@ const negativeChecks = [
   ["login screen has no passkey sign-in control", "src/app/page.tsx", "signInWithPasskey"],
   ["Security Center has no authenticator setup UI", "src/app/security/page.tsx", "authenticator"],
   ["Security Center has no passkey management UI", "src/app/security/page.tsx", "passkey"],
+  ["legacy TOTP login endpoint is disabled", "src/app/api/auth/mfa/verify/route.ts", "status: 410"],
+  ["TOTP enrollment endpoint is disabled", "src/app/api/auth/security/mfa/enroll/route.ts", "status: 410"],
+  ["TOTP verification endpoint is disabled", "src/app/api/auth/security/mfa/verify/route.ts", "status: 410"],
+  ["TOTP recovery endpoint is disabled", "src/app/api/auth/security/mfa/recovery/route.ts", "status: 410"],
+  ["passkey login endpoint is disabled", "src/app/api/auth/passkeys/login/verify/route.ts", "status: 410"],
+  ["passkey registration endpoint is disabled", "src/app/api/auth/passkeys/register/verify/route.ts", "status: 410"],
+  ["passkey management endpoint is disabled", "src/app/api/auth/security/passkeys/route.ts", "status: 410"],
 ];
 
 const failures = [];
