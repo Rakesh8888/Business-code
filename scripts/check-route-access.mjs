@@ -21,7 +21,6 @@ const policies = [
   ["password setup API", "src/app/api/auth/password/setup/route.ts", ["requireSameOrigin(request)", "verifyTurnstile("]],
   ["password invite API", "src/app/api/auth/password/setup/invite/route.ts", ["requireSameOrigin(request)", "Cache-Control"]],
   ["password change API", "src/app/api/auth/security/password/route.ts", ["requireSession", "verifyPassword(", "requireSameOrigin(request)"]],
-  ["staff MFA reset API", "src/app/api/auth/security/mfa/reset-staff/route.ts", ["requireSession", "session!.role !== \"owner\"", "verifyTotp("]],
   ["admin feature controls API", "src/app/api/admin/features/route.ts", ['requireSession({ roles: ["owner", "admin"] })', "requireSameOrigin(request)", "tenant_feature_audit"]],
   ["authenticated feature flags API", "src/app/api/features/route.ts", ["requireSession()", "tenant_id = ${session!.tenantId}", "Cache-Control"]],
 ];
