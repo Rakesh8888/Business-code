@@ -71,6 +71,8 @@ export async function POST(request: NextRequest) {
 
     const email = String(body.email ?? "").trim().toLowerCase();
     const fullName = String(body.fullName ?? "").trim().slice(0, 120);
+    const phone = String(body.phone ?? "").trim();
+    if (!/^\+[1-9]\d{7,14}$/.test(phone)) return NextResponse.json({ error: "Enter a valid owner mobile number with country code." }, { status: 400 });
     const suppliedSecret = typeof body.setupSecret === "string" ? body.setupSecret : "";
     const password = typeof body.password === "string" ? body.password : "";
     if (email !== expectedEmail || !fullName || !matches(suppliedSecret, expectedSetupSecret)) {
@@ -112,8 +114,8 @@ export async function POST(request: NextRequest) {
 
       failureStage = "database_owner_insert";
       const rows = await tx`
-        INSERT INTO users (tenant_id, email, full_name, password_hash, password_changed_at, role, active)
-        VALUES (${tenantId}, ${email}, ${fullName}, ${passwordHash}, now(), 'owner', true)
+        INSERT INTO users (tenant_id, email, full_name, phone, password_hash, password_changed_at, role, active)
+        VALUES (${tenantId}, ${email}, ${fullName}, ${phone}, ${passwordHash}, now(), 'owner', true)
         RETURNING id, tenant_id, role
       `;
       const user = { id: String(rows[0].id), tenantId: String(rows[0].tenant_id), role: String(rows[0].role) };
