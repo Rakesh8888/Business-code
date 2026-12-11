@@ -65,10 +65,12 @@ export async function POST(request: NextRequest) {
         return { kind: blocked ? "locked" as const : "invalid" as const };
       }
 
+      if (["owner", "admin"].includes(String(user.role))) return { kind: "otp_required" as const };
       await tx`UPDATE users SET password_failed_attempts = 0, password_locked_until = NULL WHERE id = ${user.id}`;
-      return { kind: "success" as const, user: { id: String(user.id), tenantId: String(user.tenant_id), role: String(user.role), mfaEnabled: user.mfa_enabled === true, mfaSetupRequired: ["owner", "admin"].includes(String(user.role)) && user.mfa_enabled !== true } };
+      return { kind: "success" as const, user: { id: String(user.id), tenantId: String(user.tenant_id), role: String(user.role), mfaEnabled: false, mfaSetupRequired: false } };
     });
 
+    if (outcome.kind === "otp_required") return NextResponse.json({ error: "Owner and Admin accounts must sign in with their registered mobile number and SMS OTP." }, { status: 403 });
     if (outcome.kind === "locked") return NextResponse.json({ error: "Too many incorrect login attempts. Try again after 15 minutes." }, { status: 429 });
     if (outcome.kind !== "success") return NextResponse.json({ error: "Email or password is incorrect, or the account is inactive." }, { status: 401 });
 
