@@ -39,11 +39,7 @@ export async function POST(request:NextRequest){
   try{await verifyPasskeyAuthentication({id:String(user.id),tenantId:String(user.tenant_id)},body.response as AuthenticationResponseJSON);}
   catch{await recordFailure(String(user.tenant_id),String(user.id),request);return NextResponse.json({error:"Passkey sign-in failed."},{status:401});}
   const identity={id:String(user.id),tenantId:String(user.tenant_id),role:String(user.role)};
-  if(["owner","admin"].includes(identity.role)){
-   if(user.mfa_enabled!==true)return NextResponse.json({error:"Authenticator setup is required for this account."},{status:403});
-   await setMfaChallenge(identity);
-   return NextResponse.json({success:false,mfaRequired:true},{status:202,headers:{"Cache-Control":"no-store, max-age=0"}});
-  }
+  if(["owner","admin"].includes(identity.role)) return NextResponse.json({error:"Owner and Admin accounts must use mobile SMS OTP sign-in."},{status:403});
   await createSession(identity,{userAgent:request.headers.get("user-agent"),deviceLabel:request.headers.get("user-agent")});
   return NextResponse.json({success:true,role:identity.role},{headers:{"Cache-Control":"no-store, max-age=0"}});
  }catch{return NextResponse.json({error:"Passkey sign-in failed. Try again."},{status:401,headers:{"Cache-Control":"no-store, max-age=0"}});}
