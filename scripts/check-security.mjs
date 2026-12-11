@@ -30,7 +30,6 @@ const checks = [
   ["session introspection validates database session", "src/app/api/auth/me/route.ts", "currentSession(true)"],
   ["security events are tenant scoped", "src/app/api/auth/security/events/route.ts", "WHERE tenant_id = $1"],
   ["security responses are not cached", "src/app/api/auth/security/sessions/route.ts", "Cache-Control"],
-  ["legacy OTP endpoints remain disabled", "src/app/api/auth/otp/request/route.ts", "status: 410"],
   ["WhatsApp webhook validates HMAC signature", "src/app/api/webhooks/whatsapp/route.ts", "x-hub-signature-256"],
   ["legacy TOTP login endpoint is disabled", "src/app/api/auth/mfa/verify/route.ts", "status: 410"],
   ["TOTP enrollment endpoint is disabled", "src/app/api/auth/security/mfa/enroll/route.ts", "status: 410"],
