@@ -74,15 +74,6 @@ export async function POST(request: NextRequest) {
     if (outcome.kind === "locked") return NextResponse.json({ error: "Too many incorrect login attempts. Try again after 15 minutes." }, { status: 429 });
     if (outcome.kind !== "success") return NextResponse.json({ error: "Email or password is incorrect, or the account is inactive." }, { status: 401 });
 
-    if (outcome.user.mfaEnabled) {
-      await setMfaChallenge(outcome.user);
-      await db().unsafe(
-        `INSERT INTO auth_security_events (tenant_id, user_id, event_type, outcome, user_agent, details)
-         VALUES ($1, $2, 'login.password', 'success', $3, $4::jsonb)`,
-        [outcome.user.tenantId, outcome.user.id, request.headers.get("user-agent") || "", JSON.stringify({ method: "password", mfaPending: true })]
-      );
-      return NextResponse.json({ success: false, mfaRequired: true }, { status: 202, headers: { "Cache-Control": "no-store, max-age=0" } });
-    }
     await createSession(outcome.user, { userAgent: request.headers.get("user-agent"), deviceLabel: request.headers.get("user-agent") });
     await db().unsafe(
       `INSERT INTO auth_security_events (tenant_id, user_id, event_type, outcome, user_agent, details)
