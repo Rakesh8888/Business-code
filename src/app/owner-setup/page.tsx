@@ -41,6 +41,7 @@ function EyeIcon({ visible }: { visible: boolean }) {
 export default function OwnerSetupPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("sivamultiservices143.erpbilling@gmail.com");
+  const [phone, setPhone] = useState("");
   const [setupSecret, setSetupSecret] = useState("");
   const [showSetupSecret, setShowSetupSecret] = useState(false);
   const [password, setPassword] = useState("");
@@ -63,7 +64,7 @@ export default function OwnerSetupPage() {
     if (!captchaToken) { setError("Complete the security verification."); return; }
     setBusy(true);
     try {
-      await api({ fullName, email, setupSecret, password, captchaToken });
+      await api({ fullName, email, phone, setupSecret, password, captchaToken });
       window.location.href = "/security";
     } catch (e) {
       setError(e instanceof Error ? e.message : "Owner setup failed.");
@@ -79,11 +80,12 @@ export default function OwnerSetupPage() {
     <form onSubmit={submit} className="stack">
       <label>Owner full name<input className="field" value={fullName} onChange={e=>setFullName(e.target.value)} maxLength={120} required disabled={busy}/></label>
       <label>Registered owner email<input className="field" type="email" value={email} onChange={e=>setEmail(e.target.value.trimStart())} required disabled={busy}/></label>
+      <label>Owner mobile number (with country code)<input className="field" type="tel" value={phone} onChange={e=>setPhone(e.target.value.trim())} placeholder="+919876543210" required disabled={busy}/></label>
       <label>Administrator setup key<div style={{display:"flex",gap:8,alignItems:"center"}}><input className="field" style={{flex:1,minWidth:0}} type={showSetupSecret?"text":"password"} value={setupSecret} onChange={e=>setSetupSecret(e.target.value)} minLength={32} maxLength={256} autoComplete="off" required disabled={busy}/><button type="button" className="secondary" onClick={()=>setShowSetupSecret(v=>!v)} aria-label={showSetupSecret?"Hide administrator setup key":"Show administrator setup key"} aria-pressed={showSetupSecret} title={showSetupSecret?"Hide setup key":"Show setup key"} disabled={busy} style={{width:44,minWidth:44,height:44,minHeight:44,padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><EyeIcon visible={showSetupSecret}/></button></div></label>
       <label>Create password (12–128 characters: uppercase, lowercase, number and symbol)<div style={{display:"flex",gap:8,alignItems:"center"}}><input className="field" style={{flex:1,minWidth:0}} type={showPassword?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required disabled={busy}/><button type="button" className="secondary" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?"Hide password":"Show password"} aria-pressed={showPassword} title={showPassword?"Hide password":"Show password"} disabled={busy} style={{width:44,minWidth:44,height:44,minHeight:44,padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><EyeIcon visible={showPassword}/></button></div></label>
       <label>Confirm password<div style={{display:"flex",gap:8,alignItems:"center"}}><input className="field" style={{flex:1,minWidth:0}} type={showConfirmPassword?"text":"password"} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} minLength={12} maxLength={128} autoComplete="new-password" required disabled={busy}/><button type="button" className="secondary" onClick={()=>setShowConfirmPassword(v=>!v)} aria-label={showConfirmPassword?"Hide confirm password":"Show confirm password"} aria-pressed={showConfirmPassword} title={showConfirmPassword?"Hide password":"Show password"} disabled={busy} style={{width:44,minWidth:44,height:44,minHeight:44,padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><EyeIcon visible={showConfirmPassword}/></button></div></label>
       <Turnstile key={captchaKey} resetKey={captchaKey} action="owner_setup" onVerify={setCaptchaToken}/>
-      <button className="action" disabled={busy||!captchaToken||!setupSecret||!fullName.trim()||!email||password.length<12||password!==confirmPassword}>{busy?"Creating account…":"Create Owner Account"}</button>
+      <button className="action" disabled={busy||!captchaToken||!setupSecret||!fullName.trim()||!email||!phone||password.length<12||password!==confirmPassword}>{busy?"Creating account…":"Create Owner Account"}</button>
     </form>
     {error&&<p className="error">{error}</p>}
     <p className="muted small">This is a one-time setup for the first Owner account. The administrator setup key and security verification are checked securely by the server. No invitation code is shown or copied manually.</p>
