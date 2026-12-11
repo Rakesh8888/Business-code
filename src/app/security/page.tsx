@@ -54,7 +54,7 @@ export default function SecurityPage() {
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [rotateCode, setRotateCode] = useState("");
   const [passwordNext, setPasswordNext] = useState("");
-  const [passwordTotp, setPasswordTotp] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [passkeys,setPasskeys]=useState<PasskeyItem[]>([]);
   const [passkeyPassword,setPasskeyPassword]=useState("");
 
@@ -160,10 +160,10 @@ export default function SecurityPage() {
     try {
       const result = await api<{message:string}>("/api/auth/security/password", {
         method: "POST",
-        body: JSON.stringify({ newPassword: passwordNext, totpCode: passwordTotp }),
+        body: JSON.stringify({ currentPassword, newPassword: passwordNext }),
       });
       setNotice(result.message);
-      setPasswordNext(""); setPasswordTotp("");
+      setCurrentPassword(""); setPasswordNext("");
       await refresh();
     } catch (err) { setError(err instanceof Error ? err.message : "Could not change password."); }
     finally { setBusy(""); }
@@ -218,28 +218,15 @@ export default function SecurityPage() {
         {error && <div className="alert" role="alert">{error}</div>}
         {notice && <div className="success" role="status">{notice}</div>}
         <p className="muted">Owner/Admin sign in uses mobile SMS OTP. Staff sign in uses email and password. Authenticator-app codes are not required.</p>
-        {mfa.enabled && <section className="card" style={{padding:16,margin:"18px 0"}}>
-          <h2>Rotate recovery codes</h2>
-          <p className="muted">Verify with your current authenticator. All previous recovery codes will stop working.</p>
-          <label>6-digit authenticator code<input className="field" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={rotateCode} onChange={e=>setRotateCode(e.target.value.replace(/\D/g,"").slice(0,6))}/></label>
-          <button className="secondary" type="button" disabled={busy!==""||rotateCode.length!==6} onClick={()=>void rotateRecoveryCodes()}>{busy==="recovery"?"Rotating…":"Generate new recovery codes"}</button>
-        </section>}
         <section className="card" style={{padding:16,margin:"18px 0"}}>
           <h2>Set a new password</h2>
-          <p className="muted">You do not need your old password. Confirm your identity with your authenticator app, then create a new password. Other devices will be signed out.</p>
-          {!mfa.enabled ? (
-            <div className="stack">
-              <p className="muted">Authenticator verification is not enabled yet. Set up MFA above before changing your password.</p>
-              <button className="secondary" type="button" onClick={()=>document.getElementById("authenticator-mfa")?.scrollIntoView({behavior:"smooth",block:"center"})}>Set up authenticator</button>
-            </div>
-          ) : (
-            <div className="stack">
-              <label>New password<input className="field" type="password" autoComplete="new-password" placeholder="Create a strong new password" value={passwordNext} onChange={e=>setPasswordNext(e.target.value)}/></label>
-              <p className="muted small">Use at least 12 characters, including uppercase, lowercase, a number and a symbol.</p>
-              <label>6-digit authenticator code<input className="field" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="Enter code from your authenticator app" value={passwordTotp} onChange={e=>setPasswordTotp(e.target.value.replace(/\D/g,"").slice(0,6))}/></label>
-              <button className="action" type="button" disabled={busy!==""||!passwordNext||passwordTotp.length!==6} onClick={()=>void changePassword()}>{busy==="password"?"Updating…":"Verify and set new password"}</button>
-            </div>
-          )}
+          <p className="muted">Confirm your current password to change it. Other devices will be signed out.</p>
+          <div className="stack">
+            <label>Current password<input className="field" type="password" autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)}/></label>
+            <label>New password<input className="field" type="password" autoComplete="new-password" value={passwordNext} onChange={e=>setPasswordNext(e.target.value)}/></label>
+            <p className="muted small">Use at least 12 characters, including uppercase, lowercase, a number and a symbol.</p>
+            <button className="action" type="button" disabled={busy!==""||!currentPassword||!passwordNext} onClick={()=>void changePassword()}>{busy==="password"?"Updating…":"Verify and change password"}</button>
+          </div>
         </section>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <h2>Active sessions</h2>
