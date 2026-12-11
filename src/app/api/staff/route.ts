@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requireSession, requireSameOrigin } from "@/lib/http";
 import { hashPassword } from "@/lib/password";
 import { requireFeature } from "@/lib/features";
+import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -58,6 +59,7 @@ export async function POST(request: NextRequest) {
         "INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome,details) VALUES ($1,$2,'staff.created','success',$3::jsonb)",
         [session!.tenantId, session!.userId, JSON.stringify({ staffUserId: rows[0].id, assignedRole: role })]
       );
+      await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "staff.created", entityType: "user", entityId: String(rows[0].id), summary: `Created ${role} account for ${fullName}`, afterData: { email, fullName, role, active: true } });
       return rows[0];
     });
     return NextResponse.json({ staff: created }, { status: 201 });
@@ -120,6 +122,7 @@ export async function PATCH(request: NextRequest) {
         "INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome,details) VALUES ($1,$2,'staff.updated','success',$3::jsonb)",
         [session!.tenantId, session!.userId, JSON.stringify({ staffUserId: userId, oldRole: String(target.role), newRole: nextRole, active: nextActive })]
       );
+      await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "staff.updated", entityType: "user", entityId: userId, summary: `Updated staff access: ${String(target.role)} → ${nextRole}; active: ${nextActive}`, beforeData: { role: String(target.role), active: target.active === true }, afterData: { role: nextRole, active: nextActive } });
       return { kind: "updated" as const, role: nextRole, active: nextActive };
     });
     if (result.kind === "missing") return NextResponse.json({ error: "Staff account not found." }, { status: 404 });
