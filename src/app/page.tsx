@@ -21,7 +21,7 @@ const money=(n:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency
 async function api<T>(url:string,init?:RequestInit):Promise<T>{const r=await fetch(url,{...init,headers:{"Content-Type":"application/json",...(init?.headers||{})},credentials:"same-origin"});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||"Request failed");return data as T;}
 export default function Home(){
  const [user,setUser]=useState<{role:string}|null>(null),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[showPassword,setShowPassword]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[captchaToken,setCaptchaToken]=useState(""),[captchaKey,setCaptchaKey]=useState(0);
- const [darkMode,setDarkMode]=useState(false),[mfaPending,setMfaPending]=useState(false),[mfaCode,setMfaCode]=useState("");
+ const [darkMode,setDarkMode]=useState(false);
  const [loginMode,setLoginMode]=useState<"staff"|"mobile">("mobile"),[mobile,setMobile]=useState(""),[otpSent,setOtpSent]=useState(false),[otpCode,setOtpCode]=useState("");
  useEffect(()=>{const saved=localStorage.getItem("siva-erp-theme");const dark=saved==="dark";setDarkMode(dark);document.documentElement.dataset.theme=dark?"dark":"light";},[]);
  useEffect(()=>{document.documentElement.dataset.theme=darkMode?"dark":"light";localStorage.setItem("siva-erp-theme",darkMode?"dark":"light");},[darkMode]);
@@ -52,8 +52,7 @@ export default function Home(){
    const credential=await navigator.credentials.get({publicKey});
    if(!(credential instanceof PublicKeyCredential))throw new Error("Passkey sign-in was cancelled.");
    const result=await api<{success:boolean;role?:string;mfaRequired?:boolean}>("/api/auth/passkeys/login/verify",{method:"POST",body:JSON.stringify({userId:started.userId,response:passkeyAuthPayload(credential)})});
-   if(result.mfaRequired){setMfaPending(true);setNotice("Passkey verified. Complete authenticator verification.");}
-   else if(result.success&&result.role){setUser({role:result.role});setNotice("");}
+   if(result.success&&result.role){setUser({role:result.role});setNotice("");}
   }catch(err){setError(err instanceof Error?err.message:"Passkey sign-in failed.");}
   finally{setBusy(false);setCaptchaToken("");setCaptchaKey(k=>k+1);}
  }
