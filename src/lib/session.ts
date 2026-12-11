@@ -2,6 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { getServerEnv } from "@/lib/server-env";
+import { writeAudit } from "@/lib/audit";
 
 const cookieName = "siva_erp_session";
 const sessionHours = 12;
@@ -37,6 +38,7 @@ export async function createSession(user: { id: string; tenantId: string; role: 
   await db().begin(async tx => {
     await tx`INSERT INTO auth_sessions (id, tenant_id, user_id, token_hash, expires_at, user_agent, device_label)
       VALUES (${sessionId}, ${user.tenantId}, ${user.id}, ${await sha256(token)}, ${expiresAt}, ${metadata.userAgent || null}, ${metadata.deviceLabel || null})`;
+    await writeAudit(tx, { tenantId: user.tenantId, actorUserId: user.id, actorRole: user.role, action: "auth.login", entityType: "session", entityId: sessionId, summary: "User signed in", afterData: { expiresAt: expiresAt.toISOString() }, userAgent: metadata.userAgent });
     await tx`WITH ranked AS (
       SELECT id, row_number() OVER (ORDER BY created_at DESC) AS position
       FROM auth_sessions
@@ -103,10 +105,10 @@ export async function currentSession(allowPasswordSetup = false) {
 export async function destroySession() {
   const session = await currentSession(true);
   if (session?.sessionId) {
-    await db().unsafe(
-      "UPDATE auth_sessions SET revoked_at = now(), revoke_reason = 'user_logout' WHERE id = $1 AND revoked_at IS NULL",
-      [session.sessionId]
-    );
+    await db().begin(async tx => {
+      await tx.unsafe("UPDATE auth_sessions SET revoked_at = now(), revoke_reason = 'user_logout' WHERE id = $1 AND revoked_at IS NULL", [session.sessionId]);
+      await writeAudit(tx, { tenantId: session.tenantId, actorUserId: session.userId, actorRole: session.role, action: "auth.logout", entityType: "session", entityId: session.sessionId, summary: "User signed out" });
+    });
   }
   const jar = await cookies();
   jar.set(cookieName, "", {
