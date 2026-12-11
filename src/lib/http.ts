@@ -28,15 +28,6 @@ type SessionOptions = {
 export async function requireSession(options: SessionOptions = {}) {
   const session = await currentSession(options.allowPasswordSetup === true);
   if (!session) return { session: null, response: NextResponse.json({ error: "Authentication required." }, { status: 401 }) };
-  if (session.mfaSetupRequired && !options.allowMfaSetup) {
-    return {
-      session: null,
-      response: NextResponse.json(
-        { error: "Owner/Admin MFA setup is required before using the ERP.", code: "MFA_SETUP_REQUIRED", redirectTo: "/security" },
-        { status: 403 }
-      ),
-    };
-  }
   if (options.roles && !options.roles.includes(session.role)) {
     return { session: null, response: NextResponse.json({ error: "Permission denied." }, { status: 403 }) };
   }
