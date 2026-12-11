@@ -217,24 +217,7 @@ export default function SecurityPage() {
         <p className="muted">Review signed-in devices and recent security activity. Revoking a session immediately blocks that device on its next request.</p>
         {error && <div className="alert" role="alert">{error}</div>}
         {notice && <div className="success" role="status">{notice}</div>}
-        <section className="card" style={{padding:16,margin:"18px 0"}}>
-          <h2 id="authenticator-mfa">Authenticator app</h2>
-          <p className="muted">{mfa.enabled?"Two-step sign-in is enabled for this account.":"Add an authenticator app for a second sign-in factor."} Recovery codes remaining: {mfa.recoveryCodesRemaining}</p>
-          {!mfa.enabled && !totpSecret && <button className="action" type="button" disabled={busy!==""} onClick={()=>void startMfa()}>{busy==="mfa"?"Preparing…":"Set up authenticator MFA"}</button>}
-          {totpSecret && <div className="stack">
-            <p>In Google Authenticator or Microsoft Authenticator, choose manual setup and enter this key:</p>
-            <code style={{display:"block",overflowWrap:"anywhere",padding:12,background:"var(--surface, #f3f4f6)"}}>{totpSecret}</code>
-            <button type="button" className="secondary" onClick={()=>void navigator.clipboard?.writeText(totpSecret)}>Copy secret</button>
-            <label>6-digit authenticator code<input className="field" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={totpCode} onChange={e=>setTotpCode(e.target.value.replace(/\D/g,"").slice(0,6))}/></label>
-            <button className="action" type="button" disabled={busy!==""||totpCode.length!==6} onClick={()=>void verifyMfa()}>{busy==="mfa"?"Verifying…":"Verify and enable MFA"}</button>
-          </div>}
-          {recoveryCodes.length>0 && <div className="stack">
-            <strong>One-time recovery codes — save now</strong>
-            <p className="muted small">Each code can be used once. They are not shown again.</p>
-            <code style={{display:"block",whiteSpace:"pre-wrap",padding:12,background:"var(--surface, #f3f4f6)"}}>{recoveryCodes.join("\n")}</code>
-            <button className="secondary" type="button" onClick={()=>void navigator.clipboard?.writeText(recoveryCodes.join("\n"))}>Copy recovery codes</button>
-          </div>}
-        </section>
+        <p className="muted">Owner/Admin sign in uses mobile SMS OTP. Staff sign in uses email and password. Authenticator-app codes are not required.</p>
         {mfa.enabled && <section className="card" style={{padding:16,margin:"18px 0"}}>
           <h2>Rotate recovery codes</h2>
           <p className="muted">Verify with your current authenticator. All previous recovery codes will stop working.</p>
