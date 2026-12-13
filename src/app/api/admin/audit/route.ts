@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 
 export const runtime = "nodejs";
 
-const allowedActions = new Set(["auth.login", "auth.logout", "sale.created", "payment.received"]);
+const allowedActions = new Set(["auth.login", "auth.logout", "sale.created", "payment.received", "sale.cancelled", "sale.refund_paid", "cash_shift.opened", "cash_shift.closed"]);
 const allowedRoles = new Set(["owner", "admin", "manager", "cashier"]);
 
 export async function GET(request: NextRequest) {
