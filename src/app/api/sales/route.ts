@@ -7,7 +7,7 @@ const money=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 export async function GET(request:NextRequest){
  const {session,response}=await requireSession();if(response)return response;
  const limit=Math.min(100,Math.max(1,Number(request.nextUrl.searchParams.get("limit")||50)));
- const rows=await db()`SELECT id,invoice_no,subtotal,tax_total,discount,grand_total,payment_method,payment_status,created_at FROM sales WHERE tenant_id=${session!.tenantId} ORDER BY created_at DESC LIMIT ${limit}`;
+ const rows=await db()`SELECT s.id,s.invoice_no,s.subtotal,s.tax_total,s.discount,s.grand_total,s.payment_method,s.payment_status,s.status,s.cancellation_reason,s.created_at, COALESCE(p.paid,0)::numeric(14,2) AS paid_amount, COALESCE(r.refunded,0)::numeric(14,2) AS refunded_amount FROM sales s LEFT JOIN (SELECT sale_id,tenant_id,SUM(amount) AS paid FROM sale_payments GROUP BY sale_id,tenant_id) p ON p.sale_id=s.id AND p.tenant_id=s.tenant_id LEFT JOIN (SELECT sale_id,tenant_id,SUM(amount) AS refunded FROM sale_refunds GROUP BY sale_id,tenant_id) r ON r.sale_id=s.id AND r.tenant_id=s.tenant_id WHERE s.tenant_id=${session!.tenantId} ORDER BY s.created_at DESC LIMIT ${limit}`;
  return NextResponse.json({sales:rows});
 }
 export async function POST(request:NextRequest){
