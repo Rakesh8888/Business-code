@@ -10,7 +10,14 @@ const security = readFileSync(new URL("../database/migrations/007_enterprise_sec
 const passkeys = readFileSync(new URL("../database/migrations/008_webauthn_passkeys.sql", import.meta.url), "utf8");
 const features = readFileSync(new URL("../database/migrations/009_feature_controls.sql", import.meta.url), "utf8");
 const smsOtp = readFileSync(new URL("../database/migrations/011_sms_otp_login.sql", import.meta.url), "utf8");
+const salesLifecycle = readFileSync(new URL("../database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql", import.meta.url), "utf8");
 const checks = [
+  ["sales lifecycle and cashier shifts", salesLifecycle, [
+    "ADD COLUMN IF NOT EXISTS status text",
+    "CREATE TABLE IF NOT EXISTS sale_refunds",
+    "CREATE TABLE IF NOT EXISTS cashier_shifts",
+    "cashier_one_open_shift_per_user_idx",
+  ]],
   ["initial schema", initial, [
     "UNIQUE (id, tenant_id)",
     "FOREIGN KEY (purchase_id, tenant_id) REFERENCES purchases(id, tenant_id) ON DELETE CASCADE",
