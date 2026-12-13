@@ -2,49 +2,45 @@
 
 Private source repository for Siva Billing ERP.
 
-## Current architecture
-- Next.js 15, React 19, TypeScript.
-- Cloudflare Workers deployment through OpenNext.
-- Neon PostgreSQL database through a Cloudflare Hyperdrive binding named `HYPERDRIVE`.
-- Tenant-scoped PostgreSQL schema.
-- Cloudflare Turnstile CAPTCHA.
-- WhatsApp OTP integration is prepared in source but requires an approved Meta WhatsApp Business sender/template and secret
+## Architecture
+- Next.js 15, React 19 and TypeScript.
+- Cloudflare Workers through OpenNext.
+- Neon PostgreSQL through the Cloudflare Hyperdrive binding `HYPERDRIVE`.
+- Tenant-scoped business records and Cloudflare Turnstile.
 
-## Implemented in source
-- Responsive billing interface.
-- Product, customer and supplier APIs.
-- Purchase entry and transactional stock increases.
-- Sales/billing with server-side price/tax calculation and transactional stock decreases.
-- Paid, partial and due sales.
-- Customer due ledger, payment receipts and payment history.
-- Expense entry and date-based sales summary.
-- WhatsApp OTP challenge schema and password lockout fields.
-- Restaurant POS schema foundation (tables, reservations, menu, orders, kitchen tickets, waiter calls and payment records).
-- Runtime Cloudflare environment variable/secret reads.
-- Turnstile runtime public-key configuration endpoint.
-- GitHub Actions schema, TypeScript and Cloudflare build checks.
+## Authentication implemented in the test branch
+- Owner/Admin: registered E.164 mobile number + SMS OTP through TextBee.
+- Cashier/Staff: email + password.
+- Google Authenticator/TOTP is not part of the intended login flow.
+- SMS OTP expires after 5 minutes; verification allows at most 3 incorrect attempts.
+- OTP hashes are HMAC-protected; sending is rate-limited by phone and IP.
+- Login uses a signed HttpOnly session cookie backed by database session records.
 
-## Test environment
-- Git branch: `cloudflare-migration-test`
-- Neon project: existing Free project `flat-wave-81453268`
-- Neon test branch: `siva-erp-test` (`br-still-flower-be1rf189`)
-- Cloudflare test Worker name configured in `wrangler.jsonc`: `siva-billing-erp-test`
-- Production branch `main` and production Worker are not part of this test setup.
+## Existing ERP source modules
+- Billing and sales, products, customers and suppliers.
+- Purchases and stock movements.
+- Partial payments, due ledger and payment history.
+- Expenses and date-range sales summary.
+- Staff administration and role controls.
+- Owner/Admin optional-module controls and feature-change history.
+- Read-only activity/audit history.
+- Restaurant POS database foundation; this is not a completed restaurant workflow.
 
-## Current verified boundary
-- Migrations 001–005 have been applied to the Neon `siva-erp-test` branch.
-- The test database contains the ERP tables and inherited Neon Auth tables.
-- The migration ordering issue for the sales composite unique index has been corrected in source.
-- The latest GitHub Actions run must pass after the source correction before code is considered build-verified.
-- No test Cloudflare Worker deployment or Hyperdrive binding has been completed.
-- No test tenant or owner account has been created.
-- Live database health, CAPTCHA, WhatsApp OTP delivery, billing workflows, restaurant workflows and cross-tenant isolation have not yet been end-to-end tested.
+## Test environment boundary
+- Private repository: `Rakesh8888/Business-code`.
+- Test branch: `cloudflare-migration-test`.
+- Test Neon branch: `siva-erp-test` (`br-still-flower-be1rf189`).
+- Test Worker: `siva-billing-erp-test`.
+- Production `main`, production database and production Worker must remain untouched until separately authorized.
 
-## Do not use for live transactions yet
-A successful schema/build check does not prove production readiness. Do not enter real customer or transaction data until the test Worker is deployed, health checks pass, owner login is verified, workflow tests are completed, and backups/security controls are checked.
+## Current known limitations
+- The Admin Dashboard page is a read-only overview of existing report, staff, module and audit APIs. It does not implement bill cancellation/refunds, cashier cash closing, or full session monitoring.
+- The existing Activity History page shows recorded audit events; it is not a substitute for unimplemented business workflows.
+- A successful GitHub Actions run verifies only the checks included in that run. It does not prove deployed Worker configuration, live database connectivity, SMS delivery, role behavior, or end-to-end billing.
+- Do not enter real customer or transaction data until the test environment passes the documented verification gates.
 
-## Safety
+## Secrets and privacy
 - Keep this repository private.
-- Never commit database URLs, API tokens, Turnstile secrets, OTP secrets, or customer data.
-- Keep all testing on `cloudflare-migration-test`, `siva-erp-test`, and the dedicated test Worker.
-- Do not merge the draft PR or change `main` without explicit approve
+- Never commit or paste API keys, database URLs, session secrets, OTP secrets, Turnstile secrets, SMS codes, or customer data.
+- Keep credentials in the appropriate Cloudflare Worker Secret bindings.
+- Do not expose customer or business data to third parties.
