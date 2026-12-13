@@ -141,6 +141,20 @@ export default function AdminDashboard() {
     </section>
 
     <section className="card">
+      <div className="audit-toolbar"><div><h2>Active Staff Sessions</h2><p className="muted small">Read-only view · Active sessions seen within the last 4 hours · Maximum 100</p></div></div>
+      {sessionsUnavailable ? <p className="muted">Active sessions could not be loaded.</p> : activeSessions.length === 0 ? <p className="muted">No active sessions found.</p> :
+        <div className="table-wrap"><table className="table"><thead><tr><th>Staff</th><th>Role</th><th>Device</th><th>Last activity</th><th>Session expires</th></tr></thead><tbody>
+          {activeSessions.map((item, index) => <tr key={item.userEmail + item.createdAt + index}>
+            <td>{item.userName || "User"}<div className="muted small">{item.userEmail || "No email"}</div></td>
+            <td>{item.role}</td>
+            <td>{/android/i.test(item.userAgent || "") ? "Android" : /iphone|ipad|ios/i.test(item.userAgent || "") ? "Apple" : /windows/i.test(item.userAgent || "") ? "Windows" : /macintosh|mac os/i.test(item.userAgent || "") ? "Mac" : item.userAgent ? "Other browser" : "Unknown"}</td>
+            <td>{new Date(item.lastSeenAt).toLocaleString("en-IN")}</td>
+            <td>{new Date(item.expiresAt).toLocaleString("en-IN")}</td>
+          </tr>)}
+        </tbody></table></div>}
+    </section>
+
+    <section className="card">
       <div className="audit-toolbar"><div><h2>Recent Activity</h2><p className="muted small">Latest 12 events. Full history is read-only.</p></div><Link className="secondary" href="/audit">View all</Link></div>
       {!events.length ? <p className="muted">No audit events available yet.</p> : <div className="audit-list">{events.map(event => <article className="audit-entry" key={event.id}><div className="audit-entry-main"><b>{event.summary}</b><div className="muted small">{event.actorName || event.actorEmail || event.actorRole} · {event.action}</div></div><time className="muted small">{new Date(event.createdAt).toLocaleString("en-IN")}</time></article>)}</div>}
     </section>
