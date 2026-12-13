@@ -36,17 +36,17 @@ export async function createSession(user: { id: string; tenantId: string; role: 
     .sign(secret());
 
   await db().begin(async tx => {
-    await tx\`INSERT INTO auth_sessions (id, tenant_id, user_id, token_hash, expires_at, user_agent, device_label)
-      VALUES (\${sessionId}, \${user.tenantId}, \${user.id}, \${await sha256(token)}, \${expiresAt}, \${metadata.userAgent || null}, \${metadata.deviceLabel || null})\`;
+    await tx`INSERT INTO auth_sessions (id, tenant_id, user_id, token_hash, expires_at, user_agent, device_label)
+      VALUES (${sessionId}, ${user.tenantId}, ${user.id}, ${await sha256(token)}, ${expiresAt}, ${metadata.userAgent || null}, ${metadata.deviceLabel || null})`;
     await writeAudit(tx, { tenantId: user.tenantId, actorUserId: user.id, actorRole: user.role, action: "auth.login", entityType: "session", entityId: sessionId, summary: "User signed in", afterData: { expiresAt: expiresAt.toISOString() }, userAgent: metadata.userAgent });
-    await tx\`WITH ranked AS (
+    await tx`WITH ranked AS (
       SELECT id, row_number() OVER (ORDER BY created_at DESC) AS position
       FROM auth_sessions
-      WHERE tenant_id = \${user.tenantId} AND user_id = \${user.id}
+      WHERE tenant_id = ${user.tenantId} AND user_id = ${user.id}
         AND revoked_at IS NULL AND expires_at > now()
     )
     UPDATE auth_sessions s SET revoked_at = now(), revoke_reason = 'session_limit'
-    FROM ranked r WHERE s.id = r.id AND r.position > \${maxActiveSessionsPerUser}\`;
+    FROM ranked r WHERE s.id = r.id AND r.position > ${maxActiveSessionsPerUser}`;
   });
 
   const jar = await cookies();
@@ -72,7 +72,7 @@ export async function currentSession(allowPasswordSetup = false, allowIdleExpire
 
     const tokenHash = await sha256(token);
     const rows = await db().unsafe(
-      \`SELECT s.id, s.last_seen_at, u.role
+      `SELECT s.id, s.last_seen_at, u.role
        FROM auth_sessions s
        JOIN users u ON u.id = s.user_id AND u.tenant_id = s.tenant_id
        WHERE s.id = $1 AND s.tenant_id = $2 AND s.user_id = $3
@@ -80,7 +80,7 @@ export async function currentSession(allowPasswordSetup = false, allowIdleExpire
          AND s.expires_at > now()
          AND ($5::boolean OR s.last_seen_at > now() - interval '4 hours')
          AND u.active = true AND u.disabled_at IS NULL
-       LIMIT 1\`,
+       LIMIT 1`,
       [String(payload.jti), payload.tenantId, payload.sub, tokenHash, allowIdleExpiredForLogout]
     );
     if (!rows[0]) return null;
