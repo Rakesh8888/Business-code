@@ -83,6 +83,10 @@ export default function AuditPage() {
             <option value="auth.logout">Logout</option>
             <option value="sale.created">Bills created</option>
             <option value="payment.received">Payments</option>
+            <option value="sale.cancelled">Bill cancellations</option>
+            <option value="sale.refund_paid">Refunds</option>
+            <option value="cash_shift.opened">Cash shifts opened</option>
+            <option value="cash_shift.closed">Cash shifts closed</option>
           </select>
         </div>
       </div>
