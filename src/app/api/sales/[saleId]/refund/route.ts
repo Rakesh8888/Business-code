@@ -28,6 +28,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sa
       if (!sale || sale.status !== "cancelled") throw new Error("Only a cancelled bill can be refunded.");
       const totals = await tx`SELECT COALESCE((SELECT SUM(amount) FROM sale_payments WHERE sale_id=${saleId} AND tenant_id=${session!.tenantId}),0)::numeric(14,2) AS paid, COALESCE((SELECT SUM(amount) FROM sale_refunds WHERE sale_id=${saleId} AND tenant_id=${session!.tenantId}),0)::numeric(14,2) AS refunded`;
       const remaining = Math.round((Number(totals[0].paid)-Number(totals[0].refunded))*100)/100;
+      if (method === "cash") {
+        const shift = await tx.unsafe("SELECT id FROM cashier_shifts WHERE tenant_id=$1 AND user_id=$2 AND status='open' LIMIT 1 FOR UPDATE", [session!.tenantId, session!.userId]);
+        if (!shift.length) throw new Error("Open your cashier shift before recording a cash refund.");
+      }
       if (amount > remaining) throw new Error("Refund cannot exceed the amount actually collected and not yet refunded.");
       const inserted = await tx`INSERT INTO sale_refunds(tenant_id,sale_id,amount,payment_method,reference_no,reason,created_by) VALUES(${session!.tenantId},${saleId},${amount},${method},${referenceNo},${reason},${session!.userId}) RETURNING id`;
       await writeAudit(tx, {
