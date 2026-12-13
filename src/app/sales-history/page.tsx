@@ -1,0 +1,23 @@
+"use client";
+import { useEffect, useState } from "react";
+
+type Sale = { id:string; invoice_no:string; grand_total:number|string; payment_status:string; status:string; cancellation_reason:string|null; created_at:string; paid_amount:number|string; refunded_amount:number|string };
+const money=(n:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n||0);
+async function api<T>(url:string,init?:RequestInit):Promise<T>{const r=await fetch(url,{...init,headers:{"Content-Type":"application/json",...(init?.headers||{})},credentials:"same-origin",cache:"no-store"});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Request failed");return d as T;}
+export default function SalesHistoryPage(){
+ const [sales,setSales]=useState<Sale[]>([]),[role,setRole]=useState(""),[busy,setBusy]=useState(""),[reason,setReason]=useState<Record<string,string>>({}),[refund,setRefund]=useState<Record<string,string>>({}),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ async function load(){const [s,u]=await Promise.all([api<{sales:Sale[]}>("/api/sales?limit=100"),api<{user:{role:string}|null}>("/api/auth/me")]);setSales(s.sales);setRole(u.user?.role||"");}
+ useEffect(()=>{load().catch(e=>setError(e.message));},[]);
+ async function cancel(id:string){setError("");setNotice("");setBusy(id);try{await api("/api/sales/"+id+"/cancel",{method:"POST",body:JSON.stringify({reason:reason[id]||""})});setNotice("Bill cancelled and stock restored. Any collected amount remains refundable until an Owner/Admin records the actual payout.");await load();}catch(e){setError(e instanceof Error?e.message:"Cancellation failed.");}finally{setBusy("");}}
+ async function payRefund(id:string,paid:number,refunded:number){setError("");setNotice("");const amount=Number(refund[id]);if(!Number.isFinite(amount)||amount<=0||amount>paid-refunded){setError("Enter a refund amount up to the remaining amount collected.");return;}setBusy(id);try{await api("/api/sales/"+id+"/refund",{method:"POST",body:JSON.stringify({amount,paymentMethod:"cash",reason:"Refund paid to customer"})});setNotice("Refund payment recorded in the audit history.");setRefund(v=>({...v,[id]:""}));await load();}catch(e){setError(e instanceof Error?e.message:"Refund failed.");}finally{setBusy("");}}
+ return <main className="shell"><header className="top"><div><div className="brand">Bill History & Cancellation</div><p className="muted">Cancelled bills remain in records. Stock restoration and refunds are audited.</p></div><div className="top-actions"><a className="secondary" href="/">← Dashboard</a></div></header>
+ {error&&<div className="alert" role="alert">{error}</div>}{notice&&<div className="success">{notice}</div>}
+ <section className="card"><div className="table-wrap"><table className="table"><thead><tr><th>Invoice</th><th>Date</th><th>Total</th><th>Collected</th><th>Refunded</th><th>Status</th><th>Action</th></tr></thead><tbody>
+ {sales.map(s=>{const paid=Number(s.paid_amount),refunded=Number(s.refunded_amount);return <tr key={s.id}><td><b>{s.invoice_no}</b></td><td>{new Date(s.created_at).toLocaleString("en-IN")}</td><td>{money(Number(s.grand_total))}</td><td>{money(paid)}</td><td>{money(refunded)}</td><td>{s.status==="cancelled"?"Cancelled":"Completed"}</td><td><div className="stack">
+ {s.status!=="cancelled"&&["owner","admin","manager"].includes(role)&&<><input className="field" placeholder="Required cancellation reason" value={reason[s.id]||""} onChange={e=>setReason(v=>({...v,[s.id]:e.target.value}))}/><button className="secondary" disabled={!!busy||!(reason[s.id]||"").trim()} onClick={()=>cancel(s.id)}>{busy===s.id?"Working…":"Cancel bill & restore stock"}</button></>}
+ {s.status==="cancelled"&&["owner","admin"].includes(role)&&paid>refunded&&<><input className="field" type="number" min="0.01" max={paid-refunded} step="0.01" placeholder={"Refund up to "+money(paid-refunded)} value={refund[s.id]||""} onChange={e=>setRefund(v=>({...v,[s.id]:e.target.value}))}/><button className="secondary" disabled={!!busy||!refund[s.id]} onClick={()=>payRefund(s.id,paid,refunded)}>{busy===s.id?"Working…":"Record cash refund"}</button></>}
+ {s.status==="cancelled"&&s.cancellation_reason&&<span className="muted small">{s.cancellation_reason}</span>}
+ </div></td></tr>;})}
+ {sales.length===0&&<tr><td colSpan={7}>No bills found.</td></tr>}
+ </tbody></table></div><p className="muted small">Refund record currently uses cash method in this screen. Only record it after cash has actually been returned. For UPI/bank/card refunds, the payment method/reference should be recorded after adding a dedicated UI.</p></section></main>;
+}
