@@ -22,6 +22,10 @@ const policies = [
   ["password invite API", "src/app/api/auth/password/setup/invite/route.ts", ["requireSameOrigin(request)", "Cache-Control"]],
   ["password change API", "src/app/api/auth/security/password/route.ts", ["requireSession", "verifyPassword(", "requireSameOrigin(request)"]],
   ["admin feature controls API", "src/app/api/admin/features/route.ts", ['requireSession({ roles: ["owner", "admin"] })', "requireSameOrigin(request)", "tenant_feature_audit"]],
+  ["sale cancellation API", "src/app/api/sales/[saleId]/cancel/route.ts", ['requireSession({ roles: ["owner", "admin", "manager"] })', "requireSameOrigin(request)", "stock = stock +"]],
+  ["sale refund API", "src/app/api/sales/[saleId]/refund/route.ts", ['requireSession({ roles: ["owner", "admin"] })', "requireSameOrigin(request)", "sale_refunds"]],
+  ["cashier shifts API", "src/app/api/cash-shifts/route.ts", ["requireSession()", "requireSameOrigin(request)", "cashier_shifts"]],
+  ["cashier shift close API", "src/app/api/cash-shifts/close/route.ts", ["requireSession()", "requireSameOrigin(request)", "expected_cash"]],
   ["admin active sessions API", "src/app/api/admin/sessions/route.ts", ['requireSession({ roles: ["owner", "admin"] })', "s.tenant_id = $1", "Cache-Control"]],
   ["authenticated feature flags API", "src/app/api/features/route.ts", ["requireSession()", "tenant_id = ${session!.tenantId}", "Cache-Control"]],
 ];
