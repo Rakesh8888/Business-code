@@ -47,17 +47,17 @@ export default function AdminDashboard() {
       }
       setUser(me.user);
       setAuthorized(true);
-      const [summary, audit, moduleData, sessionData] = await Promise.all([
+      const [summary, audit, moduleData] = await Promise.all([
         api<Report>(`/api/reports/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
         api<{ events: AuditEvent[] }>("/api/admin/audit?limit=12"),
-        api<{ features: Feature[] }>("/api/admin/features"),
-        api<{ sessions: ActiveSession[] }>("/api/admin/sessions")
+        api<{ features: Feature[] }>("/api/admin/features")
       ]);
+      const sessionData = await api<{ sessions: ActiveSession[] }>("/api/admin/sessions").catch(() => null);
       setReport(summary);
       setEvents(audit.events);
       setFeatures(moduleData.features);
-      setActiveSessions(sessionData.sessions);
-      setSessionsUnavailable(false);
+      setActiveSessions(sessionData?.sessions ?? []);
+      setSessionsUnavailable(sessionData === null);
       setStaffUnavailable(false);
       if (moduleData.features.some(item => item.key === "staff" && item.enabled)) {
         try {
