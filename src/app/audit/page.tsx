@@ -40,7 +40,7 @@ export default function AuditPage() {
     const params = new URLSearchParams({ limit: "200" });
     if (filter !== "all") params.set("action", filter);
     if (roleFilter !== "all") params.set("role", roleFilter);
-    fetch(\`/api/admin/audit?\${params.toString()}\`, { credentials: "same-origin", cache: "no-store" })
+    fetch(`/api/admin/audit?${params.toString()}`, { credentials: "same-origin", cache: "no-store" })
       .then(async response => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Could not load activity history.");
