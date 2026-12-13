@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
     FROM sales s
     LEFT JOIN customers c ON c.id = s.customer_id AND c.tenant_id = s.tenant_id
     LEFT JOIN sale_payments p ON p.sale_id = s.id AND p.tenant_id = s.tenant_id
-    WHERE s.tenant_id = ${session!.tenantId}
+    WHERE s.tenant_id = ${session!.tenantId} AND s.status = 'completed'
       AND (${customerId}::uuid IS NULL OR s.customer_id = ${customerId}::uuid)
     GROUP BY s.id, c.name
     HAVING s.grand_total - COALESCE(SUM(p.amount), 0) > 0
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
     FROM sale_payments p
     JOIN sales s ON s.id = p.sale_id AND s.tenant_id = p.tenant_id
     LEFT JOIN customers c ON c.id = s.customer_id AND c.tenant_id = s.tenant_id
-    WHERE p.tenant_id = ${session!.tenantId}
+    WHERE p.tenant_id = ${session!.tenantId} AND s.status = 'completed'
       AND (${customerId}::uuid IS NULL OR s.customer_id = ${customerId}::uuid)
     ORDER BY p.received_at DESC
     LIMIT 500
@@ -67,11 +67,11 @@ export async function POST(request: NextRequest) {
     }
     const result = await db().begin(async (tx: TransactionSql) => {
       const sales = await tx`
-        SELECT id, grand_total FROM sales
+        SELECT id, grand_total, status FROM sales
         WHERE id = ${saleId} AND tenant_id = ${session!.tenantId}
         FOR UPDATE
       `;
-      if (!sales[0]) throw new Error("Customer bill not found.");
+      if (!sales[0] || sales[0].status !== "completed") throw new Error("Only completed bills can receive payments.");
       const paidRows = await tx`
         SELECT COALESCE(SUM(amount), 0)::numeric(14,2) AS paid
         FROM sale_payments WHERE sale_id = ${saleId} AND tenant_id = ${session!.tenantId}
