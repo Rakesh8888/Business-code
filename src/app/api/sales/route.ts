@@ -60,6 +60,10 @@ export async function POST(request:NextRequest){
    const grand=money(subtotal+taxTotal-discount);
    const paidAmount=paymentStatus==="paid"?grand:paymentStatus==="partial"?Number(b.amountPaid||0):0;
    if(!Number.isFinite(paidAmount)||paidAmount<0||paidAmount>grand||(paymentStatus==="partial"&&(paidAmount<=0||paidAmount>=grand)))throw new Error("Enter a valid amount received for this bill.");
+   if(paidAmount>0&&paymentMethod==="cash"){
+    const shift=await tx.unsafe("SELECT id FROM cashier_shifts WHERE tenant_id=$1 AND user_id=$2 AND status='open' LIMIT 1 FOR UPDATE",[session!.tenantId,session!.userId]);
+    if(!shift.length)throw new Error("Open your cashier shift before accepting cash payments.");
+   }
    const invoice="SIVA-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,8).toUpperCase();
    const saleRows=await tx`INSERT INTO sales(tenant_id,invoice_no,customer_id,subtotal,tax_total,discount,grand_total,payment_method,payment_status,notes,created_by) VALUES(${session!.tenantId},${invoice},${resolvedCustomerId},${subtotal},${taxTotal},${discount},${grand},${paymentMethod},${paymentStatus},${b.notes||null},${session!.userId}) RETURNING id,invoice_no,grand_total,created_at`;
    const sale=saleRows[0];
