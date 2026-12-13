@@ -38,7 +38,7 @@ Never share or commit secret values. Verify only whether expected binding names 
 - Do not use TOTP/Google Authenticator or a hard-coded OTP.
 
 ## Database and release verification
-The previous setup notes recorded migrations 001–005 as applied, but that is not sufficient to assume later migrations are present. Verify the complete migration state on the test database before testing dependent features, including audit and optional-module migrations.
+The previous setup notes recorded migrations 001–005 as applied, but that is not sufficient to assume later migrations are present. Verify the complete migration state on the test database before testing dependent features, including audit, optional-module and sales-lifecycle migrations 001–012.
 
 Required gates:
 1. Confirm current Test branch commit and GitHub Actions status.
@@ -51,11 +51,12 @@ Required gates:
 8. Test role permissions and tenant isolation.
 9. Test product, purchase, billing, stock, partial-payment, due-ledger, expense and report workflows.
 10. Test Admin Dashboard, feature controls and activity history.
-11. Verify backup and restore.
+11. Apply migration 012 to the TEST database, then test bill cancellation, stock restoration, Owner/Admin refund recording, cashier shift opening/closing and variance calculation.
+12. Verify backup and restore.
 
 ## Known limitations to track
 - Admin Dashboard is a read-only overview using existing report, staff, feature and audit APIs.
-- Bill cancellation/refund, cashier cash closing and full staff session monitoring still require implementation and tests.
+- Bill cancellation/refund and cashier cash closing are implemented in the Test branch but require migration 012 and runtime tests. Active session monitoring is read-only and approximate; it is not remote session termination.
 - Restaurant POS currently has a database foundation; do not treat the full restaurant workflow as complete.
 - A successful GitHub Actions run is not proof of live SMS delivery, database connectivity, deployed Worker behavior, or end-to-end acceptance.
 
