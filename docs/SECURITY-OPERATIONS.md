@@ -58,7 +58,7 @@ Never read, print, log, or copy the value of a Secret to verify its presence. Ve
 - Feature controls can enable/disable optional modules; core billing, products, authentication, security and audit are protected.
 - Feature changes are written to tenant-scoped feature audit history.
 - Activity history is read-only and depends on the audit migrations being applied.
-- Do not claim bill cancellation/refund, cashier cash closing, or full session monitoring is available until those workflows exist and have passed tests.
+- Bill cancellation and cashier cash closing are implemented in the Test branch but are not production-ready until migration 012 and runtime tests pass. Active session monitoring is read-only and approximate; it does not remotely terminate sessions.
 
 ## Required test gates before release
 1. Verify TEST Worker binding names and binding types without reading Secret values.
@@ -71,6 +71,7 @@ Never read, print, log, or copy the value of a Secret to verify its presence. Ve
 8. Test tenant isolation between two test tenants.
 9. Test billing, stock, partial payments, dues, expenses and reports.
 10. Test Admin Dashboard, feature controls and audit history.
-11. Test backup and restore before any production release.
+11. Apply migration 012 only to the isolated TEST database; test cancellation stock restoration, Owner/Admin refund recording, cashier shift reconciliation and audit events.
+12. Test backup and restore before any production release.
 
 A passing build or source assertion is not an end-to-end security test. Do not merge or deploy to production until the required test gates are complete and the owner explicitly authorizes the release.
