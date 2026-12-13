@@ -5,9 +5,20 @@ ALTER TABLE sales
     CHECK (status IN ('completed','cancelled')),
   ADD COLUMN IF NOT EXISTS cancelled_at timestamptz,
   ADD COLUMN IF NOT EXISTS cancelled_by uuid,
-  ADD COLUMN IF NOT EXISTS cancellation_reason text,
-  ADD CONSTRAINT sales_cancelled_by_tenant_fk
-    FOREIGN KEY (cancelled_by, tenant_id) REFERENCES users(id, tenant_id);
+  ADD COLUMN IF NOT EXISTS cancellation_reason text;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'sales_cancelled_by_tenant_fk'
+      AND conrelid = 'sales'::regclass
+  ) THEN
+    ALTER TABLE sales
+      ADD CONSTRAINT sales_cancelled_by_tenant_fk
+      FOREIGN KEY (cancelled_by, tenant_id) REFERENCES users(id, tenant_id);
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS sale_refunds (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
