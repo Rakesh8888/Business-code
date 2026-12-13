@@ -72,6 +72,10 @@ export async function POST(request: NextRequest) {
         FOR UPDATE
       `;
       if (!sales[0] || sales[0].status !== "completed") throw new Error("Only completed bills can receive payments.");
+      if (method === "cash") {
+        const shift = await tx.unsafe("SELECT id FROM cashier_shifts WHERE tenant_id=$1 AND user_id=$2 AND status='open' LIMIT 1 FOR UPDATE", [session!.tenantId, session!.userId]);
+        if (!shift.length) throw new Error("Open your cashier shift before accepting cash payments.");
+      }
       const paidRows = await tx`
         SELECT COALESCE(SUM(amount), 0)::numeric(14,2) AS paid
         FROM sale_payments WHERE sale_id = ${saleId} AND tenant_id = ${session!.tenantId}
