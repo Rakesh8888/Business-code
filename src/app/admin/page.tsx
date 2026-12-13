@@ -159,6 +159,6 @@ export default function AdminDashboard() {
       {!events.length ? <p className="muted">No audit events available yet.</p> : <div className="audit-list">{events.map(event => <article className="audit-entry" key={event.id}><div className="audit-entry-main"><b>{event.summary}</b><div className="muted small">{event.actorName || event.actorEmail || event.actorRole} · {event.action}</div></div><time className="muted small">{new Date(event.createdAt).toLocaleString("en-IN")}</time></article>)}</div>}
     </section>
 
-    <p className="muted small">Admin dashboard is read-only. Bill cancellation/refund and cashier cash closing are not represented as available until their workflows and audit events are implemented and tested. Session monitoring is read-only and approximate.</p>
+    <p className="muted small">Admin dashboard is read-only. Bill cancellation/refund and cashier cash closing are implemented in the Test branch; migration 012 and live workflow tests are still required. Session monitoring is read-only and approximate.</p>
   </main>;
 }
