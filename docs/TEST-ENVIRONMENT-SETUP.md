@@ -1,53 +1,62 @@
-# SIVA ERP — isolated test environment
+# SIVA ERP — Isolated Test Environment
 
-This guide describes the existing isolated test resources. It does not instruct you to create another Neon project or database.
+This guide uses the existing test resources only. Do not create another database or use production resources.
 
 ## Existing test resources
-- GitHub repository: private `Rakesh8888/Business-code`
+- Private GitHub repository: `Rakesh8888/Business-code`
 - Test branch: `cloudflare-migration-test`
-- Neon project: `flat-wave-81453268` (Free plan)
-- Neon branch: `siva-erp-test` (`br-still-flower-be1rf189`)
+- Neon project: `flat-wave-81453268`
+- Neon test branch: `siva-erp-test` (`br-still-flower-be1rf189`)
 - Database: `neondb`
-- Cloudflare test Worker name: `siva-billing-erp-test`
+- Cloudflare test Worker: `siva-billing-erp-test`
 
-Do not use the production Worker or production database for these tests.
+Production `main`, production Neon data and production Worker are out of scope.
 
-## Database status
-Migrations 001–005 have been applied successfully to the existing `siva-erp-test` branch. The branch contains inherited Neon Auth system tables plus the ERP tables in the `public` schema.
-
-The source migration order has been corrected so the composite unique index on `sales(id, tenant_id)` is created in migration 001 before dependent `sale_items` foreign keys. Migration 002 no longer creates that index a second time.
-
-## Cloudflare test Worker configuration
-The Worker configuration file is `wrangler.jsonc`; it names the test Worker `siva-billing-erp-test`.
-
+## Worker bindings and configuration
 Required:
-- Hyperdrive binding named exactly `HYPERDRIVE`, connected only to the Neon `siva-erp-test` branch.
-- Worker variable `DEFAULT_TENANT_ID`: UUID for the test tenant.
-- Worker secret `SESSION_SECRET`: strong random secret.
-- Worker secret `OTP_HASH_SECRET`: separate strong random secret.
-- Worker secret `TURNSTILE_SECRET_KEY`: matching the Turnstile Site Key configured for the test host.
-- Worker variable `NEXT_PUBLIC_TURNSTILE_SITE_KEY`: public Turnstile site key.
+- `HYPERDRIVE`: Hyperdrive binding to the isolated test Neon branch only.
+- `DEFAULT_TENANT_ID`: test tenant UUID.
+- `SESSION_SECRET`: Cloudflare Worker Secret, at least 32 random characters.
+- `SECURITY_ENCRYPTION_KEY`: separate Cloudflare Worker Secret, at least 32 random characters.
+- `TEXTBEE_API_KEY`: Cloudflare Worker Secret, not a plain-text variable.
+- `TURNSTILE_SECRET_KEY`: Cloudflare Worker Secret.
 
-WhatsApp OTP remains inactive until a Meta WhatsApp Business sender, approved Authentication template, and the required provider credentials are configured. Do not substitute a fixed OTP in a deployed environment.
+TextBee optional configuration:
+- `TEXTBEE_DEVICE_ID`: Worker variable if the TextBee device ID is required.
+- `TEXTBEE_BASE_URL`: optional Worker variable; source default is `https://api.textbee.dev/api/v1`.
 
-Never paste secret values into chat, GitHub files, issues, or logs.
+Public configuration:
+- `NEXT_PUBLIC_TURNSTILE_SITE_KEY`: public Turnstile site key for the test hostname.
 
-## Verification gates
-1. GitHub Actions schema check, TypeScript check and Cloudflare build pass on the corrected commit.
-2. Test Worker is deployed with the test Hyperdrive binding.
-3. `/api/health` returns HTTP 200 with database connected.
-4. A test tenant and owner account are created in the test database.
-5. Login, CAPTCHA rejection, OTP expiry/replay/attempt limits, logout and session expiry are tested.
-6. Tenant A cannot read or change Tenant B's customers, products, sales, payments, expenses, reports or restaurant data.
-7. Purchase → stock → sale → partial payment → due ledger → expense → report is tested end to end.
-8. Restaurant booking, reservation overlap, order, kitchen ticket and table-session flows are tested separately.
-9. Security, backup and restore checks are completed before any production rollout.
+Never share or commit secret values. Verify only whether expected binding names exist and whether sensitive bindings are Secret type. Do not display Secret values.
 
-## Known blockers
-- The Cloudflare test Worker has not yet been created/deployed.
-- Hyperdrive has not yet been bound to the test Worker.
-- A test tenant and owner account have not yet been created.
-- The app has not yet been tested against the live test Worker.
-- WhatsApp OTP cannot be verified until Meta Business credentials/template are available.
+## Current authentication behavior
+- Owner/Admin login: registered E.164 mobile number and SMS OTP via TextBee.
+- Cashier/Staff login: email and password.
+- Turnstile is required for OTP requests and Staff password login.
+- OTP expires after five minutes; three incorrect attempts are allowed.
+- Do not use TOTP/Google Authenticator or a hard-coded OTP.
 
-A passing GitHub Actions build validates source compilation and schema guards only. It does not prove live database connectivity, CAPTCHA, OTP delivery or real billing workflows.
+## Database and release verification
+The previous setup notes recorded migrations 001–005 as applied, but that is not sufficient to assume later migrations are present. Verify the complete migration state on the test database before testing dependent features, including audit and optional-module migrations.
+
+Required gates:
+1. Confirm current Test branch commit and GitHub Actions status.
+2. Verify test Worker bindings by name/type only.
+3. Verify Hyperdrive is connected only to the test Neon branch.
+4. Verify all required migrations are applied to the test database.
+5. Check `/api/health` for database connectivity.
+6. Test Owner/Admin SMS OTP only after the account owner explicitly authorizes a real SMS send.
+7. Test Staff email/password login, logout and session expiry.
+8. Test role permissions and tenant isolation.
+9. Test product, purchase, billing, stock, partial-payment, due-ledger, expense and report workflows.
+10. Test Admin Dashboard, feature controls and activity history.
+11. Verify backup and restore.
+
+## Known limitations to track
+- Admin Dashboard is a read-only overview using existing report, staff, feature and audit APIs.
+- Bill cancellation/refund, cashier cash closing and full staff session monitoring still require implementation and tests.
+- Restaurant POS currently has a database foundation; do not treat the full restaurant workflow as complete.
+- A successful GitHub Actions run is not proof of live SMS delivery, database connectivity, deployed Worker behavior, or end-to-end acceptance.
+
+Do not merge the draft pull request, update `main`, change production secrets, run database migrations, or deploy the Worker without separate explicit authorization.
