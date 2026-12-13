@@ -1,92 +1,76 @@
-# Siva Billing ERP Security Operations
+# Siva Billing ERP — Security Operations
 
-## Environment secrets
-Configure secrets only in the TEST Cloudflare Worker secret store. Never commit values or paste them into chat.
+## Authentication policy
+- Owner/Admin: registered mobile number in E.164 format plus SMS OTP via TextBee.
+- Cashier/Staff: email plus password.
+- Do not use Google Authenticator, TOTP enrollment, recovery codes, or passkey flows as a prerequisite for ERP login.
+- Owner/Admin password login is rejected; their login flow uses the registered mobile number and SMS OTP.
+- Turnstile verification is required when requesting an OTP and for staff email/password login.
 
-- `SESSION_SECRET`: cryptographically random value, at least 32 characters.
-- `SECURITY_ENCRYPTION_KEY`: independent cryptographically random value, at least 32 characters. Keep a protected offline backup; losing it makes encrypted TOTP seeds unreadable.
-- `OWNER_EMAIL`: exact initial Owner email.
-- `OWNER_SETUP_TOKEN`: independent random setup key, at least 32 characters.
-- `DEFAULT_TENANT_ID`: test tenant UUID.
-- `PASSKEY_RP_ID`: exact relying-party domain (use the exact test Worker hostname `siva-billing-erp-test.sivaramtotti.workers.dev` (not the parent `workers.dev` domain)).
-- `PASSKEY_ORIGIN`: exact HTTPS origin of the test Worker, with no trailing slash (use the exact test Worker origin `https://siva-billing-erp-test.sivaramtotti.workers.dev`).
-- Cloudflare Turnstile site/secret keys: configure for the test hostname.
+## Test Worker configuration
+Configure only the isolated TEST Worker. Never paste secret values into chat, GitHub, logs, or support messages.
 
-## Owner first sign-in
-1. Generate the one-time invitation from the owner setup screen using the configured setup key and Turnstile.
-2. Complete Owner account setup before the 30-minute invitation expires.
-3. Sign in and enroll Google Authenticator or Microsoft Authenticator.
-4. Save all one-time recovery codes offline; they are displayed only once.
-5. Confirm that the Security Center reports MFA enabled before normal ERP use.
+Required runtime values:
+- `DEFAULT_TENANT_ID`: UUID for the isolated test tenant.
+- `SESSION_SECRET`: random secret of at least 32 characters.
+- `SECURITY_ENCRYPTION_KEY`: independent random secret of at least 32 characters; used as the HMAC key for OTP hashes in the current SMS flow.
+- `TEXTBEE_API_KEY`: Cloudflare Worker Secret, never plain text.
+- `TURNSTILE_SECRET_KEY`: Cloudflare Worker Secret matching the test hostname's Turnstile widget.
 
-## Operational controls implemented
-- Database-backed revocable sessions with 12-hour absolute expiry and 4-hour idle timeout.
-- Maximum 10 active sessions per account; oldest sessions are revoked when the limit is exceeded.
-- Owner and Admin MFA are mandatory before ERP API access.
-- TOTP secrets are encrypted with AES-256-GCM; recovery codes are stored as keyed hashes and consumed once.
-- Login and MFA failures are rate-limited/locked; Turnstile is required at login and owner setup.
-- Same-origin checks protect login, logout, MFA verification, owner setup, and mutating ERP APIs.
-- Staff creation, role changes, access deactivation, MFA and session activity are audited.
-- Password/MFA failures and lockouts appear in the Security Center event history. This is an in-app audit trail, not an external push alert.
-- Staff deactivation or role changes revoke that staff member's sessions.
-- Sensitive authentication and recovery responses use no-store caching headers.
-- Browser security headers include HSTS, frame denial, MIME sniffing protection and cross-origin isolation.
-- API access policy markers are checked by `npm run check:routes` during CI.
-- WebAuthn registration/authentication use single-use, five-minute database challenges; verification enforces the configured origin, RP ID, and user verification. Passkey login verification is rate-limited per account and failures are written to the security event log.
-- Passkey credentials store public keys only; private keys and biometrics remain with the authenticator. Users can register and revoke their own passkeys in Security Center. Registration requires the current account password again.
-- `npm run smoke:security` performs read-only unauthenticated GET checks against an explicitly supplied test Worker URL.
+TextBee configuration:
+- `TEXTBEE_DEVICE_ID`: Worker variable for the authorized TextBee device ID, if required by the gateway account.
+- `TEXTBEE_BASE_URL`: optional Worker variable; defaults in source to `https://api.textbee.dev/api/v1`.
+- The source sends SMS to TextBee's `/gateway/send-sms` endpoint. A successful provider HTTP response means accepted by the gateway, not proof of handset delivery.
+- Do not send a real test SMS until the account owner explicitly authorizes the test because provider usage may incur cost.
 
-## Role access matrix
+Public build-time configuration:
+- `NEXT_PUBLIC_TURNSTILE_SITE_KEY`: public Turnstile site key for the test hostname. This is not a secret.
+- `HYPERDRIVE`: binding connected only to the isolated test Neon branch.
 
-| API area | Owner | Admin | Manager | Cashier |
-|---|---|---|---|---|
-| Sales and customer lookup/create | Yes | Yes | Yes | Yes |
-| Collect payments | Yes | Yes | Yes | Yes |
-| Apply invoice discounts | Yes | Yes | Yes | No |
-| View/manage products | Yes | Yes | Yes | View |
-| Delete products | Yes | Yes | No | No |
-| Purchases and suppliers | Yes | Yes | Yes | No |
-| Expenses and reports | Yes | Yes | Yes | No |
-| Staff administration | Yes | Yes, restricted | No | No |
-| Security events | Tenant-wide | Tenant-wide | Own events | Own events |
-| Session management | Own sessions | Own sessions | Own sessions | Own sessions |
+Never read, print, log, or copy the value of a Secret to verify its presence. Verify only its binding name and type.
 
-Staff administration restrictions: Admin cannot create another Admin or change an Admin account; only Owner can assign the Admin role. Owner accounts are protected from staff role/deactivation changes.
+## OTP controls in source
+- OTP is six digits and expires after five minutes.
+- OTP is stored as an HMAC hash, not as the plaintext code.
+- A maximum of three incorrect verification attempts is allowed.
+- OTP sending is rate-limited by phone number and source IP.
+- A newly requested OTP consumes previous active challenges for the same tenant and phone.
+- Verification consumes the challenge under a database row lock.
+- Do not bypass these controls or introduce a fixed OTP.
 
-All business reads and writes must be tenant-scoped. This matrix reflects current source controls; CI's route guard checks for expected source markers, not every runtime permission outcome.
+## Session controls in source
+- Session cookie is HttpOnly and SameSite=Lax; production cookies are Secure.
+- Session token is signed using `SESSION_SECRET`.
+- Sessions are stored in the database and can be revoked.
+- Absolute session expiry is 12 hours; idle expiry is four hours.
+- Maximum ten active sessions per user; excess older sessions are revoked.
+- Sign-in and sign-out events are written to the application audit log.
 
-## Password and recovery maintenance
-- Signed-in users can change their password after verifying the current password; MFA-enabled accounts must also provide a current TOTP code.
-- Password changes revoke all other active sessions and create a security audit event.
-- MFA-enabled users can rotate recovery codes only after a valid current TOTP code; all prior codes are invalidated and other sessions are revoked.
-- Recovery-code rotation attempts are rate-limited. Store newly displayed codes offline; they are not retrievable later.
+## Role access policy
+- Owner/Admin can access Admin APIs, feature controls and tenant activity history.
+- Manager and Cashier access is restricted by API-level role checks.
+- Staff administration is Owner/Admin only; only Owner may assign the Admin role.
+- Owner account cannot be deactivated or demoted through staff administration.
+- All business queries must remain tenant-scoped.
+- UI hiding is not authorization: every sensitive API must enforce its own role and tenant checks.
 
-## Recovery and incident response
-- If a staff account is compromised, deactivate it from the staff administration flow; its sessions are revoked.
-- If a device is lost, use Security Center to revoke that session or all other sessions.
-- If Owner access is lost, do not use an email-only or public recovery bypass. Use the controlled Owner recovery procedure below.
-- Keep encrypted database backups and test restores on a separate test branch.
-- Rotate secrets only with a planned migration and recovery window. Do not delete the old encryption key until encrypted data has been re-encrypted and verified.
+## Admin and audit boundaries
+- Feature controls can enable/disable optional modules; core billing, products, authentication, security and audit are protected.
+- Feature changes are written to tenant-scoped feature audit history.
+- Activity history is read-only and depends on the audit migrations being applied.
+- Do not claim bill cancellation/refund, cashier cash closing, or full session monitoring is available until those workflows exist and have passed tests.
 
-### Owner account recovery — controlled offline procedure
-This is a documented, controlled DBA procedure, not an in-app self-service feature.
-1. Require two-person approval from the business owner/authorized directors and verify identity using records independent of the locked-out email account or phone.
-2. Record the incident ID, reason, approvers, date/time, and the identity evidence checked. Do not accept a support chat, email request, or caller ID alone.
-3. Take and verify a protected database backup before any change. Restrict the operation to the TEST database until the process has been rehearsed and approved for production.
-4. A separately authorized database administrator may perform a one-time, reviewed recovery transaction: invalidate all Owner sessions, delete unused recovery codes, revoke all passkeys, clear the encrypted TOTP seed and enrollment flag, and write a security event identifying the approvers and incident. Never expose database credentials or execute ad-hoc changes from a public endpoint.
-5. Restore Owner access only after identity checks; require immediate password review and fresh authenticator enrollment. Verify the new MFA state and audit record before normal ERP use.
-6. If the backup, audit record, two-person approval, or identity verification is unavailable, stop. Do not weaken authentication to regain access.
+## Required test gates before release
+1. Verify TEST Worker binding names and binding types without reading Secret values.
+2. Verify test Hyperdrive points only to the test Neon branch.
+3. Verify the test database migrations and schema.
+4. Verify `/api/health` returns database connected.
+5. Test Owner/Admin SMS OTP request and verification only after explicit authorization for a real SMS.
+6. Test Staff email/password login and lockout behavior.
+7. Test Owner/Admin, Manager and Cashier API authorization.
+8. Test tenant isolation between two test tenants.
+9. Test billing, stock, partial payments, dues, expenses and reports.
+10. Test Admin Dashboard, feature controls and audit history.
+11. Test backup and restore before any production release.
 
-## Webhook abuse controls
-- WhatsApp webhook accepts JSON only and verifies the HMAC signature against the exact raw request body before parsing.
-- Request bodies are streamed with a 1 MiB maximum; oversized bodies are rejected with HTTP 413.
-- Payload structure is validated before processing; each delivery is limited to 20 entries, 50 changes per entry and 500 total messages.
-- Provider message IDs are idempotent per tenant, preventing duplicate processing on webhook retries.
-
-## Not yet implemented / not to be represented as available
-- Passkey login requires the 008 migration and PASSKEY_RP_ID/PASSKEY_ORIGIN configuration, then real-device verification on the HTTPS test Worker.
-- Trusted-device remember-me tokens.
-- Full authenticated end-to-end role regression tests. The new smoke test only verifies that unauthenticated GET requests are rejected; it does not test Owner/Admin/Manager/Cashier login flows.
-- External email/SMS/push delivery for suspicious sign-ins. Security Center records suspicious/failing sign-in events only.
-
-Static source assertions and route-marker checks are regression tripwires, not proof that all runtime paths or roles have been tested. Do not deploy this branch until remaining items are implemented and tested or explicitly accepted as out of scope.
+A passing build or source assertion is not an end-to-end security test. Do not merge or deploy to production until the required test gates are complete and the owner explicitly authorizes the release.
