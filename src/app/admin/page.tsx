@@ -8,6 +8,7 @@ type AuditEvent = { id: string; actorName: string | null; actorEmail: string | n
 type Report = { from: string; to: string; sales: { bills: number; sales: number; tax: number; discounts: number }; topProducts: Array<{ product_name: string; quantity: number; amount: number }>; lowStock: Array<{ id: string; name: string; sku: string; stock: number; reorder_level: number }>; expenses: { total: number } };
 type Feature = { key: string; label: string; enabled: boolean };
 type Staff = { id: string; role: string; active: boolean };
+type ActiveSession = { userName: string | null; userEmail: string | null; role: string; userAgent: string | null; createdAt: string; lastSeenAt: string; expiresAt: string };
 
 const today = () => new Date().toLocaleDateString("en-CA");
 const money = (value: unknown) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(value) || 0);
@@ -30,6 +31,8 @@ export default function AdminDashboard() {
   const [features, setFeatures] = useState<Feature[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [staffUnavailable, setStaffUnavailable] = useState(false);
+  const [activeSessions, setActiveSessions] = useState<ActiveSession[]>([]);
+  const [sessionsUnavailable, setSessionsUnavailable] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -44,14 +47,17 @@ export default function AdminDashboard() {
       }
       setUser(me.user);
       setAuthorized(true);
-      const [summary, audit, moduleData] = await Promise.all([
+      const [summary, audit, moduleData, sessionData] = await Promise.all([
         api<Report>(`/api/reports/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
         api<{ events: AuditEvent[] }>("/api/admin/audit?limit=12"),
-        api<{ features: Feature[] }>("/api/admin/features")
+        api<{ features: Feature[] }>("/api/admin/features"),
+        api<{ sessions: ActiveSession[] }>("/api/admin/sessions")
       ]);
       setReport(summary);
       setEvents(audit.events);
       setFeatures(moduleData.features);
+      setActiveSessions(sessionData.sessions);
+      setSessionsUnavailable(false);
       setStaffUnavailable(false);
       if (moduleData.features.some(item => item.key === "staff" && item.enabled)) {
         try {
@@ -139,6 +145,6 @@ export default function AdminDashboard() {
       {!events.length ? <p className="muted">No audit events available yet.</p> : <div className="audit-list">{events.map(event => <article className="audit-entry" key={event.id}><div className="audit-entry-main"><b>{event.summary}</b><div className="muted small">{event.actorName || event.actorEmail || event.actorRole} · {event.action}</div></div><time className="muted small">{new Date(event.createdAt).toLocaleString("en-IN")}</time></article>)}</div>}
     </section>
 
-    <p className="muted small">Admin dashboard is read-only. Bill cancellation/refund, cashier cash closing, and full staff session monitoring are not represented as available here until their workflows and audit events are implemented and tested.</p>
+    <p className="muted small">Admin dashboard is read-only. Bill cancellation/refund and cashier cash closing are not represented as available until their workflows and audit events are implemented and tested. Session monitoring is read-only and approximate.</p>
   </main>;
 }
