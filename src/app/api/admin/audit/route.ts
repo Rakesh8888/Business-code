@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   const role = requestedRole && allowedRoles.has(requestedRole) ? requestedRole : null;
 
   const rows = await db().unsafe(
-    \`SELECT a.id, a.actor_user_id AS "actorUserId", u.full_name AS "actorName",
+    `SELECT a.id, a.actor_user_id AS "actorUserId", u.full_name AS "actorName",
        u.email AS "actorEmail", a.actor_role AS "actorRole", a.action,
        a.entity_type AS "entityType", a.entity_id AS "entityId", a.summary,
        a.before_data AS "beforeData", a.after_data AS "afterData",
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
      WHERE a.tenant_id = $1
        AND ($2::text IS NULL OR a.action = $2)
        AND ($3::text IS NULL OR a.actor_role = $3)
-     ORDER BY a.created_at DESC LIMIT $4\`,
+     ORDER BY a.created_at DESC LIMIT $4`,
     [session!.tenantId, action, role, limit]
   );
   return NextResponse.json({ events: rows }, { headers: { "Cache-Control": "no-store, max-age=0" } });
