@@ -1,0 +1,121 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+
+type StaffSummary = {
+  staffId: string | null; staffName: string; staffEmail: string; role: string;
+  loginCount: number; logoutCount: number; billsCreated: number;
+  salesTotal: string | number; billsCancelled: number; lastActivity: string | null;
+};
+type DailyLogin = {
+  date: string; staffId: string | null; staffName: string; staffEmail: string; loginCount: number;
+};
+type Report = {
+  from: string; to: string; timezone: string;
+  staffSummary: StaffSummary[]; dailyLogins: DailyLogin[];
+};
+
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+const money = (value: unknown) => new Intl.NumberFormat("en-IN", {
+  style: "currency", currency: "INR", maximumFractionDigits: 2
+}).format(Number(value) || 0);
+const dateLabel = (value: string) => new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "medium", timeZone: "Asia/Kolkata"
+}).format(new Date(value + "T00:00:00+05:30"));
+const dateTime = (value: string | null) => value
+  ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
+  : "—";
+
+export default function StaffReportsPage() {
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  const [report, setReport] = useState<Report | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    const params = new URLSearchParams({ from, to });
+    fetch(`/api/admin/staff-performance?${params.toString()}`, {
+      credentials: "same-origin", cache: "no-store"
+    })
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not load cashier reports.");
+        return data as Report;
+      })
+      .then(data => { if (active) setReport(data); })
+      .catch(err => { if (active) setError(err instanceof Error ? err.message : "Could not load cashier reports."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [from, to]);
+
+  const summary = report?.staffSummary || [];
+  const daily = report?.dailyLogins || [];
+  const totals = summary.reduce((acc, item) => ({
+    logins: acc.logins + Number(item.loginCount || 0),
+    bills: acc.bills + Number(item.billsCreated || 0),
+    sales: acc.sales + Number(item.salesTotal || 0),
+    cancelled: acc.cancelled + Number(item.billsCancelled || 0)
+  }), { logins: 0, bills: 0, sales: 0, cancelled: 0 });
+
+  return <main className="shell">
+    <header className="top">
+      <div>
+        <div className="brand">Cashier Performance Reports</div>
+        <p className="muted">Daily cashier sign-ins, bills, sales and cancellations · India time</p>
+      </div>
+      <div className="top-actions">
+        <Link className="secondary" href="/admin">← Admin Dashboard</Link>
+        <Link className="secondary" href="/audit">Activity History</Link>
+      </div>
+    </header>
+
+    <section className="card">
+      <h1>Report period</h1>
+      <div className="form-grid">
+        <label>From date<input className="field" type="date" value={from} max={to} onChange={e => setFrom(e.target.value)} /></label>
+        <label>To date<input className="field" type="date" value={to} min={from} onChange={e => setTo(e.target.value)} /></label>
+      </div>
+      <p className="muted small">Dates are calculated using Asia/Kolkata time. Maximum range: 366 days.</p>
+      {error && <p className="alert" role="alert">{error}</p>}
+      {loading && <p className="muted">Loading cashier reports…</p>}
+    </section>
+
+    <section className="grid">
+      <article className="card"><div className="muted">Cashier logins</div><div className="metric">{totals.logins}</div></article>
+      <article className="card"><div className="muted">Bills created</div><div className="metric">{totals.bills}</div></article>
+      <article className="card"><div className="muted">Sales total</div><div className="metric">{money(totals.sales)}</div></article>
+      <article className="card"><div className="muted">Bills cancelled</div><div className="metric">{totals.cancelled}</div></article>
+    </section>
+
+    <section className="card">
+      <h2>Cashier-wise sales & activity</h2>
+      {loading ? <p className="muted">Loading…</p> : summary.length === 0 ? <p className="muted">No cashier activity recorded for this date range.</p> :
+        <div className="table-wrap"><table className="table">
+          <thead><tr><th>Cashier</th><th>Logins</th><th>Logouts</th><th>Bills</th><th>Sales</th><th>Cancelled</th><th>Last activity</th></tr></thead>
+          <tbody>{summary.map((item, index) => <tr key={item.staffId || item.staffEmail || index}>
+            <td>{item.staffName}<div className="muted small">{item.staffEmail || "No email"}</div></td>
+            <td>{item.loginCount}</td><td>{item.logoutCount}</td><td>{item.billsCreated}</td>
+            <td>{money(item.salesTotal)}</td><td>{item.billsCancelled}</td><td>{dateTime(item.lastActivity)}</td>
+          </tr>)}</tbody>
+        </table></div>}
+      <p className="muted small">Sales are summed from successful bill-created audit records. Cancelled bills are counted from recorded cancellation events; this report does not count a cancellation as a new sale.</p>
+    </section>
+
+    <section className="card">
+      <h2>Daily cashier login count</h2>
+      {loading ? <p className="muted">Loading…</p> : daily.length === 0 ? <p className="muted">No cashier login records for this date range.</p> :
+        <div className="table-wrap"><table className="table">
+          <thead><tr><th>Date</th><th>Cashier</th><th>Email</th><th>Successful logins</th></tr></thead>
+          <tbody>{daily.map((item, index) => <tr key={(item.staffId || item.staffEmail) + item.date + index}>
+            <td>{dateLabel(item.date)}</td><td>{item.staffName}</td><td>{item.staffEmail || "—"}</td><td>{item.loginCount}</td>
+          </tr>)}</tbody>
+        </table></div>}
+      <p className="muted small">Only successful login events are counted. Automatic session expiry, browser closure and forced revocation are not counted as user logouts.</p>
+    </section>
+  </main>;
+}
