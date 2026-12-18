@@ -9,9 +9,15 @@ const messaging = readFileSync(new URL("../database/migrations/006_customer_mess
 const security = readFileSync(new URL("../database/migrations/007_enterprise_security_foundation.sql", import.meta.url), "utf8");
 const passkeys = readFileSync(new URL("../database/migrations/008_webauthn_passkeys.sql", import.meta.url), "utf8");
 const features = readFileSync(new URL("../database/migrations/009_feature_controls.sql", import.meta.url), "utf8");
+const audit = readFileSync(new URL("../database/migrations/010_append_only_audit_logs.sql", import.meta.url), "utf8");
 const smsOtp = readFileSync(new URL("../database/migrations/011_sms_otp_login.sql", import.meta.url), "utf8");
 const salesLifecycle = readFileSync(new URL("../database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql", import.meta.url), "utf8");
 const checks = [
+  ["append-only audit logs", audit, [
+    "CREATE TABLE IF NOT EXISTS audit_logs",
+    "CREATE OR REPLACE FUNCTION prevent_audit_log_mutation()",
+    "CREATE TRIGGER audit_logs_no_update BEFORE UPDATE OR DELETE ON audit_logs",
+  ]],
   ["sales lifecycle and cashier shifts", salesLifecycle, [
     "ADD COLUMN IF NOT EXISTS status text",
     "CREATE TABLE IF NOT EXISTS sale_refunds",
