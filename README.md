@@ -24,7 +24,6 @@ Private source repository for Siva Billing ERP.
 - Staff administration and role controls.
 - Owner/Admin optional-module controls and feature-change history.
 - Read-only activity/audit history.
-- Restaurant POS database foundation; this is not a completed restaurant workflow.
 
 ## Test environment boundary
 - Private repository: `Rakesh8888/Business-code`.
