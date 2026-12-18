@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 
 export const runtime = "nodejs";
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_RE = /^\\d{4}-\\d{2}-\\d{2}$/;
 
 export async function GET(request: NextRequest) {
   const { session, response } = await requireSession({ roles: ["owner", "admin"] });
@@ -23,25 +23,51 @@ export async function GET(request: NextRequest) {
 
   const [staffSummary, dailyLogins] = await Promise.all([
     db().unsafe(
-      `SELECT a.actor_user_id AS "staffId",
-              COALESCE(MAX(u.full_name), 'Former / unavailable user') AS "staffName",
-              COALESCE(MAX(u.email), '') AS "staffEmail",
-              a.actor_role AS role,
-              COUNT(*) FILTER (WHERE a.action = 'auth.login')::int AS "loginCount",
-              COUNT(*) FILTER (WHERE a.action = 'auth.logout')::int AS "logoutCount",
-              COUNT(*) FILTER (WHERE a.action = 'sale.created')::int AS "billsCreated",
-              COALESCE(SUM(CASE WHEN a.action = 'sale.created'
-                THEN COALESCE(NULLIF(a.after_data->>'grandTotal', '')::numeric, 0) ELSE 0 END), 0)::numeric(14,2) AS "salesTotal",
-              COUNT(*) FILTER (WHERE a.action = 'sale.cancelled')::int AS "billsCancelled",
-              MAX(a.created_at) AS "lastActivity"
-       FROM audit_logs a
-       LEFT JOIN users u ON u.id = a.actor_user_id AND u.tenant_id = a.tenant_id
-       WHERE a.tenant_id = $1
-         AND a.actor_role = 'cashier'
-         AND a.created_at >= ($2::date::timestamp AT TIME ZONE 'Asia/Kolkata')
-         AND a.created_at < (($3::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')
-       GROUP BY a.actor_user_id, a.actor_role
-       ORDER BY "salesTotal" DESC, "loginCount" DESC`,
+      `WITH event_summary AS (
+         SELECT a.tenant_id, a.actor_user_id, a.actor_role,
+                COUNT(*) FILTER (WHERE a.action = 'auth.login')::int AS "loginCount",
+                COUNT(*) FILTER (WHERE a.action = 'auth.logout')::int AS "logoutCount",
+                COUNT(*) FILTER (WHERE a.action = 'sale.cancelled')::int AS "billsCancelledByStaff",
+                MAX(a.created_at) AS "lastActivity"
+         FROM audit_logs a
+         WHERE a.tenant_id = $1
+           AND a.actor_role = 'cashier'
+           AND a.created_at >= ($2::date::timestamp AT TIME ZONE 'Asia/Kolkata')
+           AND a.created_at < (($3::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')
+         GROUP BY a.tenant_id, a.actor_user_id, a.actor_role
+       ),
+       sales_summary AS (
+         SELECT s.tenant_id, s.created_by AS actor_user_id,
+                COUNT(*) FILTER (WHERE s.created_at >= ($2::date::timestamp AT TIME ZONE 'Asia/Kolkata')
+                                  AND s.created_at < (($3::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata'))::int AS "billsCreated",
+                COALESCE(SUM(s.grand_total) FILTER (
+                  WHERE s.created_at >= ($2::date::timestamp AT TIME ZONE 'Asia/Kolkata')
+                    AND s.created_at < (($3::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')
+                    AND s.status IS DISTINCT FROM 'cancelled'
+                ), 0)::numeric(14,2) AS "salesTotal",
+                COUNT(*) FILTER (
+                  WHERE s.status = 'cancelled'
+                    AND s.cancelled_at >= ($2::date::timestamp AT TIME ZONE 'Asia/Kolkata')
+                    AND s.cancelled_at < (($3::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')
+                )::int AS "billsCancelled"
+         FROM sales s
+         WHERE s.tenant_id = $1 AND s.created_by IS NOT NULL
+         GROUP BY s.tenant_id, s.created_by
+       )
+       SELECT e.actor_user_id AS "staffId",
+              COALESCE(u.full_name, 'Former / unavailable user') AS "staffName",
+              COALESCE(u.email, '') AS "staffEmail",
+              e.actor_role AS role,
+              e."loginCount", e."logoutCount",
+              COALESCE(s."billsCreated", 0)::int AS "billsCreated",
+              COALESCE(s."salesTotal", 0)::numeric(14,2) AS "salesTotal",
+              COALESCE(s."billsCancelled", 0)::int AS "billsCancelled",
+              e."billsCancelledByStaff",
+              e."lastActivity"
+       FROM event_summary e
+       LEFT JOIN users u ON u.id = e.actor_user_id AND u.tenant_id = e.tenant_id
+       LEFT JOIN sales_summary s ON s.tenant_id = e.tenant_id AND s.actor_user_id = e.actor_user_id
+       ORDER BY "salesTotal" DESC, e."loginCount" DESC`,
       [session!.tenantId, from, to]
     ),
     db().unsafe(
