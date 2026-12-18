@@ -14,3 +14,7 @@ DROP TABLE IF EXISTS
   public.restaurant_tables,
   public.restaurant_settings
 CASCADE;
+
+-- Remove the optional Restaurant POS feature toggle and its change-history rows.
+DELETE FROM public.tenant_feature_audit WHERE feature_key = 'restaurant';
+DELETE FROM public.tenant_feature_flags WHERE feature_key = 'restaurant';
