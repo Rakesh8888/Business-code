@@ -1,0 +1,56 @@
+name: Deploy Test Worker
+
+on:
+  push:
+    branches:
+      - cloudflare-migration-test
+  workflow_dispatch:
+
+concurrency:
+  group: siva-billing-erp-test-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate-build-deploy:
+    if: github.ref == 'refs/heads/cloudflare-migration-test'
+    runs-on: ubuntu-latest
+    environment: test
+    steps:
+      - name: Checkout private source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Enforce production dependency audit
+        run: npm audit --omit=dev
+
+      - name: Validate database schema
+        run: npm run check:schema
+
+      - name: Validate security controls
+        run: npm run check:security
+
+      - name: Validate API route access policies
+        run: npm run check:routes
+
+      - name: TypeScript check
+        run: npm run typecheck
+
+      - name: Build Next.js for Cloudflare
+        run: npm run cf:build
+
+      - name: Deploy Test Worker only
+        run: npx wrangler deploy --config wrangler.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "63abe18b0658430057f278037b07a909"
