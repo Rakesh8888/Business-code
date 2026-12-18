@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 const initial = readFileSync(new URL("../database/migrations/001_initial.sql", import.meta.url), "utf8");
 const ledger = readFileSync(new URL("../database/migrations/002_customer_due_ledger.sql", import.meta.url), "utf8");
 const otp = readFileSync(new URL("../database/migrations/003_mobile_whatsapp_otp.sql", import.meta.url), "utf8");
-const restaurant = readFileSync(new URL("../database/migrations/004_restaurant_core.sql", import.meta.url), "utf8");
 const password = readFileSync(new URL("../database/migrations/005_password_mfa.sql", import.meta.url), "utf8");
 const messaging = readFileSync(new URL("../database/migrations/006_customer_messaging_consent.sql", import.meta.url), "utf8");
 const security = readFileSync(new URL("../database/migrations/007_enterprise_security_foundation.sql", import.meta.url), "utf8");
@@ -12,6 +11,7 @@ const features = readFileSync(new URL("../database/migrations/009_feature_contro
 const audit = readFileSync(new URL("../database/migrations/010_append_only_audit_logs.sql", import.meta.url), "utf8");
 const smsOtp = readFileSync(new URL("../database/migrations/011_sms_otp_login.sql", import.meta.url), "utf8");
 const salesLifecycle = readFileSync(new URL("../database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql", import.meta.url), "utf8");
+const restaurantRemoval = readFileSync(new URL("../database/migrations/013_remove_restaurant_pos.sql", import.meta.url), "utf8");
 const checks = [
   ["append-only audit logs", audit, [
     "CREATE TABLE IF NOT EXISTS audit_logs",
@@ -91,20 +91,12 @@ const checks = [
     "expires_at timestamptz NOT NULL",
     "consumed_at timestamptz",
   ]],
-  ["restaurant module", restaurant, [
-    "CREATE TABLE IF NOT EXISTS restaurant_settings",
-    "CREATE TABLE IF NOT EXISTS restaurant_tables",
-    "CREATE TABLE IF NOT EXISTS restaurant_reservations",
-    "siva_guard_restaurant_reservation_overlap",
-    "CREATE TABLE IF NOT EXISTS restaurant_table_sessions",
-    "CREATE TABLE IF NOT EXISTS restaurant_orders",
-    "CREATE TABLE IF NOT EXISTS restaurant_order_items",
-    "CREATE TABLE IF NOT EXISTS restaurant_kitchen_tickets",
-    "CREATE TABLE IF NOT EXISTS restaurant_waiter_calls",
-    "CREATE TABLE IF NOT EXISTS restaurant_payments",
-    "FOREIGN KEY (table_id, tenant_id) REFERENCES restaurant_tables(id, tenant_id)",
-    "FOREIGN KEY (order_id, tenant_id) REFERENCES restaurant_orders(id, tenant_id)",
+  ["restaurant POS removal", restaurantRemoval, [
+    "DROP TABLE IF EXISTS",
+    "restaurant_waiter_calls",
+    "restaurant_settings",
   ]],
+
 ];
 const failures = [];
 for (const [label, source, required] of checks) {
@@ -123,4 +115,4 @@ if (failures.length) {
   console.error("Database schema guard failed:\\n" + failures.join("\\n"));
   process.exit(1);
 }
-console.log("Database schema guard passed: tenant-scoped data, payments, restaurant, password MFA and enterprise security foundation are present.");
+console.log("Database schema guard passed: tenant-scoped ERP data, payments, cashier shifts, security foundation and Restaurant POS removal are present.");
