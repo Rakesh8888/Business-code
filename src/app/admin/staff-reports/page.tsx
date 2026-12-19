@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import BackButton from "@/components/BackButton";
+import { ThemeToggle } from "@/components/ThemeProvider";
 
 type StaffSummary = {
   staffId: string | null; staffName: string; staffEmail: string; role: string;
@@ -70,6 +71,7 @@ export default function StaffReportsPage() {
         <p className="muted">Daily cashier sign-ins, bills, sales and cancellations · India time</p>
       </div>
       <div className="top-actions">
+        <ThemeToggle />
         <BackButton fallbackHref="/admin" />
         <Link className="secondary" href="/admin">Admin Dashboard</Link>
         <Link className="secondary" href="/audit">Activity History</Link>
