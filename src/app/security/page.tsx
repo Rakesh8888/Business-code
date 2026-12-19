@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import BackButton from "@/components/BackButton";
 
 
 type Session = {
@@ -126,7 +127,7 @@ export default function SecurityPage() {
     <main className="shell">
       <header className="top">
         <div><div className="brand">Siva Billing ERP</div><div className="muted">Account protection and sign-in activity</div></div>
-        <Link href="/">Back to ERP</Link>
+        <BackButton fallbackHref="/" />
       </header>
       <section className="card" style={{ marginTop: 18 }}>
         <h1>Security Center</h1>
