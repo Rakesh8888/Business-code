@@ -46,17 +46,16 @@ export default function FeatureControlsPage() {
     } catch (e) { setError(e instanceof Error ? e.message : "Could not update module."); }
     finally { setBusy(""); }
   }
-  return <main className="shell">
-    <header className="top"><div><div className="brand">Siva Billing ERP</div><div className="muted">Admin module controls</div></div><Link href="/">Back to ERP</Link></header>
+  return <main className="shell feature-controls-shell">
+    <header className="top feature-controls-top"><div><div className="brand">Siva Billing ERP</div><div className="muted">Admin module controls</div></div><Link href="/">Back to ERP</Link></header>
     <section className="feature-page" style={{marginTop:14}}>
-      <h1 className="feature-page-title">Modules</h1>
-      <p className="muted feature-page-intro">• Switch modules ON/OFF<br/>• Existing records stay محفوظ</p>
+      <div className="feature-heading"><h1 className="feature-page-title">Modules</h1><p className="muted feature-page-intro">• ON/OFF controls · Existing data is preserved</p></div>
       {error && <div className="alert" role="alert">{error}</div>}
       {notice && <div className="success" role="status">{notice}</div>}
       {loading ? <p className="muted">Loading module settings…</p> : !authorized ? <p className="muted">Feature controls are restricted to Owner/Admin accounts.</p> : <div className="stack feature-list">
         {features.map(feature => <article key={feature.key} className="feature-item">
           <div className="feature-item-row">
-            <div className="feature-item-copy"><strong className="feature-item-name">{feature.label}</strong><p className="muted feature-item-description">• {feature.description}</p></div>
+            <div className="feature-item-copy"><strong className="feature-item-name">{feature.label}</strong><p className="muted feature-item-description"><span aria-hidden="true">• </span>{feature.description}</p></div>
             <button type="button" className={`feature-toggle ${feature.enabled ? "feature-toggle-on" : "feature-toggle-off"}`} disabled={busy!==""} aria-pressed={feature.enabled} onClick={()=>void toggle(feature)} style={{background:feature.enabled ? "#8b3028" : "#ffffff",color:feature.enabled ? "#ffffff" : "#242424",border:feature.enabled ? "1px solid #8b3028" : "1px solid #c9c9c5",fontWeight:700}}>
               {busy===feature.key ? "Saving…" : feature.enabled ? "ON" : "OFF"}
             </button>
