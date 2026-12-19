@@ -209,3 +209,74 @@ body{background:var(--page);color:var(--ink);font-family:Arial,Helvetica,sans-se
 :root[data-theme="dark"] .error{color:#ffaaa1}
 :root[data-theme="dark"] .theme-toggle{background:#252525;color:#f2f2f0;border-color:#555552}
 @media(max-width:720px){.action,.secondary,.tab{min-height:44px}}
+
+
+/* Shiva ERP final theme palette — Day: warm white + brick red; Night: deep navy + soft brick. */
+:root{
+  color-scheme:light;
+  --surface:#ffffff;
+  --page:#f5f6f8;
+  --ink:#202632;
+  --muted:#626b78;
+  --accent:#a63d2f;
+  --accent-hover:#873126;
+  --border:#d9dce1;
+  --soft:#f0f1f3;
+  --danger:#a63d2f;
+  --success:#286b45;
+}
+html{color-scheme:light}
+body{background:var(--page);color:var(--ink)}
+.muted{color:var(--muted)}
+.card{background:var(--surface);border-color:var(--border);box-shadow:0 2px 9px rgba(25,35,48,.055)}
+.action,.tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.action:hover,.tab.active:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.secondary,.tab{background:#fff;color:#303846;border:1px solid var(--border)}
+.secondary:hover,.tab:hover{background:#eef0f3}
+.field{background:#fff;color:var(--ink);border:1px solid #c5cbd3}
+.field::placeholder{color:#737d89;opacity:1}
+.field:focus{outline:3px solid rgba(166,61,47,.17);border-color:var(--accent)}
+.table th{background:#eef0f3;color:#394352}
+.table th,.table td{border-color:var(--border)}
+.consent-panel{background:#f5f6f8;border-color:var(--border)}
+.consent-option{color:var(--ink)}
+.consent-option input{accent-color:var(--accent)}
+.alert{background:#f9eae7;color:#842c23;border:1px solid #edc9c3}
+.success{background:#eaf4ed;color:#245d3b;border:1px solid #c9dfcf}
+.error{color:#a63d2f}
+.report{background:#eef0f3;color:var(--ink)}
+.theme-toggle{background:#fff;color:#303846;border:1px solid var(--border);box-shadow:0 2px 8px rgba(20,30,40,.09);font-size:12px;font-weight:650;padding:8px 11px}
+:focus-visible{outline:3px solid rgba(166,61,47,.38);outline-offset:2px}
+
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --surface:#1e293b;
+  --page:#111827;
+  --ink:#f8fafc;
+  --muted:#b8c3d1;
+  --accent:#c45a4b;
+  --accent-hover:#d36c5c;
+  --border:#354457;
+  --soft:#263449;
+  --danger:#ffaaa1;
+  --success:#8ccf9a;
+}
+:root[data-theme="dark"] body{background:var(--page);color:var(--ink)}
+:root[data-theme="dark"] .card{background:var(--surface);border-color:var(--border);box-shadow:0 5px 18px rgba(0,0,0,.2)}
+:root[data-theme="dark"] .muted{color:var(--muted)}
+:root[data-theme="dark"] .field{background:#172235;color:var(--ink);border-color:#526176}
+:root[data-theme="dark"] .field::placeholder{color:#aebaca}
+:root[data-theme="dark"] .secondary,:root[data-theme="dark"] .tab{background:#263449;color:#f1f5f9;border-color:#46576d}
+:root[data-theme="dark"] .secondary:hover,:root[data-theme="dark"] .tab:hover{background:#304158}
+:root[data-theme="dark"] .action,:root[data-theme="dark"] .tab.active{background:#a63d2f;color:#fff;border-color:#c45a4b}
+:root[data-theme="dark"] .action:hover,:root[data-theme="dark"] .tab.active:hover{background:#bd5142}
+:root[data-theme="dark"] .table th{background:#263449;color:#e7edf5}
+:root[data-theme="dark"] .table th,:root[data-theme="dark"] .table td{border-color:var(--border)}
+:root[data-theme="dark"] .consent-panel{background:#202e42;border-color:var(--border)}
+:root[data-theme="dark"] .consent-option{color:var(--ink)}
+:root[data-theme="dark"] .report{background:#172235;color:var(--ink)}
+:root[data-theme="dark"] .alert{background:#482a27;color:#ffd8d3;border-color:#70403a}
+:root[data-theme="dark"] .success{background:#183b2b;color:#b8e7c6;border-color:#315e43}
+:root[data-theme="dark"] .error{color:#ffaaa1}
+:root[data-theme="dark"] .theme-toggle{background:#1e293b;color:#f8fafc;border-color:#46576d}
+@media(max-width:720px){.action,.secondary,.tab{min-height:42px}.theme-toggle{right:12px;top:10px}}
