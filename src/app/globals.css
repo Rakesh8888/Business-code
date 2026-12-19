@@ -464,3 +464,11 @@ body{background:var(--page);color:var(--ink)}
 .action,.secondary,.tab,.nav-item{font-size:13px;font-weight:600;border-radius:8px}
 .action,.secondary{min-height:38px;padding:8px 12px}
 @media(max-width:720px){.action,.secondary,.tab,.nav-item{min-height:40px}}
+
+/* Keep restored primary destinations visible and consistent on all screen sizes. */
+.main-nav{display:flex;flex-wrap:wrap;align-items:center;gap:7px;overflow:visible}
+.main-nav .nav-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}
+@media(max-width:720px){
+  .main-nav{flex-wrap:wrap;gap:6px}
+  .main-nav .nav-item,.main-nav .nav-link,.main-nav .nav-more summary{min-height:38px;padding:8px 11px}
+}
