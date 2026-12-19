@@ -26,7 +26,7 @@ const checks = [
   ["mobile audit stores last four digits only", "src/app/api/auth/security/phone/route.ts", "phoneLast4: phone.slice(-4)"],
   ["password change verifies current password", "src/app/api/auth/security/password/route.ts", "verifyPassword(currentPassword"],
   ["password change revokes other sessions", "src/app/api/auth/security/password/route.ts", "revoke_reason='password_changed'"],
-  ["staff admin creation requires phone", "src/app/api/staff/route.ts", "A mobile number is required for Admin SMS OTP sign-in."],
+  ["staff admin creation requires E.164 phone", "src/app/api/staff/route.ts", "A valid mobile number is required for every staff account. Include country code"],
   ["session introspection validates database session", "src/app/api/auth/me/route.ts", "currentSession(true)"],
   ["security events are tenant scoped", "src/app/api/auth/security/events/route.ts", "WHERE tenant_id = $1"],
   ["security responses are not cached", "src/app/api/auth/security/sessions/route.ts", "Cache-Control"],
