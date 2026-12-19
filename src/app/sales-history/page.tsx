@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import BackButton from "@/components/BackButton";
+import { ThemeToggle } from "@/components/ThemeProvider";
 
 type Sale = { id:string; invoice_no:string; grand_total:number|string; payment_status:string; status:string; cancellation_reason:string|null; created_at:string; paid_amount:number|string; refunded_amount:number|string };
 const money=(n:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n||0);
@@ -11,7 +12,7 @@ export default function SalesHistoryPage(){
  useEffect(()=>{load().catch(e=>setError(e.message));},[]);
  async function cancel(id:string){setError("");setNotice("");setBusy(id);try{await api("/api/sales/"+id+"/cancel",{method:"POST",body:JSON.stringify({reason:reason[id]||""})});setNotice("Bill cancelled and stock restored. Any collected amount remains refundable until an Owner/Admin records the actual payout.");await load();}catch(e){setError(e instanceof Error?e.message:"Cancellation failed.");}finally{setBusy("");}}
  async function payRefund(id:string,paid:number,refunded:number){setError("");setNotice("");const amount=Number(refund[id]);const method=refundMethod[id]||"cash";const reason=(refundReason[id]||"").trim();if(!Number.isFinite(amount)||amount<=0||amount>paid-refunded){setError("Enter a refund amount up to the remaining amount collected.");return;}if(reason.length<4){setError("Enter the reason for this refund.");return;}setBusy(id);try{await api("/api/sales/"+id+"/refund",{method:"POST",body:JSON.stringify({amount,paymentMethod:method,referenceNo:refundReference[id]||null,reason})});setNotice("Refund payment recorded in the audit history.");setRefund(v=>({...v,[id]:""}));await load();}catch(e){setError(e instanceof Error?e.message:"Refund failed.");}finally{setBusy("");}}
- return <main className="shell"><header className="top"><div><div className="brand">Bill History & Cancellation</div><p className="muted">Cancelled bills remain in records. Stock restoration and refunds are audited.</p></div><div className="top-actions"><BackButton fallbackHref="/" /></div></header>
+ return <main className="shell"><header className="top"><div><div className="brand">Bill History & Cancellation</div><p className="muted">Cancelled bills remain in records. Stock restoration and refunds are audited.</p></div><div className="top-actions"><ThemeToggle /><BackButton fallbackHref="/" /></div></header>
  {error&&<div className="alert" role="alert">{error}</div>}{notice&&<div className="success">{notice}</div>}
  <section className="card"><div className="table-wrap"><table className="table"><thead><tr><th>Invoice</th><th>Date</th><th>Total</th><th>Collected</th><th>Refunded</th><th>Status</th><th>Action</th></tr></thead><tbody>
  {sales.map(s=>{const paid=Number(s.paid_amount),refunded=Number(s.refunded_amount);return <tr key={s.id}><td><b>{s.invoice_no}</b></td><td>{new Date(s.created_at).toLocaleString("en-IN")}</td><td>{money(Number(s.grand_total))}</td><td>{money(paid)}</td><td>{money(refunded)}</td><td>{s.status==="cancelled"?"Cancelled":"Completed"}</td><td><div className="stack">
