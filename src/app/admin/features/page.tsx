@@ -48,31 +48,31 @@ export default function FeatureControlsPage() {
   }
   return <main className="shell">
     <header className="top"><div><div className="brand">Siva Billing ERP</div><div className="muted">Admin module controls</div></div><Link href="/">Back to ERP</Link></header>
-    <section className="card" style={{marginTop:18}}>
-      <h1>Feature ON / OFF Controls</h1>
-      <p className="muted">Owner and Admin can enable or disable optional modules. Turning a module OFF blocks its page operations and API access. Existing records are not deleted.</p>
+    <section className="card feature-page" style={{marginTop:18}}>
+      <h1 className="feature-page-title">Module settings</h1>
+      <p className="muted feature-page-intro">Turn modules ON or OFF. Existing records are kept.</p>
       {error && <div className="alert" role="alert">{error}</div>}
       {notice && <div className="success" role="status">{notice}</div>}
-      {loading ? <p className="muted">Loading module settings…</p> : !authorized ? <p className="muted">Feature controls are restricted to Owner/Admin accounts.</p> : <div className="stack">
-        {features.map(feature => <article key={feature.key} className="card" style={{padding:16}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:16,flexWrap:"wrap"}}>
-            <div style={{flex:"1 1 220px"}}><strong>{feature.label}</strong><p className="muted small" style={{marginBottom:0}}>{feature.description}</p></div>
-            <button type="button" className={feature.enabled ? "action" : "secondary"} disabled={busy!==""} aria-pressed={feature.enabled} onClick={()=>void toggle(feature)} style={{minWidth:104,background:feature.enabled ? "#8b3028" : "#ffffff",color:feature.enabled ? "#ffffff" : "#242424",border:feature.enabled ? "1px solid #8b3028" : "1px solid #c9c9c5",fontWeight:700}}>
+      {loading ? <p className="muted">Loading module settings…</p> : !authorized ? <p className="muted">Feature controls are restricted to Owner/Admin accounts.</p> : <div className="stack feature-list">
+        {features.map(feature => <article key={feature.key} className="card feature-item">
+          <div className="feature-item-row">
+            <div className="feature-item-copy"><strong className="feature-item-name">{feature.label}</strong><p className="muted small feature-item-description">{feature.description}</p></div>
+            <button type="button" className={`feature-toggle ${feature.enabled ? "feature-toggle-on" : "feature-toggle-off"}`} disabled={busy!==""} aria-pressed={feature.enabled} onClick={()=>void toggle(feature)} style={{minWidth:104,background:feature.enabled ? "#8b3028" : "#ffffff",color:feature.enabled ? "#ffffff" : "#242424",border:feature.enabled ? "1px solid #8b3028" : "1px solid #c9c9c5",fontWeight:700}}>
               {busy===feature.key ? "Saving…" : feature.enabled ? "ON" : "OFF"}
             </button>
           </div>
         </article>)}
       </div>}
-      <section className="card" style={{padding:16,marginTop:18}}>
-        <h2>Protected core features</h2>
-        <p className="muted small">Billing, Products/Inventory, Login, MFA, Security Center and Audit Logs cannot be switched OFF here. This prevents accidental lockout or loss of essential business operations.</p>
+      <section className="card feature-secondary-card" style={{padding:16,marginTop:18}}>
+        <h2 className="feature-section-title">Protected features</h2>
+        <p className="muted small feature-protected-copy">• Billing and inventory<br/>• Login and security<br/>• Audit logs<br/>These core features cannot be switched OFF.</p>
       </section>
       {authorized && <section className="card" style={{padding:16,marginTop:18}}>
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-          <h2 style={{margin:0}}>Feature change history</h2>
+        <div className="feature-history-toolbar">
+          <h2 className="feature-section-title">Change history</h2>
           <button type="button" className="secondary" onClick={()=>void refresh()} disabled={loading || busy!==""}>Refresh history</button>
         </div>
-        <p className="muted small">Latest 100 changes for this business account.</p>
+        <p className="muted small">Latest 100 changes.</p>
         {audit.length === 0 ? <p className="muted small">No feature changes recorded yet.</p> : <div style={{overflowX:"auto"}}>
           <table><thead><tr><th>Module</th><th>Change</th><th>Changed by</th><th>Date &amp; time</th></tr></thead>
             <tbody>{audit.map(event=><tr key={event.id}><td>{event.featureKey}</td><td>{event.oldEnabled ? "ON" : "OFF"} → {event.newEnabled ? "ON" : "OFF"}</td><td>{event.changedBy}</td><td>{new Date(event.createdAt).toLocaleString()}</td></tr>)}</tbody>
