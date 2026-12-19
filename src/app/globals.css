@@ -280,3 +280,40 @@ body{background:var(--page);color:var(--ink)}
 :root[data-theme="dark"] .error{color:#ffaaa1}
 :root[data-theme="dark"] .theme-toggle{background:#1e293b;color:#f8fafc;border-color:#46576d}
 @media(max-width:720px){.action,.secondary,.tab{min-height:42px}.theme-toggle{right:12px;top:10px}}
+
+
+/* Mobile layout refinement: full-width content, readable navigation and compact controls. */
+.shell{width:100%;max-width:1180px;margin-inline:auto}
+.top{min-width:0}
+.top-actions{min-width:0;max-width:100%;flex-wrap:wrap}
+.tabs{max-width:100%;scrollbar-width:thin;overscroll-behavior-x:contain}
+.tab,.secondary,.action{font-size:13px;font-weight:600;padding:9px 12px;line-height:1.2}
+.card{min-width:0}
+.table-wrap{max-width:100%}
+@media(max-width:720px){
+  .shell{width:100%;max-width:none;padding:12px}
+  .top{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:10px}
+  .top-actions{display:flex;flex-wrap:nowrap;justify-content:flex-start;align-items:center;overflow-x:auto;overflow-y:hidden;width:100%;padding:2px 0 8px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+  .top-actions>*{flex:0 0 auto;white-space:nowrap}
+  .tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:7px;width:100%;padding:2px 0 8px}
+  .tabs .tab{flex:0 0 auto;white-space:nowrap;min-height:38px;padding:8px 12px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+  .grid>.card{padding:12px}
+  .grid>.card:nth-child(3){grid-column:1/-1}
+  .metric{font-size:21px}
+  .work-grid{grid-template-columns:minmax(0,1fr);width:100%}
+  .card{width:100%;padding:13px;border-radius:13px}
+  .form-grid{grid-template-columns:minmax(0,1fr)}
+  .table-wrap{overflow-x:auto}
+  .table{min-width:420px}
+  .field{min-width:0;width:100%}
+  .action,.secondary{min-height:40px}
+  .theme-toggle{position:static;justify-self:end}
+}
+@media(max-width:380px){
+  .shell{padding:9px}
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .grid>.card:nth-child(3){grid-column:auto}
+  .brand{font-size:20px}
+  .top-actions .secondary{padding:8px 10px}
+}
