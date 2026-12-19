@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import BackButton from "@/components/BackButton";
 
 type EventRow = {
   id: string; actorName: string | null; actorEmail: string | null; actorRole: string;
@@ -58,7 +59,7 @@ export default function AuditPage() {
   return <main className="shell">
     <header className="top">
       <div><div className="brand">Activity & Audit History</div><p className="muted">Read-only staff and account activity, including cashier sign-ins and sign-outs.</p></div>
-      <div className="top-actions"><a className="secondary" href="/">← Dashboard</a></div>
+      <div className="top-actions"><BackButton fallbackHref="/" /></div>
     </header>
     <section className="grid audit-metrics">
       <div className="card"><div className="muted">Events shown</div><div className="metric">{events.length}</div></div>
