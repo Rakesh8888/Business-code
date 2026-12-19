@@ -48,31 +48,32 @@ export default function FeatureControlsPage() {
   }
   return <main className="shell">
     <header className="top"><div><div className="brand">Siva Billing ERP</div><div className="muted">Admin module controls</div></div><Link href="/">Back to ERP</Link></header>
-    <section className="card feature-page" style={{marginTop:18}}>
-      <h1 className="feature-page-title">Module settings</h1>
-      <p className="muted feature-page-intro">Turn modules ON or OFF. Existing records are kept.</p>
+    <section className="feature-page" style={{marginTop:14}}>
+      <h1 className="feature-page-title">Modules</h1>
+      <p className="muted feature-page-intro">• Switch modules ON/OFF<br/>• Existing records stay محفوظ</p>
       {error && <div className="alert" role="alert">{error}</div>}
       {notice && <div className="success" role="status">{notice}</div>}
       {loading ? <p className="muted">Loading module settings…</p> : !authorized ? <p className="muted">Feature controls are restricted to Owner/Admin accounts.</p> : <div className="stack feature-list">
-        {features.map(feature => <article key={feature.key} className="card feature-item">
+        {features.map(feature => <article key={feature.key} className="feature-item">
           <div className="feature-item-row">
-            <div className="feature-item-copy"><strong className="feature-item-name">{feature.label}</strong><p className="muted small feature-item-description">{feature.description}</p></div>
-            <button type="button" className={`feature-toggle ${feature.enabled ? "feature-toggle-on" : "feature-toggle-off"}`} disabled={busy!==""} aria-pressed={feature.enabled} onClick={()=>void toggle(feature)} style={{minWidth:104,background:feature.enabled ? "#8b3028" : "#ffffff",color:feature.enabled ? "#ffffff" : "#242424",border:feature.enabled ? "1px solid #8b3028" : "1px solid #c9c9c5",fontWeight:700}}>
+            <div className="feature-item-copy"><strong className="feature-item-name">{feature.label}</strong><p className="muted feature-item-description">• {feature.description}</p></div>
+            <button type="button" className={`feature-toggle ${feature.enabled ? "feature-toggle-on" : "feature-toggle-off"}`} disabled={busy!==""} aria-pressed={feature.enabled} onClick={()=>void toggle(feature)} style={{background:feature.enabled ? "#8b3028" : "#ffffff",color:feature.enabled ? "#ffffff" : "#242424",border:feature.enabled ? "1px solid #8b3028" : "1px solid #c9c9c5",fontWeight:700}}>
               {busy===feature.key ? "Saving…" : feature.enabled ? "ON" : "OFF"}
             </button>
           </div>
         </article>)}
       </div>}
-      <section className="card feature-secondary-card" style={{padding:16,marginTop:18}}>
-        <h2 className="feature-section-title">Protected features</h2>
-        <p className="muted small feature-protected-copy">• Billing and inventory<br/>• Login and security<br/>• Audit logs<br/>These core features cannot be switched OFF.</p>
+      <section className="feature-secondary-card">
+        <h2 className="feature-section-title">Protected</h2>
+        <ul className="feature-bullets"><li>Billing &amp; inventory</li><li>Login &amp; security</li><li>Audit logs</li></ul>
+        <p className="muted small">These stay ON.</p>
       </section>
-      {authorized && <section className="card" style={{padding:16,marginTop:18}}>
+      {authorized && <section className="feature-history-card">
         <div className="feature-history-toolbar">
           <h2 className="feature-section-title">Change history</h2>
           <button type="button" className="secondary" onClick={()=>void refresh()} disabled={loading || busy!==""}>Refresh history</button>
         </div>
-        <p className="muted small">Latest 100 changes.</p>
+        <p className="muted small">• Latest 100 changes</p>
         {audit.length === 0 ? <p className="muted small">No feature changes recorded yet.</p> : <div style={{overflowX:"auto"}}>
           <table><thead><tr><th>Module</th><th>Change</th><th>Changed by</th><th>Date &amp; time</th></tr></thead>
             <tbody>{audit.map(event=><tr key={event.id}><td>{event.featureKey}</td><td>{event.oldEnabled ? "ON" : "OFF"} → {event.newEnabled ? "ON" : "OFF"}</td><td>{event.changedBy}</td><td>{new Date(event.createdAt).toLocaleString()}</td></tr>)}</tbody>
