@@ -58,7 +58,7 @@ export default function FeatureControlsPage() {
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:16,flexWrap:"wrap"}}>
             <div style={{flex:"1 1 220px"}}><strong>{feature.label}</strong><p className="muted small" style={{marginBottom:0}}>{feature.description}</p></div>
             <button type="button" className={feature.enabled ? "action" : "secondary"} disabled={busy!==""} aria-pressed={feature.enabled} onClick={()=>void toggle(feature)} style={{minWidth:104,background:feature.enabled ? "#8b3028" : "#ffffff",color:feature.enabled ? "#ffffff" : "#242424",border:feature.enabled ? "1px solid #8b3028" : "1px solid #c9c9c5",fontWeight:700}}>
-              {busy===feature.key ? "Saving…" : feature.enabled ? "ON · Turn OFF" : "OFF · Turn ON"}
+              {busy===feature.key ? "Saving…" : feature.enabled ? "ON" : "OFF"}
             </button>
           </div>
         </article>)}
