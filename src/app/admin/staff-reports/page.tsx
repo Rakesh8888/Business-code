@@ -89,21 +89,21 @@ export default function StaffReportsPage() {
       <article className="card"><div className="muted">Cashier logins</div><div className="metric">{totals.logins}</div></article>
       <article className="card"><div className="muted">Bills created</div><div className="metric">{totals.bills}</div></article>
       <article className="card"><div className="muted">Sales total</div><div className="metric">{money(totals.sales)}</div></article>
-      <article className="card"><div className="muted">Bills cancelled</div><div className="metric">{totals.cancelled}</div></article>
+      <article className="card"><div className="muted">Cashier-created bills later cancelled</div><div className="metric">{totals.cancelled}</div></article>
     </section>
 
     <section className="card">
       <h2>Cashier-wise sales & activity</h2>
-      {loading ? <p className="muted">Loading…</p> : summary.length === 0 ? <p className="muted">No cashier activity recorded for this date range.</p> :
+      {loading ? <p className="muted">Loading…</p> : summary.length === 0 ? <p className="muted">No cashier accounts found for this business.</p> :
         <div className="table-wrap"><table className="table">
-          <thead><tr><th>Cashier</th><th>Logins</th><th>Logouts</th><th>Bills</th><th>Sales</th><th>Cancelled</th><th>Last activity</th></tr></thead>
+          <thead><tr><th>Cashier</th><th>Logins</th><th>Logouts</th><th>Bills</th><th>Sales</th><th>Their bills cancelled</th><th>Last activity</th></tr></thead>
           <tbody>{summary.map((item, index) => <tr key={item.staffId || item.staffEmail || index}>
             <td>{item.staffName}<div className="muted small">{item.staffEmail || "No email"}</div></td>
             <td>{item.loginCount}</td><td>{item.logoutCount}</td><td>{item.billsCreated}</td>
             <td>{money(item.salesTotal)}</td><td>{item.billsCancelled}</td><td>{dateTime(item.lastActivity)}</td>
           </tr>)}</tbody>
         </table></div>}
-      <p className="muted small">Sales are summed from successful bill-created audit records. Cancelled bills are counted from recorded cancellation events; this report does not count a cancellation as a new sale.</p>
+      <p className="muted small">Every cashier account is listed, including zero-activity days. Sales exclude cancelled bills. “Their bills cancelled” means bills originally created by that cashier and later cancelled by an authorized user; it does not claim the cashier performed the cancellation. Use Activity History → Bill cancellations to identify who cancelled each bill. Cashiers currently do not have bill-cancellation permission.</p>
     </section>
 
     <section className="card">
