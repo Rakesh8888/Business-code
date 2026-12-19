@@ -1,6 +1,7 @@
 "use client";
 import { FormEvent, useState } from "react";
 import BackButton from "@/components/BackButton";
+import { ThemeToggle } from "@/components/ThemeProvider";
 import Turnstile from "@/components/Turnstile";
 
 async function api(body: Record<string, string>) {
@@ -73,7 +74,7 @@ export default function OwnerSetupPage() {
     } finally { setBusy(false); }
   }
 
-  return <main className="shell auth-shell"><section className="card auth-card"><BackButton fallbackHref="/" />
+  return <main className="shell auth-shell"><section className="card auth-card"><div className="top-actions"><BackButton fallbackHref="/" /><ThemeToggle /></div>
     <div className="brand">Siva Billing ERP</div>
     <p className="muted">One-time first owner setup</p>
     <h1>Create Owner Account</h1>
