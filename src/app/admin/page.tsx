@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import BackButton from "@/components/BackButton";
 
 type User = { role: string } | null;
 type AuditEvent = { id: string; actorName: string | null; actorEmail: string | null; actorRole: string; action: string; entityType: string; summary: string; createdAt: string };
@@ -80,7 +81,7 @@ export default function AdminDashboard() {
   useEffect(() => { void load(); }, [load]);
 
   if (!authorized && !loading) {
-    return <main className="shell"><section className="card"><h1>Admin Dashboard</h1><p className="alert" role="alert">{error || "Access restricted."}</p><Link className="action" href="/">Back to ERP</Link></section></main>;
+    return <main className="shell"><section className="card"><h1>Admin Dashboard</h1><p className="alert" role="alert">{error || "Access restricted."}</p><BackButton fallbackHref="/" /></section></main>;
   }
 
   const bills = Number(report?.sales?.bills || 0);
@@ -91,7 +92,7 @@ export default function AdminDashboard() {
   return <main className="shell">
     <header className="top">
       <div><div className="brand">Siva Billing ERP</div><div className="muted">Owner / Admin Dashboard</div></div>
-      <div className="top-actions"><Link className="secondary" href="/">ERP</Link><Link className="secondary" href="/audit">Activity History</Link><Link className="secondary" href="/admin/staff-reports">Cashier Reports</Link><Link className="secondary" href="/admin/features">Module Controls</Link><Link className="secondary" href="/security">Security</Link></div>
+      <div className="top-actions"><BackButton fallbackHref="/" /><Link className="secondary" href="/">ERP</Link><Link className="secondary" href="/audit">Activity History</Link><Link className="secondary" href="/admin/staff-reports">Cashier Reports</Link><Link className="secondary" href="/admin/features">Module Controls</Link><Link className="secondary" href="/security">Security</Link></div>
     </header>
 
     <section className="card">
