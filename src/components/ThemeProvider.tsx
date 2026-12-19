@@ -82,9 +82,9 @@ export function ThemeToggle({ className = "secondary theme-switch" }: { classNam
         {dark ? "☀" : "☾"}
       </button>
       <details className="brightness-control">
-        <summary aria-label="Adjust screen brightness" title="Adjust screen brightness">◐</summary>
+        <summary aria-label="Adjust interface brightness" title="Adjust interface brightness">◐</summary>
         <div className="brightness-panel">
-          <label htmlFor="erp-surface-brightness"><span>Screen brightness</span><span>{context.brightness}%</span></label>
+          <label htmlFor="erp-surface-brightness"><span>Interface brightness</span><span>{context.brightness}%</span></label>
           <input
             id="erp-surface-brightness"
             type="range"
