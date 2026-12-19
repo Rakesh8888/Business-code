@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import BackButton from "@/components/BackButton";
+import { ThemeToggle } from "@/components/ThemeProvider";
 
 
 type Session = {
@@ -126,7 +127,7 @@ export default function SecurityPage() {
     <main className="shell">
       <header className="top">
         <div><div className="brand">Siva Billing ERP</div><div className="muted">Account protection and sign-in activity</div></div>
-        <BackButton fallbackHref="/" />
+        <div className="top-actions"><ThemeToggle /><BackButton fallbackHref="/" /></div>
       </header>
       <section className="card" style={{ marginTop: 18 }}>
         <h1>Security Center</h1>
