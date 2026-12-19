@@ -315,3 +315,5 @@ html { color-scheme:light; }
  .language-option { min-height:52px; padding:7px 8px; }
  .language-option.selected { padding:6px 7px; }
 }
+
+.language-header-button { min-height:32px; height:32px; padding:5px 9px; font-size:12px; }
