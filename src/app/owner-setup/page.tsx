@@ -1,6 +1,7 @@
 "use client";
 import { FormEvent, useState } from "react";
 import Link from "next/link";
+import BackButton from "@/components/BackButton";
 import Turnstile from "@/components/Turnstile";
 
 async function api(body: Record<string, string>) {
@@ -73,7 +74,7 @@ export default function OwnerSetupPage() {
     } finally { setBusy(false); }
   }
 
-  return <main className="shell auth-shell"><section className="card auth-card">
+  return <main className="shell auth-shell"><section className="card auth-card"><BackButton fallbackHref="/" />
     <div className="brand">Siva Billing ERP</div>
     <p className="muted">One-time first owner setup</p>
     <h1>Create Owner Account</h1>
@@ -89,6 +90,6 @@ export default function OwnerSetupPage() {
     </form>
     {error&&<p className="error">{error}</p>}
     <p className="muted small">This is a one-time setup for the first Owner account. The administrator setup key and security verification are checked securely by the server. No invitation code is shown or copied manually.</p>
-    <p><Link href="/">Back to sign in</Link></p>
+    
   </section></main>;
 }
