@@ -1,9 +1,9 @@
 /* Shiva ERP Billing — clean, consistent UI system */
 :root{
   color-scheme:light;
-  --page:#F5F6F8;
-  --surface:#FFFFFF;
-  --surface-2:#EEF0F3;
+  --page:#E7E9ED;
+  --surface:color-mix(in srgb,#FFFFFF var(--ui-surface-white,58%),#D9DCE1);
+  --surface-2:#D9DCE1;
   --ink:#202632;
   --muted:#626B78;
   --border:#D9DCE1;
@@ -11,7 +11,7 @@
   --accent-hover:#873126;
   --gold:#D4A017;
   --success:#285C39;
-  --success-bg:#EAF4E8;
+  --success-bg:color-mix(in srgb,#A8D5A2 58%,#FFFFFF);
   --danger-bg:#F9EAE7;
   --danger:#842C23;
   --radius:12px;
@@ -36,7 +36,6 @@
 }
 *{box-sizing:border-box}
 html{color-scheme:light}
-:root[data-theme="dark"] html{color-scheme:dark}
 body{margin:0;background:var(--page);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:14px;line-height:1.5}
 button,input,select,textarea{font:inherit}
 button{cursor:pointer}
@@ -199,4 +198,25 @@ label{min-width:0}
 @media(max-width:760px) {
   .theme-toggle { right:10px; top:10px; }
   .app-footer { margin-top:16px; }
+}
+
+
+/* Shared comfort controls: less glare, visible grey and restrained green */
+.theme-controls{display:inline-flex;align-items:center;gap:6px;position:relative}
+.theme-controls .theme-switch,.theme-controls .theme-toggle{position:static;width:32px;min-width:32px;height:32px;min-height:32px;padding:0;border-radius:7px;font-size:16px;line-height:1}
+.brightness-control{position:relative}
+.brightness-control summary{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid var(--border);border-radius:7px;background:var(--surface-2);color:var(--ink);font-size:17px;cursor:pointer;list-style:none}
+.brightness-control summary::-webkit-details-marker{display:none}
+.brightness-panel{position:absolute;z-index:40;top:calc(100% + 8px);right:0;width:220px;padding:13px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.18)}
+.brightness-panel label{display:flex;justify-content:space-between;gap:10px;margin-bottom:9px;color:var(--ink);font-size:12px;font-weight:650}
+.brightness-panel input{width:100%;accent-color:var(--accent)}
+.back-button{order:-1;min-height:34px;height:34px;padding:6px 11px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--ink);font-size:12px;font-weight:650;white-space:nowrap}
+.back-button:hover{background:var(--border)}
+.top-actions .back-button{margin-right:2px}
+.success{background:var(--success-bg);border-color:#A8D5A2;color:#285C39}
+:root[data-theme="dark"] .success{border-color:#6FAE75;color:#D8F0D4}
+@media(max-width:760px){
+  .theme-controls{gap:5px}
+  .brightness-panel{right:0}
+  .back-button{min-height:32px;height:32px;padding:5px 9px}
 }
