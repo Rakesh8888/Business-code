@@ -20,8 +20,8 @@
 :root[data-theme="dark"]{
   color-scheme:dark;
   --page:#111827;
-  --surface:#1E293B;
-  --surface-2:#263449;
+  --surface:color-mix(in srgb,#263449 var(--ui-surface-white,58%),#111827);
+  --surface-2:color-mix(in srgb,#263449 var(--ui-surface-white,58%),#1B2636);
   --ink:#F8FAFC;
   --muted:#B8C3D1;
   --border:#354457;
