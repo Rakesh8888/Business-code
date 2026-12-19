@@ -371,3 +371,96 @@ body{background:var(--page);color:var(--ink)}
  .overview-strip strong{font-size:12px}
  .theme-switch{padding:7px 9px}
 }
+
+
+/* Authoritative Shiva ERP palette — exact requested Day and Night colours.
+   Keep this block last so older theme declarations cannot override it. */
+:root{
+  color-scheme:light;
+  --erp-grey:#D9DCE1;
+  --erp-brick-red:#A63D2F;
+  --erp-gold:#D4A017;
+  --erp-light-green:#A8D5A2;
+  --page:#F5F6F8;
+  --surface:#FFFFFF;
+  --surface-raised:#FFFFFF;
+  --ink:#202632;
+  --muted:#626B78;
+  --accent:var(--erp-brick-red);
+  --accent-hover:#873126;
+  --border:var(--erp-grey);
+  --soft:#EEF0F3;
+  --danger:#A63D2F;
+  --success:#285C39;
+  --success-bg:#EAF4E8;
+  --gold-bg:#FBF3D9;
+}
+html{color-scheme:light}
+body{background:var(--page);color:var(--ink)}
+.card,.overview-strip,.more-menu-panel,.nav-more-panel{background:var(--surface);border-color:var(--border)}
+.action,.tab.active,.nav-item.active{background:var(--erp-brick-red);border-color:var(--erp-brick-red);color:#fff}
+.action:hover,.tab.active:hover,.nav-item.active:hover{background:#873126;border-color:#873126}
+.secondary,.tab,.nav-item{background:#fff;color:var(--ink);border-color:var(--erp-grey)}
+.secondary:hover,.tab:hover,.nav-item:hover{background:#EEF0F3}
+.table th{background:#EEF0F3;color:#303846}
+.success{background:var(--success-bg);color:var(--success);border-color:#C8DEC4}
+.alert{background:#F9EAE7;color:#842C23;border-color:#EDC9C3}
+.error{color:var(--erp-brick-red)}
+.consent-panel{background:#F5F6F8;border-color:var(--erp-grey)}
+.consent-option input{accent-color:var(--erp-brick-red)}
+.field{background:#fff;color:var(--ink);border-color:#C5CBD3}
+.field:focus{outline:2px solid rgba(166,61,47,.22);border-color:var(--erp-brick-red)}
+:focus-visible{outline:2px solid var(--erp-gold);outline-offset:2px}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --page:#111827;
+  --surface:#1E293B;
+  --surface-raised:#263449;
+  --ink:#F8FAFC;
+  --muted:#B8C3D1;
+  --accent:#C45A4B;
+  --accent-hover:#D36C5C;
+  --border:#354457;
+  --soft:#263449;
+  --danger:#FFAAA1;
+  --success:#A8D5A2;
+  --success-bg:#183B2B;
+  --gold-bg:#3B321D;
+}
+:root[data-theme="dark"] body{background:var(--page);color:var(--ink)}
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .overview-strip,
+:root[data-theme="dark"] .more-menu-panel,
+:root[data-theme="dark"] .nav-more-panel{background:var(--surface);border-color:var(--border)}
+:root[data-theme="dark"] .field{background:#172235;color:var(--ink);border-color:#526176}
+:root[data-theme="dark"] .field::placeholder{color:#AEBACA}
+:root[data-theme="dark"] .secondary,
+:root[data-theme="dark"] .tab,
+:root[data-theme="dark"] .nav-item{background:#263449;color:#F1F5F9;border-color:#46576D}
+:root[data-theme="dark"] .secondary:hover,
+:root[data-theme="dark"] .tab:hover,
+:root[data-theme="dark"] .nav-item:hover{background:#304158}
+:root[data-theme="dark"] .action,
+:root[data-theme="dark"] .tab.active,
+:root[data-theme="dark"] .nav-item.active{background:#A63D2F;color:#fff;border-color:#C45A4B}
+:root[data-theme="dark"] .action:hover,
+:root[data-theme="dark"] .tab.active:hover,
+:root[data-theme="dark"] .nav-item.active:hover{background:#BD5142}
+:root[data-theme="dark"] .table th{background:#263449;color:#E7EDF5}
+:root[data-theme="dark"] .table th,
+:root[data-theme="dark"] .table td{border-color:var(--border)}
+:root[data-theme="dark"] .consent-panel{background:#202E42;border-color:var(--border)}
+:root[data-theme="dark"] .consent-option{color:var(--ink)}
+:root[data-theme="dark"] .report{background:#172235;color:var(--ink)}
+:root[data-theme="dark"] .alert{background:#482A27;color:#FFD8D3;border-color:#70403A}
+:root[data-theme="dark"] .success{background:#183B2B;color:#B8E7C6;border-color:#315E43}
+:root[data-theme="dark"] .error{color:#FFAAA1}
+:root[data-theme="dark"] .theme-toggle{background:#1E293B;color:#F8FAFC;border-color:#46576D}
+:root[data-theme="dark"] .overview-strip>div{border-color:var(--border)}
+:root[data-theme="dark"] .more-menu-panel a,
+:root[data-theme="dark"] .more-menu-panel button,
+:root[data-theme="dark"] .nav-more-panel button{color:var(--ink)}
+/* Small, consistent controls; keep touch targets usable on phones. */
+.action,.secondary,.tab,.nav-item{font-size:13px;font-weight:600;border-radius:8px}
+.action,.secondary{min-height:38px;padding:8px 12px}
+@media(max-width:720px){.action,.secondary,.tab,.nav-item{min-height:40px}}
