@@ -288,3 +288,30 @@ html { color-scheme:light; }
   .module-row { gap:9px; padding:9px 10px; }
   .state-button { min-width:58px; min-height:34px; }
 }
+
+
+/* First-launch language selection */
+.language-shell { padding-top:24px; padding-bottom:28px; }
+.language-card { width:min(100%,480px); max-height:calc(100vh - 48px); overflow:hidden; display:flex; flex-direction:column; gap:10px; padding:22px; }
+.language-card h1 { margin:2px 0 0; font-size:25px; letter-spacing:-.5px; }
+.language-card>p { margin:0; }
+.language-search-label { display:grid; gap:6px; margin-top:8px; color:var(--ink); font-size:12px; font-weight:650; }
+.language-list { display:grid; grid-template-columns:1fr 1fr; gap:7px; overflow-y:auto; min-height:0; max-height:min(42vh,360px); padding:2px; }
+.language-option { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto; gap:1px 7px; min-width:0; min-height:56px; padding:9px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface-2); color:var(--ink); text-align:left; }
+.language-option:hover { border-color:var(--gold); }
+.language-option.selected { border:2px solid var(--accent); background:var(--gold-soft); padding:8px 9px; }
+.language-native { font-size:14px; font-weight:750; line-height:1.35; overflow-wrap:anywhere; }
+.language-name { color:var(--muted); font-size:10px; line-height:1.3; }
+.language-check { grid-column:2; grid-row:1 / span 2; align-self:center; color:var(--success); font-size:16px; font-weight:800; }
+.language-continue { margin-top:4px; }
+.language-footnote { text-align:center; }
+.language-empty { grid-column:1/-1; padding:14px 4px; text-align:center; }
+.language-change { align-self:flex-end; border:0; background:transparent; color:var(--accent); font-size:12px; font-weight:700; }
+@media(max-width:420px) {
+ .language-shell { padding:12px 0; }
+ .language-card { max-height:calc(100vh - 24px); padding:16px; }
+ .language-card h1 { font-size:22px; }
+ .language-list { grid-template-columns:1fr 1fr; max-height:44vh; gap:6px; }
+ .language-option { min-height:52px; padding:7px 8px; }
+ .language-option.selected { padding:6px 7px; }
+}
