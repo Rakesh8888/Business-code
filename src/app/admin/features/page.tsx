@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import BackButton from "@/components/BackButton";
 
 type Feature = { key: string; label: string; description: string; enabled: boolean; updatedAt: string | null };
 type AuditEvent = { id: string; featureKey: string; oldEnabled: boolean; newEnabled: boolean; createdAt: string; changedBy: string };
@@ -57,7 +57,7 @@ export default function FeatureControlsPage() {
   }
   return <main className="shell module-settings">
     <header className="settings-top">
-      <Link className="back-link" href="/">‹ Back</Link>
+      <BackButton fallbackHref="/" />
       <span className="top-caption">SIVA BILLING ERP</span>
       <span className="top-spacer" />
     </header>
