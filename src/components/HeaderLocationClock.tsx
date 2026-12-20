@@ -8,7 +8,7 @@ function formatDate(value: Date) {
   return new Intl.DateTimeFormat("en-IN", {
     timeZone: "Asia/Kolkata",
     day: "2-digit",
-    month: "2-digit",
+    month: "short",
     year: "numeric"
   }).format(value);
 }
@@ -37,21 +37,27 @@ export default function HeaderLocationClock() {
     const update = () => setNow(new Date());
     update();
     const timer = window.setInterval(update, 1000);
+
     fetch("/api/business/location", {
       credentials: "same-origin",
-      cache: "no-store"
+      cache: "no-store",
+      headers: { Accept: "application/json" }
     })
-      .then(response => response.ok ? response.json() as Promise<LocationResponse> : null)
+      .then(async response => {
+        if (!response.ok) return null;
+        return await response.json() as LocationResponse;
+      })
       .then(data => {
         if (active && data) {
-          setCity(data.city);
+          setCity(data.city?.trim() || null);
           setCanEdit(data.canEdit === true);
           setCityInput(data.city || "");
         }
       })
       .catch(() => {
-        // Keep the header usable if the registration address is unavailable.
+        // Date and time remain visible if the registered address cannot be loaded.
       });
+
     return () => {
       active = false;
       window.clearInterval(timer);
@@ -66,12 +72,12 @@ export default function HeaderLocationClock() {
       const response = await fetch("/api/business/location", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ city: cityInput })
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Could not save the shop city.");
-      setCity(data.city);
+      setCity(data.city || null);
       setEditing(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save the shop city.");
@@ -80,25 +86,52 @@ export default function HeaderLocationClock() {
     }
   }
 
-  if (!now) return <span className="muted today-label">Loading time…</span>;
-
   return (
-    <span className="muted today-label" aria-label="Registered shop location, date and India time">
-      {city ? `${city} · ` : ""}
-      {formatDate(now)} · {formatTime(now)}
-      {canEdit && !editing && (
-        <button type="button" className="secondary" style={{ marginLeft: 8, padding: "4px 8px", minHeight: 30, fontSize: 12 }} onClick={() => { setCityInput(city || ""); setError(""); setEditing(true); }}>
-          {city ? "Edit city" : "Add city"}
-        </button>
-      )}
+    <div className="header-location-clock" aria-label="Shop location, date and India time">
+      <div className="header-location-line">
+        <span className="header-city" aria-live="polite">
+          {city || (now ? "Shop city unavailable" : "Loading shop location…")}
+        </span>
+        {now ? (
+          <time className="header-date-time" dateTime={now.toISOString()}>
+            <span>{formatDate(now)}</span>
+            <span aria-hidden="true">·</span>
+            <span>{formatTime(now)}</span>
+          </time>
+        ) : (
+          <span className="header-date-time" role="status">Date and time loading…</span>
+        )}
+        {canEdit && !editing && (
+          <button
+            type="button"
+            className="secondary header-city-edit"
+            onClick={() => { setCityInput(city || ""); setError(""); setEditing(true); }}
+          >
+            {city ? "Edit city" : "Add city"}
+          </button>
+        )}
+      </div>
       {editing && (
-        <form onSubmit={saveCity} style={{ display: "inline-flex", alignItems: "center", gap: 6, marginLeft: 8 }}>
-          <input className="field" aria-label="Shop town or city" placeholder="Town / City" value={cityInput} onChange={event => setCityInput(event.target.value)} maxLength={80} required style={{ width: 130, minHeight: 34, padding: "4px 8px" }} />
-          <button type="submit" className="action" disabled={saving || !cityInput.trim()} style={{ minHeight: 34, padding: "4px 8px", fontSize: 12 }}>{saving ? "Saving…" : "Save"}</button>
-          <button type="button" className="secondary" disabled={saving} onClick={() => { setEditing(false); setError(""); }} style={{ minHeight: 34, padding: "4px 8px", fontSize: 12 }}>Cancel</button>
+        <form className="header-city-form" onSubmit={saveCity}>
+          <label className="header-city-label" htmlFor="registered-shop-city">Shop town / city</label>
+          <input
+            id="registered-shop-city"
+            className="field"
+            placeholder="Enter town or city"
+            value={cityInput}
+            onChange={event => setCityInput(event.target.value)}
+            maxLength={80}
+            required
+          />
+          <button type="submit" className="action" disabled={saving || !cityInput.trim()}>
+            {saving ? "Saving…" : "Save"}
+          </button>
+          <button type="button" className="secondary" disabled={saving} onClick={() => { setEditing(false); setError(""); }}>
+            Cancel
+          </button>
         </form>
       )}
-      {error && <span role="alert" className="error" style={{ display: "block" }}>{error}</span>}
-    </span>
+      {error && <span role="alert" className="error header-city-error">{error}</span>}
+    </div>
   );
 }
