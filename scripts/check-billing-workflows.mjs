@@ -19,6 +19,9 @@ const adminPage = read("src/app/admin/page.tsx");
 const migration = read("database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql");
 const adminShiftApi = read("src/app/api/admin/cash-shifts/route.ts");
 const entitlements = read("src/lib/features.ts");
+const paymentSubmit = read("src/app/api/subscription/payments/route.ts");
+const paymentReview = read("src/app/api/platform-admin/subscription-payments/route.ts");
+const subscriptionApi = read("src/app/api/platform-admin/subscriptions/route.ts");
 
 const checks = [
   ["sale creation requires same-origin requests", sales, "requireSameOrigin(request)"],
@@ -66,6 +69,14 @@ const checks = [
   ["Admin dashboard displays shift cash variance", adminPage, "Cashier Shift Closing"],
   ["Admin cash shift date regex validates date digits", adminShiftApi, String.raw`/^\d{4}-\d{2}-\d{2}$/`],
   ["subscription entitlements are enforced by feature gate", entitlements, "subscription.feature_entitlements?.[key] !== true"],
+  ["subscription payment submission is Owner/Admin only", paymentSubmit, 'roles: ["owner", "admin"]'],
+  ["pending payment submission does not activate a plan", paymentSubmit, "Your plan will not activate until the credit is confirmed."],
+  ["only Platform Admin can verify subscription payments", paymentReview, "platformAdmin: true"],
+  ["payment verification is single-review locked", paymentReview, 'payment.status !== "pending"'],
+  ["verified payment activates subscription transactionally", paymentReview, "INSERT INTO tenant_subscriptions"],
+  ["remote plan changes are Platform Admin only", subscriptionApi, "platformAdmin: true"],
+  ["remote entitlement changes are audited", subscriptionApi, "tenant_subscription_events"],
+
 ];
 
 const failures = checks
