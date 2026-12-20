@@ -15,6 +15,7 @@ const restaurantRemoval = readFileSync(new URL("../database/migrations/013_remov
 const onlineOrders = readFileSync(new URL("../database/migrations/014_online_orders_feature.sql", import.meta.url), "utf8");
 const onlineOrderMetadata = readFileSync(new URL("../database/migrations/015_online_order_metadata.sql", import.meta.url), "utf8");
 const bugReports = readFileSync(new URL("../database/migrations/016_bug_reports_and_releases.sql", import.meta.url), "utf8");
+const platformAdmin = readFileSync(new URL("../database/migrations/017_platform_admins.sql", import.meta.url), "utf8");
 const checks = [
   ["append-only audit logs", audit, [
     "CREATE TABLE IF NOT EXISTS audit_logs",
@@ -111,6 +112,11 @@ const checks = [
     "sales_marketplace_order_unique_idx",
     "'swiggy_instamart'",
   ]],
+  ["platform admin access mapping", platformAdmin, [
+    "CREATE TABLE IF NOT EXISTS public.platform_admins",
+    "FOREIGN KEY (user_id, tenant_id) REFERENCES public.users(id, tenant_id) ON DELETE CASCADE",
+    "platform_admins_tenant_idx",
+  ]],
   ["tenant-scoped bug reports and releases", bugReports, [
     "CREATE TABLE IF NOT EXISTS public.bug_reports",
     "CREATE TABLE IF NOT EXISTS public.bug_report_events",
@@ -137,4 +143,4 @@ if (failures.length) {
   console.error("Database schema guard failed:\\n" + failures.join("\\n"));
   process.exit(1);
 }
-console.log("Database schema guard passed: tenant-scoped ERP data, payments, cashier shifts, security foundation, Restaurant POS removal, optional Online Orders and order metadata are present.");
+console.log("Database schema guard passed: tenant-scoped ERP data, payments, cashier shifts, security foundation, Restaurant POS removal, optional Online Orders, bug reports/releases and Platform Admin access mapping are present.");
