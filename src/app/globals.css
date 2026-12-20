@@ -1,9 +1,9 @@
 /* Shiva ERP Billing — clean, consistent UI system */
 :root{
   color-scheme:light;
-  --page:#E7E9ED;
-  --surface:color-mix(in srgb,#FFFFFF var(--ui-surface-white,58%),#D9DCE1);
-  --surface-2:#D9DCE1;
+  --page:color-mix(in srgb,#F4F5F7 var(--ui-brightness,58%),#AEB5C0);
+  --surface:color-mix(in srgb,#FFFFFF var(--ui-brightness,58%),#AEB5C0);
+  --surface-2:color-mix(in srgb,#E7E9ED var(--ui-brightness,58%),#AAB2BE);
   --ink:#202632;
   --muted:#626B78;
   --border:#D9DCE1;
@@ -19,9 +19,9 @@
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
-  --page:#111827;
-  --surface:color-mix(in srgb,#263449 var(--ui-surface-white,58%),#111827);
-  --surface-2:color-mix(in srgb,#263449 var(--ui-surface-white,58%),#1B2636);
+  --page:color-mix(in srgb,#263449 var(--ui-brightness,58%),#080D17);
+  --surface:color-mix(in srgb,#34445B var(--ui-brightness,58%),#111827);
+  --surface-2:color-mix(in srgb,#40516A var(--ui-brightness,58%),#151F2E);
   --ink:#F8FAFC;
   --muted:#B8C3D1;
   --border:#354457;
