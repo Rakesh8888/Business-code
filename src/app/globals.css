@@ -317,3 +317,43 @@ html { color-scheme:light; }
 }
 
 .language-header-button { min-height:32px; height:32px; padding:5px 9px; font-size:12px; }
+
+
+/* Keep language, day/night, brightness and sign-out together in one footer row. */
+.app-footer {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:nowrap;
+}
+.footer-preferences {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+}
+.language-footer-button {
+  min-height:32px;
+  height:32px;
+  padding:5px 10px;
+  border-radius:7px;
+  font-size:12px;
+  white-space:nowrap;
+}
+.app-footer .theme-controls {
+  display:inline-flex;
+  flex:0 0 auto;
+  align-items:center;
+  gap:6px;
+}
+.app-footer .brightness-control,
+.app-footer .brightness-control summary {
+  flex:0 0 auto;
+}
+@media(max-width:420px) {
+  .app-footer { gap:7px; }
+  .footer-preferences { gap:5px; }
+  .language-footer-button { padding:5px 7px; font-size:11px; }
+  .app-footer .signout-button { padding:5px 8px; }
+}
