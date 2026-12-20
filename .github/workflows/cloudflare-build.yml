@@ -51,6 +51,8 @@ jobs:
         run: npm run check:security
       - name: Validate API route access policies
         run: npm run check:routes
+      - name: Validate core billing workflows
+        run: npm run check:billing
       - name: TypeScript check
         run: npm run typecheck
       - name: Build Next.js for Cloudflare
