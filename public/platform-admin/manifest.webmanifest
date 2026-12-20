@@ -1,0 +1,15 @@
+{
+  "id": "/platform-admin/",
+  "name": "Siva Global Admin",
+  "short_name": "Global Admin",
+  "description": "Private platform administration portal",
+  "start_url": "/platform-admin/",
+  "scope": "/platform-admin/",
+  "display": "standalone",
+  "background_color": "#101827",
+  "theme_color": "#101827",
+  "orientation": "any",
+  "icons": [
+    { "src": "/platform-admin/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
