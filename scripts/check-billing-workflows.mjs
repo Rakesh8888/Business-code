@@ -1,0 +1,60 @@
+import { readFileSync } from "node:fs";
+
+const read = path => {
+  try { return readFileSync(new URL("../" + path, import.meta.url), "utf8"); }
+  catch { throw new Error("Required billing source file is missing: " + path); }
+};
+
+const sales = read("src/app/api/sales/route.ts");
+const cancel = read("src/app/api/sales/[saleId]/cancel/route.ts");
+const refund = read("src/app/api/sales/[saleId]/refund/route.ts");
+const shifts = read("src/app/api/cash-shifts/route.ts");
+const closeShift = read("src/app/api/cash-shifts/close/route.ts");
+const staff = read("src/app/api/admin/staff-performance/route.ts");
+const migration = read("database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql");
+
+const checks = [
+  ["sale creation requires same-origin requests", sales, "requireSameOrigin(request)"],
+  ["sale creation requires an authenticated session", sales, "requireSession()"],
+  ["sale lines are validated and capped", sales, "lines.length>100"],
+  ["products are tenant-scoped and locked before stock validation", sales, "AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE"],
+  ["sale rejects insufficient stock", sales, "Insufficient stock for "],
+  ["cash receipts require an open cashier shift", sales, "Open your cashier shift before accepting cash payments."],
+  ["sale payments are stored in the payment ledger", sales, "INSERT INTO sale_payments"],
+  ["inventory is decremented in the sale transaction", sales, "stock=stock-${item.qty}"],
+  ["sale line items are stored", sales, "INSERT INTO sale_items"],
+  ["sale creation is audited with actor identity", sales, "action: \"sale.created\""],
+  ["discounts are restricted to management", sales, "Only management can apply invoice discounts."],
+  ["cancellation is restricted to Owner/Admin/Manager", cancel, 'roles: ["owner", "admin", "manager"]'],
+  ["cancellation requires a reason", cancel, "cancellation reason (at least 4 characters)"],
+  ["cancellation restores inventory", cancel, "stock = stock +"],
+  ["cancellation records the acting user and reason", cancel, "cancelled_by=${session!.userId}"],
+  ["cancellation writes an audit event", cancel, 'action: "sale.cancelled"'],
+  ["refunds are restricted to Owner/Admin", refund, 'roles: ["owner", "admin"]'],
+  ["refund amount cannot exceed net collected amount", refund, "amount > remaining"],
+  ["refunds require a reason", refund, "refund reason (at least 4 characters)"],
+  ["refund writes an audit event", refund, 'action: "sale.refund_paid"'],
+  ["cash shift opening requires same-origin requests", shifts, "requireSameOrigin(request)"],
+  ["cash shift opening is tenant/user scoped", shifts, "tenant_id=${session!.tenantId} AND user_id=${session!.userId}"],
+  ["cash shift opening is audited", shifts, 'action: "cash_shift.opened"'],
+  ["database prevents duplicate open shifts per cashier", migration, "cashier_one_open_shift_per_user_idx"],
+  ["cash shift close computes cash received and refunds", closeShift, "cash_received=${received}, cash_refunded=${refunded}"],
+  ["cash shift close records expected cash and variance", closeShift, "expected_cash=${expected}, counted_cash=${countedCash}, variance=${variance}"],
+  ["cash shift close is audited", closeShift, 'action: "cash_shift.closed"'],
+  ["cashier reports count login and logout events", staff, "a.action = 'auth.login'"],
+  ["cashier reports count logout events", staff, "a.action = 'auth.logout'"],
+  ["cashier reports identify the actual cancelling user", staff, "s.cancelled_by"],
+  ["cashier reports use India timezone boundaries", staff, "AT TIME ZONE 'Asia/Kolkata'"],
+  ["cashier reports are restricted to Owner/Admin", staff, 'roles: ["owner", "admin"]'],
+];
+
+const failures = checks
+  .filter(([, source, marker]) => !source.includes(marker))
+  .map(([label]) => label);
+
+if (failures.length) {
+  console.error("Billing workflow guard failed:\n" + failures.map(item => "- " + item).join("\n"));
+  process.exit(1);
+}
+
+console.log("Billing workflow guard passed: " + checks.length + " core billing, inventory, payment, cancellation, refund, cashier-shift and audit assertions.");
