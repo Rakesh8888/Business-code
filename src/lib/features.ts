@@ -21,8 +21,11 @@ export async function featurePlanEntitled(tenantId: string, key: OptionalFeature
     });
   if (!rows.length) return true;
   const subscription = rows[0];
-  const inGoodStanding = ["trial", "active"].includes(String(subscription.status)) &&
-    (!subscription.expires_at || new Date(String(subscription.expires_at)).getTime() > Date.now());
+  const expiresAt = subscription.expires_at ? new Date(String(subscription.expires_at)).getTime() : null;
+  const notExpired = expiresAt !== null && Number.isFinite(expiresAt) && expiresAt > Date.now();
+  const inGoodStanding = subscription.status === "active"
+    ? expiresAt === null || notExpired
+    : subscription.status === "trial" && notExpired;
   return inGoodStanding && subscription.feature_entitlements?.[key] === true;
 }
 
