@@ -94,11 +94,11 @@ export default function HeaderLocationClock() {
     }
 
     setFindingLocation(true);
-    setLocationMessage("Getting a precise GPS fix… Keep device Location turned on.");
+    setLocationMessage("Getting a precise device location… Keep device Location turned on and allow Precise Location.");
     navigator.geolocation.getCurrentPosition(
       async position => {
         try {
-          setLocationMessage("GPS received. Finding the nearest town…");
+          setLocationMessage("Device location received. Finding the nearest town…");
           const response = await fetch("/api/business/location/reverse", {
             method: "POST",
             credentials: "same-origin",
@@ -187,13 +187,13 @@ export default function HeaderLocationClock() {
       {nearbyTown && (
         <div className="header-gps-result" role="status" aria-live="polite">
           <strong>Current location: Near {nearbyTown}{nearbyArea ? ", " + nearbyArea : ""}</strong>
-          <span>GPS accuracy: {gpsAccuracy === null ? "unknown" : gpsAccuracy < 1000 ? "about " + Math.round(gpsAccuracy) + " m" : "about " + (gpsAccuracy / 1000).toFixed(1) + " km"}.{gpsAccuracy !== null && gpsAccuracy > 5000 ? " Accuracy is low; turn on Precise Location and retry." : ""} This is your device location, not the registered shop address.</span>
+          <span>Estimated location accuracy radius: {gpsAccuracy === null ? "unknown" : gpsAccuracy < 1000 ? "about " + Math.round(gpsAccuracy) + " m" : "about " + (gpsAccuracy / 1000).toFixed(1) + " km"}.{gpsAccuracy !== null && gpsAccuracy > 5000 ? " Accuracy is low; turn on Precise Location and retry." : ""} This is your device location, not the registered shop address.</span>
         </div>
       )}
       {locationMessage && (
         <div className="header-gps-message" role="status" aria-live="polite">
           {locationMessage}
-          <span className="header-gps-privacy">Location is checked only when you tap the button; coordinates are not saved in this app.</span>
+          <span className="header-gps-privacy">Location is checked only when you tap the button. Coordinates are sent to the map lookup service to find the town and are not saved by this app.</span>
         </div>
       )}
       {editing && (
