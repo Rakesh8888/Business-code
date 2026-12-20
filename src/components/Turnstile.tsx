@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 declare global {
   interface Window {
@@ -18,62 +18,112 @@ declare global {
   }
 }
 
+type Status = "loading" | "ready" | "verified" | "error";
+
 export default function Turnstile({ onVerify, resetKey, action = "login" }: { onVerify: (token: string) => void; resetKey: number; action?: string }) {
   const container = useRef<HTMLDivElement>(null);
   const callback = useRef(onVerify);
+  const [status, setStatus] = useState<Status>("loading");
+  const [retryKey, setRetryKey] = useState(0);
   callback.current = onVerify;
 
   useEffect(() => {
     let widgetId: string | undefined;
     let cancelled = false;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    let script: HTMLScriptElement | null = null;
 
-    const render = async () => {
+    const fail = () => {
+      if (cancelled) return;
+      setStatus("error");
+      callback.current("");
+    };
+
+    const mount = () => {
+      if (cancelled || !container.current) return;
+      if (!window.turnstile) {
+        fail();
+        return;
+      }
       try {
-        const configResponse = await fetch("/api/config/turnstile", { cache: "no-store" });
-        if (!configResponse.ok) return;
-        const config = await configResponse.json() as { siteKey?: string };
-        if (cancelled || !config.siteKey || !container.current) return;
+        widgetId = window.turnstile.render(container.current, {
+          sitekey: (window as Window & { __sivaTurnstileSiteKey?: string }).__sivaTurnstileSiteKey || "",
+          action,
+          theme: "auto",
+          callback: token => {
+            if (cancelled) return;
+            setStatus("verified");
+            callback.current(token);
+          },
+          "expired-callback": () => {
+            if (cancelled) return;
+            setStatus("ready");
+            callback.current("");
+          },
+          "error-callback": fail
+        });
+        setStatus("ready");
+      } catch {
+        fail();
+      }
+    };
 
-        const mount = () => {
-          if (cancelled || !window.turnstile || !container.current || widgetId) return;
-          widgetId = window.turnstile.render(container.current, {
-            sitekey: config.siteKey!,
-            action,
-            theme: "auto",
-            callback: token => callback.current(token),
-            "expired-callback": () => callback.current(""),
-            "error-callback": () => callback.current("")
-          });
-        };
+    const initialise = async () => {
+      setStatus("loading");
+      callback.current("");
+      try {
+        const response = await fetch("/api/config/turnstile", { cache: "no-store" });
+        if (!response.ok) throw new Error("Security verification configuration unavailable");
+        const config = await response.json() as { siteKey?: string };
+        if (cancelled || !config.siteKey || !container.current) throw new Error("Security verification is not configured");
+        (window as Window & { __sivaTurnstileSiteKey?: string }).__sivaTurnstileSiteKey = config.siteKey;
 
         if (window.turnstile) {
           mount();
           return;
         }
 
-        const existing = document.querySelector<HTMLScriptElement>('script[data-turnstile="true"]');
-        if (existing) {
-          existing.addEventListener("load", mount, { once: true });
-        } else {
-          const script = document.createElement("script");
-          script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-          script.async = true;
-          script.defer = true;
-          script.dataset.turnstile = "true";
-          script.addEventListener("load", mount, { once: true });
-          document.head.appendChild(script);
+        script = document.querySelector<HTMLScriptElement>('script[data-turnstile="true"]');
+        if (script) {
+          script.remove();
+          script = null;
         }
+        script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.async = true;
+        script.defer = true;
+        script.dataset.turnstile = "true";
+        script.onload = mount;
+        script.onerror = fail;
+        document.head.appendChild(script);
+        timeoutId = setTimeout(() => {
+          if (!window.turnstile) fail();
+        }, 15000);
       } catch {
-        callback.current("");
+        fail();
       }
     };
 
-    void render();
+    void initialise();
     return () => {
       cancelled = true;
+      if (timeoutId) clearTimeout(timeoutId);
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
     };
-  }, [resetKey]);
+  }, [resetKey, retryKey, action]);
 
-  return <div ref={container} aria-label="Security verification" />;
+  return (
+    <div className="turnstile-container" aria-label="Security verification">
+      <div ref={container} />
+      {status === "loading" && <p className="muted small" role="status">Loading security verification…</p>}
+      {status === "ready" && <p className="muted small" role="status">Complete the Cloudflare security check to send your OTP.</p>}
+      {status === "verified" && <p className="muted small" role="status">Security check completed.</p>}
+      {status === "error" && (
+        <div role="alert">
+          <p className="error small">Security verification could not load. Check your internet connection and try again.</p>
+          <button type="button" className="secondary" onClick={() => setRetryKey(value => value + 1)}>Reload security check</button>
+        </div>
+      )}
+    </div>
+  );
 }
