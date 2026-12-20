@@ -157,8 +157,8 @@ export default function AdminDashboard() {
             <td>{item.staffName}<div className="muted small">{item.staffEmail} · {item.role}</div></td>
             <td>{new Date(item.openedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</td>
             <td>{item.status === "open" ? "Open" : "Closed"}</td>
-            <td>{money(item.openingCash)}</td><td>{money(item.cashReceived)}</td><td>{money(item.cashRefunded)}</td>
-            <td>{money(item.expectedCash)}</td><td>{money(item.countedCash)}</td>
+            <td>{money(item.openingCash)}</td><td>{item.cashReceived == null ? "—" : money(item.cashReceived)}</td><td>{item.cashRefunded == null ? "—" : money(item.cashRefunded)}</td>
+            <td>{item.expectedCash == null ? "—" : money(item.expectedCash)}</td><td>{item.countedCash == null ? "—" : money(item.countedCash)}</td>
             <td>{item.variance == null ? "—" : money(item.variance)}{item.closeNote && <div className="muted small">{item.closeNote}</div>}</td>
           </tr>)}
         </tbody></table></div>}
