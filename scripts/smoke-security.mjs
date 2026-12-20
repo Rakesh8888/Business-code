@@ -22,6 +22,9 @@ const protectedRoutes = [
   "/api/auth/security/events",
   "/api/auth/security/sessions",
   "/api/auth/me",
+  "/api/subscription/payments",
+  "/api/platform-admin/subscriptions",
+  "/api/platform-admin/subscription-payments",
 ];
 const failures = [];
 for (const path of protectedRoutes) {
