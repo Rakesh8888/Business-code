@@ -13,8 +13,15 @@ export const OPTIONAL_FEATURES = {
 export type OptionalFeatureKey = keyof typeof OPTIONAL_FEATURES;
 
 export async function featureEnabled(tenantId: string, key: OptionalFeatureKey) {
+  const subscriptionRowsPromise = db()`SELECT status, expires_at, feature_entitlements FROM tenant_subscriptions WHERE tenant_id=${tenantId} LIMIT 1`
+    .catch(error => {
+      // Keep pre-migration shops operational while migration 018 is being applied.
+      // Any database error other than a missing table remains a hard failure.
+      if ((error as { code?: string })?.code === "42P01") return [];
+      throw error;
+    });
   const [subscriptionRows, flagRows] = await Promise.all([
-    db()`SELECT status, expires_at, feature_entitlements FROM tenant_subscriptions WHERE tenant_id=${tenantId} LIMIT 1`,
+    subscriptionRowsPromise,
     db()`SELECT enabled FROM tenant_feature_flags WHERE tenant_id=${tenantId} AND feature_key=${key} LIMIT 1`,
   ]);
 
