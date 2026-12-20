@@ -80,6 +80,9 @@ const checks = [
   ["verified payment activates subscription transactionally", paymentReview, "INSERT INTO tenant_subscriptions"],
   ["remote plan changes are Platform Admin only", subscriptionApi, "platformAdmin: true"],
   ["remote entitlement changes are audited", subscriptionApi, "tenant_subscription_events"],
+  ["trial access cannot continue without an expiry date", entitlements, 'subscription.status === "trial" && notExpired'],
+  ["Platform Admin cannot create an unlimited trial", subscriptionApi, 'nextStatus === "trial" && !nextExpiry'],
+
 
 ];
 
