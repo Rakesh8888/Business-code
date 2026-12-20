@@ -587,3 +587,127 @@ label,
   .header-gps-button { min-height:42px; }
   .header-gps-result,.header-gps-message { width:100%; }
 }
+
+
+/* UI/UX refinement — compact hierarchy and true black dark mode. */
+:root[data-theme="dark"] {
+  --page:#050505;
+  --surface:#101010;
+  --surface-2:#191919;
+  --ink:#F5F5F5;
+  --muted:#B8B8B8;
+  --border:#303030;
+  --accent:#D6A943;
+  --accent-hover:#E8BD62;
+  --gold:#E8BD62;
+  --gold-soft:#302718;
+  --success:#9DD6A2;
+  --success-bg:#14251A;
+  --danger:#FFB4AA;
+  --danger-bg:#2B1513;
+  --off-bg:#252525;
+  --off-ink:#E5E5E5;
+  --shadow:0 2px 8px rgba(0,0,0,.34);
+}
+:root[data-theme="dark"] body { background:var(--page); color:var(--ink); }
+:root[data-theme="dark"] .nav-more-panel,
+:root[data-theme="dark"] .nav-group a,
+:root[data-theme="dark"] .nav-group button {
+  background:#111;
+  border-color:#333;
+  color:#F5F5F5;
+}
+:root[data-theme="dark"] .nav-group a:hover,
+:root[data-theme="dark"] .nav-group button:hover,
+:root[data-theme="dark"] .nav-group button.selected { background:#242424; }
+:root[data-theme="dark"] .nav-group h3 { color:#D8D8D8; }
+:root[data-theme="dark"] .language-option.selected {
+  background:#302718;
+  border-color:#E8BD62;
+  color:#FFF4D2;
+}
+:root[data-theme="dark"] .language-option.selected .language-native { color:#FFF4D2; }
+:root[data-theme="dark"] .language-option.selected .language-name { color:#E8D8B2; }
+:root[data-theme="dark"] .language-option.selected .language-check { color:#E8BD62; }
+
+/* Remove oversized headings, oversized controls and excessive header copy. */
+.shell { width:min(100% - 28px,1240px); padding-top:14px; }
+.top { gap:10px; padding:2px 0 10px; }
+.brand { font-size:19px; letter-spacing:-.35px; font-weight:760; }
+.top .muted { margin-top:1px; font-size:12px; line-height:1.3; }
+.top-actions { gap:6px; }
+.top-actions > a.secondary,
+.top-actions > button.secondary {
+  min-height:34px;
+  padding:6px 9px;
+  border-radius:7px;
+  font-size:12px;
+  font-weight:650;
+  line-height:1.2;
+}
+.main-nav { gap:6px; margin:10px 0 12px; }
+.nav-item,.nav-more summary {
+  min-width:0;
+  min-height:36px;
+  padding:7px 11px;
+  gap:6px;
+  border-radius:7px;
+  font-size:12px;
+  font-weight:650;
+}
+.card { padding:15px; border-radius:10px; }
+.card h2 { margin-bottom:10px; font-size:16px; letter-spacing:-.12px; }
+.card h3 { font-size:14px; }
+.section-title { margin:17px 0 9px; }
+.work-grid { gap:12px; }
+.stack { gap:10px; }
+.item-row { padding:9px 0; }
+.action,.secondary,.tab {
+  min-height:36px;
+  padding:7px 11px;
+  gap:6px;
+  border-radius:7px;
+  font-size:12px;
+  font-weight:650;
+}
+.field { min-height:40px; padding:8px 10px; font-size:14px; }
+.table th,.table td { padding:8px 10px; font-size:12px; }
+.table th { font-size:11px; }
+.overview-strip { margin-bottom:12px; }
+.overview-strip>div { padding:10px 12px; }
+.overview-strip span { font-size:11px; }
+.overview-strip strong { font-size:18px; }
+.header-location-clock { gap:3px; font-size:11px; }
+.header-location-line { gap:4px 7px; }
+.header-gps-button,.header-city-edit { min-height:32px; padding:5px 8px; font-size:11px; }
+.header-gps-result,.header-gps-message { padding:6px 8px; font-size:11px; }
+.header-gps-result span,.header-gps-privacy { font-size:11px; }
+.audit-entry { padding:11px 2px; }
+.audit-entry time { font-size:11px; }
+.small { font-size:12px; }
+@media(max-width:760px) {
+  .shell { width:calc(100% - 20px); padding-top:10px; }
+  .top { gap:8px; padding-bottom:9px; }
+  .top-actions { gap:5px; }
+  .top-actions > a.secondary,
+  .top-actions > button.secondary { min-height:36px; padding:6px 8px; font-size:11px; }
+  .main-nav { overflow-x:auto; flex-wrap:nowrap; padding:2px 0 5px; scrollbar-width:thin; }
+  .nav-item,.nav-more summary { flex:0 0 auto; min-height:38px; padding:7px 10px; }
+  .card { padding:13px; }
+  .work-grid { gap:10px; }
+  .header-location-clock { align-items:flex-start; }
+  .header-gps-button,.header-city-edit { min-height:38px; }
+}
+@media(max-width:420px) {
+  .brand { font-size:18px; }
+  .top-actions > a.secondary,
+  .top-actions > button.secondary { min-height:36px; font-size:11px; }
+  .overview-strip>div { padding:8px 6px; }
+  .overview-strip span { font-size:10px; }
+  .overview-strip strong { font-size:15px; }
+  .card h2 { font-size:15px; }
+}
+@media(min-width:1280px) {
+  .shell { padding-top:18px; }
+  .card { padding:17px; }
+}
