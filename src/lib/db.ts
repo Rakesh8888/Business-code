@@ -23,7 +23,7 @@ function createClient(connectionString: string) {
   });
 }
 
-export function db() {
+export function db(...args: any[]) {
   let context: ReturnType<typeof getCloudflareContext> | undefined;
   try {
     context = getCloudflareContext();
@@ -50,7 +50,7 @@ export function db() {
       client = createClient(connectionString);
       requestClients.set(key, client);
     }
-    return client;
+    return args.length === 0 ? client : (client as any)(...args);
   }
 
   if (!localClient) {
@@ -62,7 +62,7 @@ export function db() {
     }
     localClient = createClient(url);
   }
-  return localClient;
+  return args.length === 0 ? localClient : (localClient as any)(...args);
 }
 
 export function getTenantId() {
