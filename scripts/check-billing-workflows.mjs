@@ -64,7 +64,7 @@ const checks = [
   ["Admin cash shift report is owner/admin only", adminShifts, 'roles: ["owner", "admin"]'],
   ["Admin cash shift report uses tenant scope", adminShifts, "s.tenant_id = $1"],
   ["Admin dashboard displays shift cash variance", adminPage, "Cashier Shift Closing"],
-  ["Admin cash shift date regex validates date digits", adminShiftApi, String.raw`/^\\d{4}-\\d{2}-\\d{2}$/`],
+  ["Admin cash shift date regex validates date digits", adminShiftApi, String.raw`/^\d{4}-\d{2}-\d{2}$/`],
   ["subscription entitlements are enforced by feature gate", entitlements, "subscription.feature_entitlements?.[key] !== true"],
 ];
 
