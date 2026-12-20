@@ -72,7 +72,8 @@ export async function currentSession(allowPasswordSetup = false, allowIdleExpire
 
     const tokenHash = await sha256(token);
     const rows = await db().unsafe(
-      `SELECT s.id, s.last_seen_at, u.role
+      `SELECT s.id, s.last_seen_at, u.role,
+         EXISTS (SELECT 1 FROM platform_admins pa WHERE pa.user_id = u.id AND pa.tenant_id = u.tenant_id) AS platform_admin
        FROM auth_sessions s
        JOIN users u ON u.id = s.user_id AND u.tenant_id = s.tenant_id
        WHERE s.id = $1 AND s.tenant_id = $2 AND s.user_id = $3
@@ -95,6 +96,7 @@ export async function currentSession(allowPasswordSetup = false, allowIdleExpire
       userId: payload.sub,
       tenantId: payload.tenantId,
       role,
+      platformAdmin: rows[0].platform_admin === true && ["owner", "admin"].includes(role),
       passwordSetupRequired,
       sessionId: String(payload.jti),
     };
