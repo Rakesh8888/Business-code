@@ -11,12 +11,15 @@ const refund = read("src/app/api/sales/[saleId]/refund/route.ts");
 const shifts = read("src/app/api/cash-shifts/route.ts");
 const closeShift = read("src/app/api/cash-shifts/close/route.ts");
 const staff = read("src/app/api/admin/staff-performance/route.ts");
+const payments = read("src/app/api/payments/route.ts");
 const migration = read("database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql");
 
 const checks = [
   ["sale creation requires same-origin requests", sales, "requireSameOrigin(request)"],
   ["sale creation requires an authenticated session", sales, "requireSession()"],
   ["sale lines are validated and capped", sales, "lines.length>100"],
+  ["duplicate product lines are combined before stock checks", sales, "const aggregatedLines = new Map<string, number>()"],
+  ["combined quantities are bounded before stock checks", sales, "Combined product quantity is too large."],
   ["products are tenant-scoped and locked before stock validation", sales, "AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE"],
   ["sale rejects insufficient stock", sales, "Insufficient stock for "],
   ["cash receipts require an open cashier shift", sales, "Open your cashier shift before accepting cash payments."],
@@ -46,6 +49,8 @@ const checks = [
   ["cashier reports identify the actual cancelling user", staff, "s.cancelled_by"],
   ["cashier reports use India timezone boundaries", staff, "AT TIME ZONE 'Asia/Kolkata'"],
   ["cashier reports are restricted to Owner/Admin", staff, 'roles: ["owner", "admin"]'],
+  ["cashier report dates reject impossible calendar dates", staff, "isValidDateOnly(from)"],
+  ["payment history rejects malformed customer UUID filters", payments, "Invalid customer ID."],
 ];
 
 const failures = checks
@@ -57,4 +62,4 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log("Billing workflow guard passed: " + checks.length + " core billing, inventory, payment, cancellation, refund, cashier-shift and audit assertions.");
+console.log("Billing workflow guard passed: " + checks.length + " core billing, inventory, payment, cancellation, refund, cashier-shift, date-validation and audit assertions.");
