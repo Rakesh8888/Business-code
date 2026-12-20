@@ -10,7 +10,7 @@ const BRIGHTNESS_KEY = "siva-erp-surface-brightness";
 const DEFAULT_BRIGHTNESS = 58;
 
 function applyBrightness(value: number) {
-  document.documentElement.style.setProperty("--ui-surface-white", `${value}%`);
+  document.documentElement.style.setProperty("--ui-brightness", `${value}%`);
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
