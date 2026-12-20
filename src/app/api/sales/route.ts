@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession, requireSameOrigin } from "@/lib/http";
 import { writeAudit } from "@/lib/audit";
+import { requireFeature } from "@/lib/features";
 export const runtime = "nodejs";
 const money=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 export async function GET(request:NextRequest){
  const {session,response}=await requireSession();if(response)return response;
  const limit=Math.min(100,Math.max(1,Number(request.nextUrl.searchParams.get("limit")||50)));
- const rows=await db()`SELECT s.id,s.invoice_no,s.subtotal,s.tax_total,s.discount,s.grand_total,s.payment_method,s.payment_status,s.status,s.cancellation_reason,s.created_at, COALESCE(p.paid,0)::numeric(14,2) AS paid_amount, COALESCE(r.refunded,0)::numeric(14,2) AS refunded_amount FROM sales s LEFT JOIN (SELECT sale_id,tenant_id,SUM(amount) AS paid FROM sale_payments GROUP BY sale_id,tenant_id) p ON p.sale_id=s.id AND p.tenant_id=s.tenant_id LEFT JOIN (SELECT sale_id,tenant_id,SUM(amount) AS refunded FROM sale_refunds GROUP BY sale_id,tenant_id) r ON r.sale_id=s.id AND r.tenant_id=s.tenant_id WHERE s.tenant_id=${session!.tenantId} ORDER BY s.created_at DESC LIMIT ${limit}`;
+ const rows=await db()`SELECT s.id,s.invoice_no,s.subtotal,s.tax_total,s.discount,s.grand_total,s.payment_method,s.payment_status,s.status,s.order_channel,s.marketplace,s.marketplace_order_id,s.cancellation_reason,s.created_at, COALESCE(p.paid,0)::numeric(14,2) AS paid_amount, COALESCE(r.refunded,0)::numeric(14,2) AS refunded_amount FROM sales s LEFT JOIN (SELECT sale_id,tenant_id,SUM(amount) AS paid FROM sale_payments GROUP BY sale_id,tenant_id) p ON p.sale_id=s.id AND p.tenant_id=s.tenant_id LEFT JOIN (SELECT sale_id,tenant_id,SUM(amount) AS refunded FROM sale_refunds GROUP BY sale_id,tenant_id) r ON r.sale_id=s.id AND r.tenant_id=s.tenant_id WHERE s.tenant_id=${session!.tenantId} ORDER BY s.created_at DESC LIMIT ${limit}`;
  return NextResponse.json({sales:rows});
 }
 export async function POST(request:NextRequest){
@@ -19,6 +20,18 @@ export async function POST(request:NextRequest){
   if(!lines.length||lines.length>100)return NextResponse.json({error:"A bill must contain 1 to 100 items."},{status:400});
   const discount=Number(b.discount||0);if(!Number.isFinite(discount)||discount<0)return NextResponse.json({error:"Invalid discount."},{status:400});
   if(discount>0 && !["owner","admin","manager"].includes(session!.role))return NextResponse.json({error:"Only management can apply invoice discounts."},{status:403});
+  const orderChannel=String(b.orderChannel||"walk_in");
+  const marketplace=b.marketplace==null||b.marketplace===""?null:String(b.marketplace);
+  const marketplaceOrderId=b.marketplaceOrderId==null||b.marketplaceOrderId===""?null:String(b.marketplaceOrderId).trim();
+  if(!["walk_in","online"].includes(orderChannel))return NextResponse.json({error:"Invalid order type."},{status:400});
+  if(orderChannel==="online"){
+   const disabled=await requireFeature(session!.tenantId,"online_orders");
+   if(disabled)return disabled;
+   if(!["blinkit","amazon","swiggy_instamart","bigbasket","zepto","other"].includes(marketplace||""))return NextResponse.json({error:"Choose a valid online order platform."},{status:400});
+   if(marketplaceOrderId&&marketplaceOrderId.length>120)return NextResponse.json({error:"Platform order ID must be 120 characters or fewer."},{status:400});
+  }else if(marketplace||marketplaceOrderId){
+   return NextResponse.json({error:"Marketplace details are only allowed for Online Customer orders."},{status:400});
+  }
   const paymentStatus=String(b.paymentStatus||"paid");
   const paymentMethod=String(b.paymentMethod||"cash");
   if(!["paid","partial","due"].includes(paymentStatus))return NextResponse.json({error:"Invalid payment status."},{status:400});
@@ -65,7 +78,7 @@ export async function POST(request:NextRequest){
     if(!shift.length)throw new Error("Open your cashier shift before accepting cash payments.");
    }
    const invoice="SIVA-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,8).toUpperCase();
-   const saleRows=await tx`INSERT INTO sales(tenant_id,invoice_no,customer_id,subtotal,tax_total,discount,grand_total,payment_method,payment_status,notes,created_by) VALUES(${session!.tenantId},${invoice},${resolvedCustomerId},${subtotal},${taxTotal},${discount},${grand},${paymentMethod},${paymentStatus},${b.notes||null},${session!.userId}) RETURNING id,invoice_no,grand_total,created_at`;
+   const saleRows=await tx`INSERT INTO sales(tenant_id,invoice_no,customer_id,subtotal,tax_total,discount,grand_total,payment_method,payment_status,order_channel,marketplace,marketplace_order_id,notes,created_by) VALUES(${session!.tenantId},${invoice},${resolvedCustomerId},${subtotal},${taxTotal},${discount},${grand},${paymentMethod},${paymentStatus},${orderChannel},${marketplace},${marketplaceOrderId},${b.notes||null},${session!.userId}) RETURNING id,invoice_no,grand_total,created_at`;
    const sale=saleRows[0];
    if(paidAmount>0)await tx`INSERT INTO sale_payments(tenant_id,sale_id,amount,payment_method,received_by) VALUES(${session!.tenantId},${sale.id},${paidAmount},${paymentMethod},${session!.userId})`;
    if(phoneE164){
@@ -86,7 +99,7 @@ export async function POST(request:NextRequest){
     await tx`UPDATE products SET stock=stock-${item.qty},updated_at=now() WHERE id=${item.id} AND tenant_id=${session!.tenantId}`;
     await tx`INSERT INTO sale_items(tenant_id,sale_id,product_id,product_name,quantity,unit_price,tax_rate,tax_amount,line_total) VALUES(${session!.tenantId},${sale.id},${item.id},${item.name},${item.qty},${item.price},${item.rate},${item.tax},${item.total})`;
    }
-   await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "sale.created", entityType: "sale", entityId: String(sale.id), summary: `Created invoice ${sale.invoice_no} for ₹${grand.toFixed(2)}`, afterData: { invoiceNo: sale.invoice_no, items: prepared, subtotal, taxTotal, discount, grandTotal: grand, paidAmount, balanceDue: money(grand-paidAmount), paymentMethod, paymentStatus } });
+   await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "sale.created", entityType: "sale", entityId: String(sale.id), summary: `Created invoice ${sale.invoice_no} for ₹${grand.toFixed(2)}`, afterData: { invoiceNo: sale.invoice_no, items: prepared, subtotal, taxTotal, discount, grandTotal: grand, paidAmount, balanceDue: money(grand-paidAmount), paymentMethod, paymentStatus, orderChannel, marketplace, marketplaceOrderId } });
    return {sale,items:prepared,subtotal,taxTotal,discount,grandTotal:grand,paidAmount,balanceDue:money(grand-paidAmount)};
   });
   return NextResponse.json(result,{status:201});
