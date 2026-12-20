@@ -8,7 +8,7 @@ export async function GET() {
   const { response } = await requireSession({ platformAdmin: true });
   if (response) return response;
 
-  const [businesses, reports, releases] = await Promise.all([
+  const [businesses, reports, releases, openBugReportCount] = await Promise.all([
     db()`SELECT t.id, t.name, t.slug, t.created_at AS "createdAt",
       count(b.id)::int AS "bugReportCount",
       count(b.id) FILTER (WHERE b.status IN ('new','reopened','triaged','in_progress'))::int AS "openBugCount"
@@ -23,14 +23,12 @@ export async function GET() {
     db()`SELECT r.id, r.version, r.channel, r.title, r.release_notes AS "releaseNotes",
       r.commit_sha AS "commitSha", r.published_at AS "publishedAt", t.name AS "businessName"
       FROM erp_releases r JOIN tenants t ON t.id=r.tenant_id
-      ORDER BY r.published_at DESC LIMIT 100`
+      ORDER BY r.published_at DESC LIMIT 100`,
+    db()`SELECT count(*)::int AS total FROM bug_reports
+      WHERE status IN ('new', 'reopened', 'triaged', 'in_progress')`
   ]);
 
-  const openBugReports = reports.reduce(
-    (total: number, report: { status: string }) =>
-      total + (["new", "reopened", "triaged", "in_progress"].includes(report.status) ? 1 : 0),
-    0
-  );
+  const openBugReports = Number(openBugReportCount[0]?.total ?? 0);
 
   return NextResponse.json(
     {
