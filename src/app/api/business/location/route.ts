@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requireSession } from "@/lib/http";
+import { requireSession, requireSameOrigin } from "@/lib/http";
 
 export const runtime = "nodejs";
 
@@ -32,7 +32,40 @@ export async function GET() {
   if (response) return response;
   const rows = await db()`SELECT address FROM tenants WHERE id = ${session!.tenantId} LIMIT 1`;
   return NextResponse.json(
-    { city: cityFromRegisteredAddress(rows[0]?.address) },
+    {
+      city: cityFromRegisteredAddress(rows[0]?.address),
+      canEdit: ["owner", "admin", "manager"].includes(session!.role)
+    },
     { headers: { "Cache-Control": "no-store, max-age=0" } }
   );
+}
+
+export async function POST(request: NextRequest) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
+  const { session, response } = await requireSession();
+  if (response) return response;
+  if (!["owner", "admin", "manager"].includes(session!.role)) {
+    return NextResponse.json({ error: "Only shop administrators can update the registered shop city." }, { status: 403 });
+  }
+
+  try {
+    const body = await request.json();
+    const city = typeof body.city === "string" ? body.city.trim().replace(/\s+/g, " ") : "";
+    if (!city || city.length > 80 || /[,\n\r]/.test(city) || !/[\p{L}]/u.test(city)) {
+      return NextResponse.json({ error: "Enter a valid town or city name (up to 80 characters)." }, { status: 400 });
+    }
+
+    const rows = await db()`SELECT address FROM tenants WHERE id = ${session!.tenantId} FOR UPDATE`;
+    if (!rows[0]) return NextResponse.json({ error: "Shop registration was not found." }, { status: 404 });
+    const existingAddress = typeof rows[0].address === "string" ? rows[0].address.trim() : "";
+    const existingCity = cityFromRegisteredAddress(existingAddress);
+    const updatedAddress = existingCity
+      ? existingAddress.split(",").map((part: string) => part.trim()).filter(Boolean).slice(0, -1).concat(city).join(", ")
+      : [existingAddress, city].filter(Boolean).join(", ");
+    await db()`UPDATE tenants SET address = ${updatedAddress} WHERE id = ${session!.tenantId}`;
+    return NextResponse.json({ success: true, city }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+  } catch {
+    return NextResponse.json({ error: "Could not save the shop city. Please try again." }, { status: 500 });
+  }
 }
