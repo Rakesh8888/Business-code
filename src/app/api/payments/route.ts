@@ -13,6 +13,9 @@ export async function GET(request: NextRequest) {
   const disabled = await requireFeature(session!.tenantId, "dues");
   if (disabled) return disabled;
   const customerId = request.nextUrl.searchParams.get("customerId");
+  if (customerId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(customerId)) {
+    return NextResponse.json({ error: "Invalid customer ID." }, { status: 400 });
+  }
   const rows = await db()`
     SELECT s.id AS "saleId", s.invoice_no AS "invoiceNo",
       s.customer_id AS "customerId", c.name AS "customerName",
