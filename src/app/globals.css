@@ -425,3 +425,92 @@ html { color-scheme:light; }
   background:#6F5428;
   color:#FFFFFF;
 }
+
+
+/* Accessibility readability pass: stronger type, larger small text, higher contrast. */
+html { font-size:16px; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+body {
+  font-size:16px;
+  line-height:1.6;
+  font-weight:500;
+  letter-spacing:.005em;
+  -webkit-font-smoothing:auto;
+  text-rendering:optimizeLegibility;
+}
+:root { --muted:#4D5663; }
+:root[data-theme="dark"] { --muted:#D0D8E3; }
+
+h1,h2,h3,h4,h5,h6,
+.brand,
+.card h2,
+.settings-title-row h1 {
+  color:var(--ink);
+  font-weight:750;
+  line-height:1.35;
+}
+.card h2 { font-size:19px; }
+.card h3 { font-size:16px; font-weight:700; }
+p, li, label, legend, summary { line-height:1.6; }
+label,
+.stack label,
+.language-search-label {
+  color:var(--ink);
+  font-size:15px;
+  font-weight:650;
+}
+.muted { color:var(--muted); }
+.small { font-size:14px; line-height:1.55; }
+.error { font-size:14px; font-weight:650; }
+.today-label { font-size:13px; font-weight:600; }
+
+.action,.secondary,.tab,
+.nav-item,.nav-more summary,
+.nav-group a,.nav-group button,
+.back-button,.language-footer-button {
+  font-size:14px;
+  font-weight:700;
+  line-height:1.35;
+}
+.action,.secondary,.tab { min-height:44px; padding:10px 15px; }
+.nav-item,.nav-more summary { min-height:44px; }
+.nav-group a,.nav-group button { min-height:42px; }
+.nav-group h3 { font-size:12px; font-weight:800; }
+.field {
+  min-height:46px;
+  padding:11px 12px;
+  font-size:16px;
+  font-weight:550;
+  line-height:1.45;
+}
+.field::placeholder { color:var(--muted); opacity:1; font-weight:500; }
+.table th,.table td { font-size:14px; line-height:1.5; }
+.table th { font-size:13px; font-weight:800; color:var(--ink); }
+.overview-strip span { font-size:13px; font-weight:650; color:var(--muted); }
+.overview-strip strong { font-size:20px; font-weight:800; }
+.item-row b,.total-row b { font-weight:750; }
+.consent-option { font-size:14px; font-weight:550; }
+.report { font-size:14px; line-height:1.6; }
+.audit-action { font-size:12px; font-weight:800; }
+.audit-entry time { font-size:13px; font-weight:600; color:var(--muted); }
+.language-native { font-size:15px; font-weight:800; }
+.language-name { font-size:12px; font-weight:600; color:var(--muted); }
+.language-change { font-size:14px; font-weight:750; }
+.signout-button { font-size:13px; font-weight:700; }
+:focus-visible { outline-width:3px; outline-offset:3px; }
+
+@media(max-width:760px) {
+  body { font-size:16px; }
+  .brand { font-size:21px; }
+  .overview-strip span { font-size:12px; }
+  .overview-strip strong { font-size:17px; }
+  .card h2 { font-size:19px; }
+  .table th,.table td { font-size:14px; }
+  .table th { font-size:13px; }
+  .small { font-size:14px; }
+}
+@media(max-width:420px) {
+  .overview-strip span { font-size:11px; }
+  .overview-strip strong { font-size:16px; }
+  .language-name { font-size:12px; }
+  .signout-button,.language-footer-button { font-size:12px; }
+}
