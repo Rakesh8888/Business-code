@@ -14,6 +14,8 @@ const staff = read("src/app/api/admin/staff-performance/route.ts");
 const payments = read("src/app/api/payments/route.ts");
 const reports = read("src/app/api/reports/summary/route.ts");
 const home = read("src/app/page.tsx");
+const adminShifts = read("src/app/api/admin/cash-shifts/route.ts");
+const adminPage = read("src/app/admin/page.tsx");
 const migration = read("database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql");
 
 const checks = [
@@ -57,6 +59,9 @@ const checks = [
   ["sales report uses India timezone boundaries", reports, "AT TIME ZONE 'Asia/Kolkata'"],
   ["checkout sends selected payment method", home, "paymentMethod,paymentStatus"],
   ["checkout offers UPI payment", home, '<option value="upi">UPI</option>'],
+  ["Admin cash shift report is owner/admin only", adminShifts, 'roles: ["owner", "admin"]'],
+  ["Admin cash shift report uses tenant scope", adminShifts, "s.tenant_id = $1"],
+  ["Admin dashboard displays shift cash variance", adminPage, "Cashier Shift Closing"],
 ];
 
 const failures = checks
