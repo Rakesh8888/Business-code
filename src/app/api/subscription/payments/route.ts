@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
     const amount = Number(body.amount);
     const paymentMethod = String(body.paymentMethod || "");
     const referenceNo = String(body.referenceNo || "").trim().toUpperCase();
-    if (!Object.hasOwn(plans, planKey) || !Number.isFinite(amount) || amount <= 0 || amount > 10000000 || Math.round(amount * 100) !== amount * 100 ||
+    if (!Object.hasOwn(plans, planKey) || !Number.isFinite(amount) || amount <= 0 || amount > 10000000 || Math.abs(Math.round(amount * 100) - amount * 100) > 1e-8 ||
       !["upi", "bank_transfer"].includes(paymentMethod) || !/^[A-Z0-9-]{6,80}$/.test(referenceNo)) {
       return NextResponse.json({ error: "Enter a valid plan, amount, payment method and bank/UPI reference number." }, { status: 400 });
     }
