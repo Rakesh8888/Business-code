@@ -23,7 +23,9 @@ function createClient(connectionString: string) {
   });
 }
 
-export function db(...args: any[]) {
+export function db(): SqlClient;
+export function db(strings: TemplateStringsArray, ...values: any[]): ReturnType<SqlClient>;
+export function db(...args: any[]): any {
   let context: ReturnType<typeof getCloudflareContext> | undefined;
   try {
     context = getCloudflareContext();
