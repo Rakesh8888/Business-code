@@ -56,14 +56,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Enter a valid town or city name (up to 80 characters)." }, { status: 400 });
     }
 
-    const rows = await db()`SELECT address FROM tenants WHERE id = ${session!.tenantId} FOR UPDATE`;
-    if (!rows[0]) return NextResponse.json({ error: "Shop registration was not found." }, { status: 404 });
-    const existingAddress = typeof rows[0].address === "string" ? rows[0].address.trim() : "";
-    const existingCity = cityFromRegisteredAddress(existingAddress);
-    const updatedAddress = existingCity
-      ? existingAddress.split(",").map((part: string) => part.trim()).filter(Boolean).slice(0, -1).concat(city).join(", ")
-      : [existingAddress, city].filter(Boolean).join(", ");
-    await db()`UPDATE tenants SET address = ${updatedAddress} WHERE id = ${session!.tenantId}`;
+    const updated = await db().begin(async tx => {
+      const rows = await tx`SELECT address FROM tenants WHERE id = ${session!.tenantId} FOR UPDATE`;
+      if (!rows[0]) return false;
+      const existingAddress = typeof rows[0].address === "string" ? rows[0].address.trim() : "";
+      const existingCity = cityFromRegisteredAddress(existingAddress);
+      const parts = existingAddress.split(",").map((part: string) => part.trim()).filter(Boolean);
+      const cityIndex = existingCity ? parts.findIndex((part: string) => part.toLowerCase() === existingCity.toLowerCase()) : -1;
+      if (cityIndex >= 0) parts[cityIndex] = city;
+      else parts.push(city);
+      const updatedAddress = parts.join(", ");
+      await tx`UPDATE tenants SET address = ${updatedAddress} WHERE id = ${session!.tenantId}`;
+      return true;
+    });
+    if (!updated) return NextResponse.json({ error: "Shop registration was not found." }, { status: 404 });
     return NextResponse.json({ success: true, city }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch {
     return NextResponse.json({ error: "Could not save the shop city. Please try again." }, { status: 500 });
