@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import BackButton from "@/components/BackButton";
 import { ThemeToggle } from "@/components/ThemeProvider";
+import HeaderLocationClock from "@/components/HeaderLocationClock";
 
 type User = { role: string } | null;
 type AuditEvent = { id: string; actorName: string | null; actorEmail: string | null; actorRole: string; action: string; entityType: string; summary: string; createdAt: string };
@@ -93,7 +94,7 @@ export default function AdminDashboard() {
   return <main className="shell">
     <header className="top">
       <div><div className="brand">Siva Billing ERP</div><div className="muted">Owner / Admin Dashboard</div></div>
-      <div className="top-actions"><ThemeToggle /><BackButton fallbackHref="/" /><Link className="secondary" href="/">ERP</Link><Link className="secondary" href="/audit">Activity History</Link><Link className="secondary" href="/admin/staff-reports">Cashier Reports</Link><Link className="secondary" href="/bug-reports">Bug Reports</Link><Link className="secondary" href="/releases">Releases</Link><Link className="secondary" href="/admin/features">Module Controls</Link><Link className="secondary" href="/security">Security</Link></div>
+      <div className="top-actions"><HeaderLocationClock /><ThemeToggle /><BackButton fallbackHref="/" /><Link className="secondary" href="/">ERP</Link><Link className="secondary" href="/audit">Activity History</Link><Link className="secondary" href="/admin/staff-reports">Cashier Reports</Link><Link className="secondary" href="/bug-reports">Bug Reports</Link><Link className="secondary" href="/releases">Releases</Link><Link className="secondary" href="/admin/features">Module Controls</Link><Link className="secondary" href="/security">Security</Link></div>
     </header>
 
     <section className="card">
