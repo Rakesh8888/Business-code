@@ -32,6 +32,7 @@ export default function Turnstile({ onVerify, resetKey, action = "login" }: { on
     let cancelled = false;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     let script: HTMLScriptElement | null = null;
+    let siteKey = "";
 
     const fail = () => {
       if (cancelled) return;
@@ -47,7 +48,7 @@ export default function Turnstile({ onVerify, resetKey, action = "login" }: { on
       }
       try {
         widgetId = window.turnstile.render(container.current, {
-          sitekey: (window as Window & { __sivaTurnstileSiteKey?: string }).__sivaTurnstileSiteKey || "",
+          sitekey: siteKey,
           action,
           theme: "auto",
           callback: token => {
@@ -76,7 +77,7 @@ export default function Turnstile({ onVerify, resetKey, action = "login" }: { on
         if (!response.ok) throw new Error("Security verification configuration unavailable");
         const config = await response.json() as { siteKey?: string };
         if (cancelled || !config.siteKey || !container.current) throw new Error("Security verification is not configured");
-        (window as Window & { __sivaTurnstileSiteKey?: string }).__sivaTurnstileSiteKey = config.siteKey;
+        siteKey = config.siteKey;
 
         if (window.turnstile) {
           mount();
