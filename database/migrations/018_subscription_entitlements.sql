@@ -44,5 +44,7 @@ CREATE TABLE IF NOT EXISTS public.tenant_subscription_payments (
   UNIQUE (tenant_id, reference_no),
   CHECK ((status = 'verified' AND verified_by IS NOT NULL AND verified_at IS NOT NULL) OR status <> 'verified')
 );
+CREATE UNIQUE INDEX IF NOT EXISTS tenant_subscription_payments_reference_unique_idx
+  ON public.tenant_subscription_payments(reference_no);
 CREATE INDEX IF NOT EXISTS tenant_subscription_payments_status_created_idx
   ON public.tenant_subscription_payments(status, created_at DESC);
