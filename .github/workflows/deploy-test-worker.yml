@@ -57,6 +57,11 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "63abe18b0658430057f278037b07a909"
 
+      - name: Verify Test Worker and PostgreSQL health
+        run: npm run smoke:health
+        env:
+          TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+
       - name: Verify protected API routes reject unauthenticated requests
         run: npm run smoke:security
         env:
