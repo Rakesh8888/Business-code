@@ -19,6 +19,8 @@ const adminPage = read("src/app/admin/page.tsx");
 const migration = read("database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql");
 const adminShiftApi = read("src/app/api/admin/cash-shifts/route.ts");
 const entitlements = read("src/lib/features.ts");
+const featureApi = read("src/app/api/admin/features/route.ts");
+const featurePage = read("src/app/admin/features/page.tsx");
 const paymentSubmit = read("src/app/api/subscription/payments/route.ts");
 const paymentReview = read("src/app/api/platform-admin/subscription-payments/route.ts");
 const subscriptionApi = read("src/app/api/platform-admin/subscriptions/route.ts");
@@ -68,7 +70,9 @@ const checks = [
   ["Admin cash shift report uses tenant scope", adminShifts, "s.tenant_id = $1"],
   ["Admin dashboard displays shift cash variance", adminPage, "Cashier Shift Closing"],
   ["Admin cash shift date regex validates date digits", adminShiftApi, String.raw`/^\d{4}-\d{2}-\d{2}$/`],
-  ["subscription entitlements are enforced by feature gate", entitlements, "subscription.feature_entitlements?.[key] !== true"],
+  ["subscription entitlements are enforced by feature gate", entitlements, "return inGoodStanding && subscription.feature_entitlements?.[key] === true"],
+  ["shop admins cannot enable features excluded by plan", featureApi, "featurePlanEntitled(session!.tenantId, key)"],
+  ["shop feature UI disables plan-excluded modules", featurePage, "!feature.planAllowed"],
   ["subscription payment submission is Owner/Admin only", paymentSubmit, 'roles: ["owner", "admin"]'],
   ["pending payment submission does not activate a plan", paymentSubmit, "Your plan will not activate until the credit is confirmed."],
   ["only Platform Admin can verify subscription payments", paymentReview, "platformAdmin: true"],
