@@ -14,6 +14,7 @@ const salesLifecycle = readFileSync(new URL("../database/migrations/012_sales_ca
 const restaurantRemoval = readFileSync(new URL("../database/migrations/013_remove_restaurant_pos.sql", import.meta.url), "utf8");
 const onlineOrders = readFileSync(new URL("../database/migrations/014_online_orders_feature.sql", import.meta.url), "utf8");
 const onlineOrderMetadata = readFileSync(new URL("../database/migrations/015_online_order_metadata.sql", import.meta.url), "utf8");
+const bugReports = readFileSync(new URL("../database/migrations/016_bug_reports_and_releases.sql", import.meta.url), "utf8");
 const checks = [
   ["append-only audit logs", audit, [
     "CREATE TABLE IF NOT EXISTS audit_logs",
@@ -109,6 +110,13 @@ const checks = [
     "ADD COLUMN IF NOT EXISTS marketplace_order_id text",
     "sales_marketplace_order_unique_idx",
     "'swiggy_instamart'",
+  ]],
+  ["tenant-scoped bug reports and releases", bugReports, [
+    "CREATE TABLE IF NOT EXISTS public.bug_reports",
+    "CREATE TABLE IF NOT EXISTS public.bug_report_events",
+    "CREATE TABLE IF NOT EXISTS public.erp_releases",
+    "FOREIGN KEY (bug_report_id, tenant_id) REFERENCES public.bug_reports(id, tenant_id)",
+    "UNIQUE (tenant_id, channel, version)",
   ]],
 
 ];
