@@ -565,3 +565,25 @@ label,
   .shell { padding-top:10px; padding-bottom:18px; }
   .top { padding-bottom:9px; }
 }
+
+
+/* One-time device GPS lookup and nearby-town result. */
+.header-gps-button { min-height:40px; white-space:nowrap; }
+.header-gps-result,.header-gps-message {
+  display:grid;
+  gap:3px;
+  max-width:100%;
+  padding:8px 10px;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--surface-2);
+  color:var(--ink);
+  overflow-wrap:anywhere;
+}
+.header-gps-result strong { color:var(--success); }
+.header-gps-result span,.header-gps-privacy { color:var(--muted); font-size:12px; }
+.header-gps-privacy { display:block; }
+@media(max-width:760px) {
+  .header-gps-button { min-height:42px; }
+  .header-gps-result,.header-gps-message { width:100%; }
+}
