@@ -26,7 +26,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          
+
       - name: Install dependencies
         run: npm install
 
@@ -41,6 +41,9 @@ jobs:
 
       - name: Validate API route access policies
         run: npm run check:routes
+
+      - name: Validate core billing workflows
+        run: npm run check:billing
 
       - name: TypeScript check
         run: npm run typecheck
