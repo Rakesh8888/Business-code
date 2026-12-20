@@ -3,24 +3,32 @@
 import { FormEvent, useEffect, useState } from "react";
 
 type LocationResponse = { city: string | null; canEdit?: boolean };
+type ReverseLocationResponse = { town: string; area?: string | null; source?: string };
 
 function formatDate(value: Date) {
   return new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit",
-    month: "short",
-    year: "numeric"
+    timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric"
   }).format(value);
 }
 
 function formatTime(value: Date) {
   return new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: true
+    timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit",
+    second: "2-digit", hour12: true
   }).format(value);
+}
+
+function geolocationError(error: GeolocationPositionError) {
+  if (error.code === error.PERMISSION_DENIED) {
+    return "Location permission is blocked. Allow location access for this site in your browser settings, then try again.";
+  }
+  if (error.code === error.POSITION_UNAVAILABLE) {
+    return "Your device could not get a GPS location. Turn on device Location and try outdoors or near a window.";
+  }
+  if (error.code === error.TIMEOUT) {
+    return "GPS is taking too long. Keep Location on and try again.";
+  }
+  return "Could not read your device location. Please try again.";
 }
 
 export default function HeaderLocationClock() {
@@ -31,6 +39,9 @@ export default function HeaderLocationClock() {
   const [cityInput, setCityInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [nearbyTown, setNearbyTown] = useState<string | null>(null);
+  const [findingLocation, setFindingLocation] = useState(false);
+  const [locationMessage, setLocationMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -55,7 +66,7 @@ export default function HeaderLocationClock() {
         }
       })
       .catch(() => {
-        // Date and time remain visible if the registered address cannot be loaded.
+        // The clock and GPS lookup remain usable if registered-address lookup fails.
       });
 
     return () => {
@@ -63,6 +74,59 @@ export default function HeaderLocationClock() {
       window.clearInterval(timer);
     };
   }, []);
+
+  function findMyLocation() {
+    setError("");
+    setLocationMessage("");
+    setNearbyTown(null);
+
+    if (!window.isSecureContext) {
+      setLocationMessage("Location requires a secure HTTPS connection. Open the official HTTPS app address.");
+      return;
+    }
+    if (!("geolocation" in navigator)) {
+      setLocationMessage("This browser does not support device location. Try the latest Chrome or Safari.");
+      return;
+    }
+
+    setFindingLocation(true);
+    setLocationMessage("Getting a precise GPS fix… Keep device Location turned on.");
+    navigator.geolocation.getCurrentPosition(
+      async position => {
+        try {
+          setLocationMessage("GPS received. Finding the nearest town…");
+          const response = await fetch("/api/business/location/reverse", {
+            method: "POST",
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({
+              latitude: position.coords.latitude,
+              longitude: position.coords.longitude
+            })
+          });
+          const data = await response.json().catch(() => ({})) as Partial<ReverseLocationResponse> & { error?: string };
+          if (!response.ok) throw new Error(data.error || "Could not identify a nearby town from this GPS fix.");
+          if (!data.town) throw new Error("GPS worked, but no nearby town name was returned. Try again in an open area.");
+          setNearbyTown(data.town);
+          setLocationMessage(data.area ? "Nearest identified town / area" : "Nearest identified town");
+        } catch (reason) {
+          setLocationMessage(reason instanceof Error ? reason.message : "Could not identify the nearest town. Please try again.");
+        } finally {
+          setFindingLocation(false);
+        }
+      },
+      positionError => {
+        setLocationMessage(geolocationError(positionError));
+        setFindingLocation(false);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 20000,
+        maximumAge: 0
+      }
+    );
+  }
 
   async function saveCity(event: FormEvent) {
     event.preventDefault();
@@ -87,7 +151,7 @@ export default function HeaderLocationClock() {
   }
 
   return (
-    <div className="header-location-clock" aria-label="Shop location, date and India time">
+    <div className="header-location-clock" aria-label="Shop location, current location, date and India time">
       <div className="header-location-line">
         <span className="header-city" aria-live="polite">
           {city || (now ? "Shop city unavailable" : "Loading shop location…")}
@@ -101,16 +165,31 @@ export default function HeaderLocationClock() {
         ) : (
           <span className="header-date-time" role="status">Date and time loading…</span>
         )}
+        <button type="button" className="secondary header-gps-button" onClick={findMyLocation} disabled={findingLocation}>
+          {findingLocation ? "Finding…" : "Find my location"}
+        </button>
         {canEdit && !editing && (
           <button
             type="button"
             className="secondary header-city-edit"
             onClick={() => { setCityInput(city || ""); setError(""); setEditing(true); }}
           >
-            {city ? "Edit city" : "Add city"}
+            {city ? "Edit shop city" : "Add shop city"}
           </button>
         )}
       </div>
+      {nearbyTown && (
+        <div className="header-gps-result" role="status" aria-live="polite">
+          <strong>Current location: Near {nearbyTown}</strong>
+          <span>This is your device's current area, not the registered shop address.</span>
+        </div>
+      )}
+      {locationMessage && (
+        <div className="header-gps-message" role="status" aria-live="polite">
+          {locationMessage}
+          <span className="header-gps-privacy">Location is checked only when you tap the button; coordinates are not saved in this app.</span>
+        </div>
+      )}
       {editing && (
         <form className="header-city-form" onSubmit={saveCity}>
           <label className="header-city-label" htmlFor="registered-shop-city">Shop town / city</label>
