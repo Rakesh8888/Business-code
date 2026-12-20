@@ -23,11 +23,15 @@ type SessionOptions = {
   allowMfaSetup?: boolean;
   allowPasswordSetup?: boolean;
   roles?: string[];
+  platformAdmin?: boolean;
 };
 
 export async function requireSession(options: SessionOptions = {}) {
   const session = await currentSession(options.allowPasswordSetup === true);
   if (!session) return { session: null, response: NextResponse.json({ error: "Authentication required." }, { status: 401 }) };
+  if (options.platformAdmin && !session.platformAdmin) {
+    return { session: null, response: NextResponse.json({ error: "Platform Admin permission required." }, { status: 403 }) };
+  }
   if (options.roles && !options.roles.includes(session.role)) {
     return { session: null, response: NextResponse.json({ error: "Permission denied." }, { status: 403 }) };
   }
