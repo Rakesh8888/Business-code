@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import BackButton from "@/components/BackButton";
 import { ThemeToggle } from "@/components/ThemeProvider";
 
-type Feature = { key: string; label: string; description: string; enabled: boolean; updatedAt: string | null };
+type Feature = { key: string; label: string; description: string; enabled: boolean; planAllowed: boolean; updatedAt: string | null };
 type AuditEvent = { id: string; featureKey: string; oldEnabled: boolean; newEnabled: boolean; createdAt: string; changedBy: string };
 
 const moduleCopy: Record<string, { title: string; detail: string; mark: string }> = {
@@ -140,14 +140,14 @@ export default function FeatureControlsPage() {
                       <div className="module-mark" aria-hidden="true">{copy.mark}</div>
                       <div className="module-copy">
                         <span className="module-name">{copy.title}</span>
-                        <span className="module-detail">{copy.detail}</span>
+                        <span className="module-detail">{copy.detail}{!feature.planAllowed ? " · Not included in current plan" : ""}</span>
                       </div>
                       <button
                         type="button"
                         className={feature.enabled ? "state-button is-on" : "state-button is-off"}
                         disabled={Boolean(busy)}
                         aria-pressed={feature.enabled}
-                        aria-label={`${copy.title}: currently ${feature.enabled ? "ON" : "OFF"}. Turn ${feature.enabled ? "off" : "on"}`}
+                        aria-label={feature.planAllowed ? `${copy.title}: currently ${feature.enabled ? "ON" : "OFF"}. Turn ${feature.enabled ? "off" : "on"}` : `${copy.title}: not included in the current plan`}
                         onClick={() => void toggle(feature)}
                       >
                         {isBusy ? "Saving…" : feature.enabled ? "ON" : "OFF"}
