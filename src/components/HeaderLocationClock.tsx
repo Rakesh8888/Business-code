@@ -113,7 +113,9 @@ export default function HeaderLocationClock() {
           if (!response.ok) throw new Error(data.error || "Could not identify a nearby town from this GPS fix.");
           if (!data.town) throw new Error("GPS worked, but no nearby town name was returned. Try again in an open area.");
           setNearbyTown(data.town);
-          setLocationMessage(data.area ? "Nearest identified town / area" : "Nearest identified town");
+          setNearbyArea(data.area || null);
+          setGpsAccuracy(position.coords.accuracy);
+          setLocationMessage("Nearest town identified from your current GPS position.");
         } catch (reason) {
           setLocationMessage(reason instanceof Error ? reason.message : "Could not identify the nearest town. Please try again.");
         } finally {
@@ -184,8 +186,8 @@ export default function HeaderLocationClock() {
       </div>
       {nearbyTown && (
         <div className="header-gps-result" role="status" aria-live="polite">
-          <strong>Current location: Near {nearbyTown}</strong>
-          <span>This is your device's current area, not the registered shop address.</span>
+          <strong>Current location: Near {nearbyTown}{nearbyArea ? ", " + nearbyArea : ""}</strong>
+          <span>GPS accuracy: {gpsAccuracy === null ? "unknown" : gpsAccuracy < 1000 ? "about " + Math.round(gpsAccuracy) + " m" : "about " + (gpsAccuracy / 1000).toFixed(1) + " km"}.{gpsAccuracy !== null && gpsAccuracy > 5000 ? " Accuracy is low; turn on Precise Location and retry." : ""} This is your device location, not the registered shop address.</span>
         </div>
       )}
       {locationMessage && (
