@@ -5,7 +5,7 @@ import Link from "next/link";
 import BackButton from "@/components/BackButton";
 import { ThemeToggle } from "@/components/ThemeProvider";
 
-type User = { role: string; platformAdmin?: boolean } | null;
+type User = { role: string } | null;
 type AuditEvent = { id: string; actorName: string | null; actorEmail: string | null; actorRole: string; action: string; entityType: string; summary: string; createdAt: string };
 type Report = { from: string; to: string; sales: { bills: number; sales: number; tax: number; discounts: number }; topProducts: Array<{ product_name: string; quantity: number; amount: number }>; lowStock: Array<{ id: string; name: string; sku: string; stock: number; reorder_level: number }>; expenses: { total: number } };
 type Feature = { key: string; label: string; enabled: boolean };
@@ -24,7 +24,6 @@ async function api<T>(url: string): Promise<T> {
 export default function AdminDashboard() {
   const [user, setUser] = useState<User>(null);
   const [authorized, setAuthorized] = useState(false);
-  const [platformAdmin, setPlatformAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [from, setFrom] = useState(today());
@@ -42,7 +41,6 @@ export default function AdminDashboard() {
     setError("");
     try {
       const me = await api<{ user: User }>("/api/auth/me");
-      setPlatformAdmin(me.user?.platformAdmin === true);
       if (!me.user || !["owner", "admin"].includes(me.user.role)) {
         setUser(me.user);
         setAuthorized(false);
@@ -95,7 +93,7 @@ export default function AdminDashboard() {
   return <main className="shell">
     <header className="top">
       <div><div className="brand">Siva Billing ERP</div><div className="muted">Owner / Admin Dashboard</div></div>
-      <div className="top-actions"><ThemeToggle /><BackButton fallbackHref="/" /><Link className="secondary" href="/">ERP</Link><Link className="secondary" href="/audit">Activity History</Link><Link className="secondary" href="/admin/staff-reports">Cashier Reports</Link>{platformAdmin && }<Link className="secondary" href="/bug-reports">Bug Reports</Link><Link className="secondary" href="/releases">Releases</Link><Link className="secondary" href="/admin/features">Module Controls</Link><Link className="secondary" href="/security">Security</Link></div>
+      <div className="top-actions"><ThemeToggle /><BackButton fallbackHref="/" /><Link className="secondary" href="/">ERP</Link><Link className="secondary" href="/audit">Activity History</Link><Link className="secondary" href="/admin/staff-reports">Cashier Reports</Link><Link className="secondary" href="/bug-reports">Bug Reports</Link><Link className="secondary" href="/releases">Releases</Link><Link className="secondary" href="/admin/features">Module Controls</Link><Link className="secondary" href="/security">Security</Link></div>
     </header>
 
     <section className="card">
