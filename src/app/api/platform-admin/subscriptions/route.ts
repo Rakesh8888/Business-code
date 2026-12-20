@@ -54,13 +54,14 @@ export async function PATCH(request: NextRequest) {
       const currentRows = await tx`SELECT plan_key, status, starts_at, expires_at, feature_entitlements FROM tenant_subscriptions WHERE tenant_id=${tenantId} FOR UPDATE`;
       const current = currentRows[0];
       const nextPlan = (planKey || current?.plan_key || "basic") as PlanKey;
-      const nextStatus = status || current?.status || "trial";
+      const nextStatus = status || current?.status || (expiresOn ? "trial" : "suspended");
       const nextFeatures: Record<string, boolean> = {
         ...(current?.feature_entitlements || (plans[nextPlan] as Record<string, boolean>)),
       };
       if (planKey !== null) Object.assign(nextFeatures, plans[nextPlan]);
       if (featureKey !== null) nextFeatures[featureKey] = enabled as boolean;
       const nextExpiry = expiresOn ? new Date(expiresOn + "T23:59:59.999Z") : (current?.expires_at ?? null);
+      if (nextStatus === "trial" && !nextExpiry) throw new Error("Trial access must have an expiry date.");
       const before = current ? {
         planKey: current.plan_key, status: current.status, expiresAt: current.expires_at,
         features: current.feature_entitlements
