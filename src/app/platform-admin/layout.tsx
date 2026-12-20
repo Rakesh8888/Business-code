@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   icons: { icon: "/platform-admin/icon.svg", apple: "/platform-admin/icon.svg" },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#101827" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#050505" };
 
 export default function PlatformAdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <>{children}</>;
