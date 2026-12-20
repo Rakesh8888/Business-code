@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession, requireSameOrigin } from "@/lib/http";
-import { OPTIONAL_FEATURES, type OptionalFeatureKey } from "@/lib/features";
+import { OPTIONAL_FEATURES, featurePlanEntitled, type OptionalFeatureKey } from "@/lib/features";
 
 export const runtime = "nodejs";
 const keys = Object.keys(OPTIONAL_FEATURES) as OptionalFeatureKey[];
@@ -11,11 +11,16 @@ export async function GET() {
   if (response) return response;
   const rows = (await db()`SELECT feature_key, enabled, updated_at FROM tenant_feature_flags WHERE tenant_id=${session!.tenantId}`) as Array<{ feature_key: string; enabled: boolean; updated_at: string }>;
   const saved = new Map<string, { feature_key: string; enabled: boolean; updated_at: string }>(rows.map(row => [row.feature_key, row] as const));
-  const features = keys.map(key => ({
-    key,
-    ...OPTIONAL_FEATURES[key],
-    enabled: saved.has(key) ? saved.get(key)!.enabled === true : key !== "online_orders",
-    updatedAt: saved.get(key)?.updated_at ?? null,
+  const features = await Promise.all(keys.map(async key => {
+    const planAllowed = await featurePlanEntitled(session!.tenantId, key);
+    const localEnabled = saved.has(key) ? saved.get(key)!.enabled === true : key !== "online_orders";
+    return {
+      key,
+      ...OPTIONAL_FEATURES[key],
+      planAllowed,
+      enabled: planAllowed && localEnabled,
+      updatedAt: saved.get(key)?.updated_at ?? null,
+    };
   }));
   return NextResponse.json({ features, protectedFeatures: ["billing", "products", "authentication", "security", "audit"] }, { headers: { "Cache-Control": "no-store" } });
 }
@@ -31,6 +36,9 @@ export async function PATCH(request: NextRequest) {
     const enabled = body.enabled;
     if (!keys.includes(key) || typeof enabled !== "boolean") {
       return NextResponse.json({ error: "Choose a valid optional module and ON/OFF value." }, { status: 400 });
+    }
+    if (enabled && !(await featurePlanEntitled(session!.tenantId, key))) {
+      return NextResponse.json({ error: "This module is not included in the shop's active subscription. Contact the platform administrator." }, { status: 403 });
     }
     const result = await db().begin(async tx => {
       const previous = await tx`SELECT enabled FROM tenant_feature_flags WHERE tenant_id=${session!.tenantId} AND feature_key=${key} FOR UPDATE`;
