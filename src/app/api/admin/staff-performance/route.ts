@@ -89,7 +89,29 @@ export async function GET(request: NextRequest) {
     )
   ]);
 
-  return NextResponse.json({ from, to, timezone: "Asia/Kolkata", staffSummary, dailyLogins }, {
+  const cancellationActivity = await db().unsafe(
+    `SELECT s.id AS "saleId", s.invoice_no AS "invoiceNo",
+            s.grand_total AS "grandTotal", s.cancellation_reason AS reason,
+            s.cancelled_at AS "cancelledAt",
+            canceller.id AS "cancelledById",
+            COALESCE(canceller.full_name, 'Former / unavailable user') AS "cancelledByName",
+            COALESCE(canceller.email, '') AS "cancelledByEmail",
+            canceller.role AS "cancelledByRole",
+            creator.id AS "createdById",
+            COALESCE(creator.full_name, 'Former / unavailable user') AS "createdByName",
+            COALESCE(creator.email, '') AS "createdByEmail"
+     FROM sales s
+     LEFT JOIN users canceller ON canceller.id = s.cancelled_by AND canceller.tenant_id = s.tenant_id
+     LEFT JOIN users creator ON creator.id = s.created_by AND creator.tenant_id = s.tenant_id
+     WHERE s.tenant_id = $1 AND s.status = 'cancelled'
+       AND s.cancelled_at >= ($2::date::timestamp AT TIME ZONE 'Asia/Kolkata')
+       AND s.cancelled_at < (($3::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')
+     ORDER BY s.cancelled_at DESC
+     LIMIT 500`,
+    [session!.tenantId, from, to]
+  );
+
+  return NextResponse.json({ from, to, timezone: "Asia/Kolkata", staffSummary, dailyLogins, cancellationActivity }, {
     headers: { "Cache-Control": "no-store, max-age=0" }
   });
 }
