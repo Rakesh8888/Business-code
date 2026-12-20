@@ -27,6 +27,7 @@ const policies = [
   ["cashier shifts API", "src/app/api/cash-shifts/route.ts", ["requireSession()", "requireSameOrigin(request)", "cashier_shifts"]],
   ["cashier shift close API", "src/app/api/cash-shifts/close/route.ts", ["requireSession()", "requireSameOrigin(request)", "expected_cash"]],
   ["admin active sessions API", "src/app/api/admin/sessions/route.ts", ['requireSession({ roles: ["owner", "admin"] })', "s.tenant_id = $1", "Cache-Control"]],
+  ["platform admin subscription API", "src/app/api/platform-admin/subscriptions/route.ts", ['requireSession({ platformAdmin: true })', "requireSameOrigin(request)", "tenant_subscription_events", "feature_entitlements"]],
   ["platform admin overview API", "src/app/api/platform-admin/overview/route.ts", ['requireSession({ platformAdmin: true })', "FROM tenants", "bug_reports", "Cache-Control"]],
   ["platform admin release broadcast API", "src/app/api/platform-admin/releases/route.ts", ['requireSession({ platformAdmin: true })', "requireSameOrigin(request)", "INSERT INTO erp_releases"]],
   ["platform admin bug status API", "src/app/api/platform-admin/bug-reports/[id]/route.ts", ['requireSession({ platformAdmin: true })', "requireSameOrigin(request)", "bug_report_events"]],
