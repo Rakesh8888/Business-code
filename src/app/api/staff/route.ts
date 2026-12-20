@@ -40,8 +40,11 @@ export async function POST(request: NextRequest) {
     if (!fullName || !emailPattern.test(email) || email.length > 254 || password.length < 12 || password.length > 128 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
       return NextResponse.json({ error: "Use a 12–128 character password with uppercase, lowercase, a number and a symbol." }, { status: 400 });
     }
-    if (!phone || !phonePattern.test(phone)) {
-      return NextResponse.json({ error: "A valid mobile number is required for every staff account. Include country code, e.g. +919876543210." }, { status: 400 });
+    if (phone && !phonePattern.test(phone)) {
+      return NextResponse.json({ error: "Enter a valid mobile number with country code, e.g. +919876543210." }, { status: 400 });
+    }
+    if (role === "admin" && !phone) {
+      return NextResponse.json({ error: "An Admin account requires a registered mobile number for SMS OTP login." }, { status: 400 });
     }
     if (!["admin", "manager", "cashier"].includes(role)) {
       return NextResponse.json({ error: "Choose a valid staff role." }, { status: 400 });
