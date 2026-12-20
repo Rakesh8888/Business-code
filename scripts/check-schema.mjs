@@ -17,6 +17,7 @@ const onlineOrderMetadata = readFileSync(new URL("../database/migrations/015_onl
 const bugReports = readFileSync(new URL("../database/migrations/016_bug_reports_and_releases.sql", import.meta.url), "utf8");
 const platformAdmin = readFileSync(new URL("../database/migrations/017_platform_admins.sql", import.meta.url), "utf8");
 const subscriptions = readFileSync(new URL("../database/migrations/018_subscription_entitlements.sql", import.meta.url), "utf8");
+const trialExpiry = readFileSync(new URL("../database/migrations/019_trial_expiry_required.sql", import.meta.url), "utf8");
 const checks = [
   ["append-only audit logs", audit, [
     "CREATE TABLE IF NOT EXISTS audit_logs",
@@ -118,6 +119,7 @@ const checks = [
     "FOREIGN KEY (user_id, tenant_id) REFERENCES public.users(id, tenant_id) ON DELETE CASCADE",
     "platform_admins_tenant_idx",
   ]],
+  ["trial subscriptions require expiry", trialExpiry, ["tenant_subscriptions_trial_requires_expiry", "status <> 'trial' OR expires_at IS NOT NULL"]],
   ["platform subscriptions and entitlements", subscriptions, [
     "CREATE TABLE IF NOT EXISTS public.tenant_subscriptions",
     "feature_entitlements jsonb NOT NULL",
