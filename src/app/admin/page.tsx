@@ -13,7 +13,7 @@ type Feature = { key: string; label: string; enabled: boolean };
 type Staff = { id: string; role: string; active: boolean };
 type ActiveSession = { userName: string | null; userEmail: string | null; role: string; userAgent: string | null; createdAt: string; lastSeenAt: string; expiresAt: string };
 
-const today = () => new Date().toLocaleDateString("en-CA");
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 const money = (value: unknown) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(value) || 0);
 async function api<T>(url: string): Promise<T> {
   const response = await fetch(url, { credentials: "same-origin", cache: "no-store" });
