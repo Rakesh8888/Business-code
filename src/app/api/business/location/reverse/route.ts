@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "GPS is working, but map data has no town name for this area yet. Try again after moving closer to a populated place." }, { status: 404 });
     }
 
-    const area = firstText(properties.district, properties.state, properties.country);
+    const area = firstText(properties.district, properties.county, properties.state, properties.country);
     return NextResponse.json(
       { town, area: area && area.toLowerCase() !== town.toLowerCase() ? area : null },
       { headers: { "Cache-Control": "no-store, max-age=0", "Vary": "Cookie" } }
