@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { requireSession, isValidDateOnly } from "@/lib/http";
 
 export const runtime = "nodejs";
-const DATE_RE = /^\\d{4}-\\d{2}-\\d{2}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function GET(request: NextRequest) {
   const { session, response } = await requireSession({ roles: ["owner", "admin"] });
