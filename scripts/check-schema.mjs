@@ -13,6 +13,7 @@ const smsOtp = readFileSync(new URL("../database/migrations/011_sms_otp_login.sq
 const salesLifecycle = readFileSync(new URL("../database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql", import.meta.url), "utf8");
 const restaurantRemoval = readFileSync(new URL("../database/migrations/013_remove_restaurant_pos.sql", import.meta.url), "utf8");
 const onlineOrders = readFileSync(new URL("../database/migrations/014_online_orders_feature.sql", import.meta.url), "utf8");
+const onlineOrderMetadata = readFileSync(new URL("../database/migrations/015_online_order_metadata.sql", import.meta.url), "utf8");
 const checks = [
   ["append-only audit logs", audit, [
     "CREATE TABLE IF NOT EXISTS audit_logs",
@@ -102,6 +103,13 @@ const checks = [
     "ADD CONSTRAINT tenant_feature_flags_feature_key_check",
     "'online_orders'",
   ]],
+  ["online order metadata", onlineOrderMetadata, [
+    "ADD COLUMN IF NOT EXISTS order_channel text NOT NULL DEFAULT 'walk_in'",
+    "ADD COLUMN IF NOT EXISTS marketplace text",
+    "ADD COLUMN IF NOT EXISTS marketplace_order_id text",
+    "sales_marketplace_order_unique_idx",
+    "'swiggy_instamart'",
+  ]],
 
 ];
 const failures = [];
@@ -121,4 +129,4 @@ if (failures.length) {
   console.error("Database schema guard failed:\\n" + failures.join("\\n"));
   process.exit(1);
 }
-console.log("Database schema guard passed: tenant-scoped ERP data, payments, cashier shifts, security foundation, Restaurant POS removal and optional Online Orders are present.");
+console.log("Database schema guard passed: tenant-scoped ERP data, payments, cashier shifts, security foundation, Restaurant POS removal, optional Online Orders and order metadata are present.");
