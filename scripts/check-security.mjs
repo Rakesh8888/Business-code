@@ -27,6 +27,8 @@ const checks = [
   ["password change verifies current password", "src/app/api/auth/security/password/route.ts", "verifyPassword(currentPassword"],
   ["password change revokes other sessions", "src/app/api/auth/security/password/route.ts", "revoke_reason='password_changed'"],
   ["staff admin creation requires E.164 phone", "src/app/api/staff/route.ts", "A valid mobile number is required for every staff account. Include country code"],
+  ["Online Orders sales are protected by the tenant feature flag", "src/app/api/sales/route.ts", 'requireFeature(session!.tenantId,"online_orders")'],
+  ["Online Orders sales validate marketplace values", "src/app/api/sales/route.ts", "swiggy_instamart"],
   ["session introspection validates database session", "src/app/api/auth/me/route.ts", "currentSession(true)"],
   ["security events are tenant scoped", "src/app/api/auth/security/events/route.ts", "WHERE tenant_id = $1"],
   ["security responses are not cached", "src/app/api/auth/security/sessions/route.ts", "Cache-Control"],
