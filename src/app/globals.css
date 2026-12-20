@@ -394,3 +394,34 @@ html { color-scheme:light; }
 :root[data-theme="dark"] .language-option.selected .language-check {
   color: #F2CD67;
 }
+
+
+/* More menu: warm light-brown surface with high-contrast white labels */
+.nav-more-panel{
+  background:#8A6A32;
+  border-color:#A8874C;
+}
+.nav-group h3{color:#FFFFFF}
+.nav-group a,.nav-group button{
+  background:#8A6A32;
+  color:#FFFFFF;
+  border:1px solid rgba(255,255,255,.22);
+}
+.nav-group a:hover,.nav-group button:hover,.nav-group button.selected{
+  background:#6F5428;
+  color:#FFFFFF;
+  border-color:rgba(255,255,255,.55);
+}
+:root[data-theme="dark"] .nav-more-panel{
+  background:#8A6A32;
+  border-color:#B18B4A;
+}
+:root[data-theme="dark"] .nav-group h3,
+:root[data-theme="dark"] .nav-group a,
+:root[data-theme="dark"] .nav-group button{color:#FFFFFF}
+:root[data-theme="dark"] .nav-group a:hover,
+:root[data-theme="dark"] .nav-group button:hover,
+:root[data-theme="dark"] .nav-group button.selected{
+  background:#6F5428;
+  color:#FFFFFF;
+}
