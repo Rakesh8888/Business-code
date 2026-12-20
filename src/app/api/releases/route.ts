@@ -6,10 +6,16 @@ export const runtime = "nodejs";
 export async function GET() {
   const { session, response } = await requireSession();
   if (response) return response;
-  const releases = await db()`SELECT id, version, channel, title, release_notes AS "releaseNotes",
-    commit_sha AS "commitSha", published_at AS "publishedAt"
-    FROM erp_releases WHERE tenant_id=${session!.tenantId} AND channel='stable'
-    ORDER BY published_at DESC LIMIT 20`;
+  const isAdmin = ["owner", "admin"].includes(session!.role);
+  const releases = isAdmin
+    ? await db()`SELECT id, version, channel, title, release_notes AS "releaseNotes",
+        commit_sha AS "commitSha", published_at AS "publishedAt"
+        FROM erp_releases WHERE tenant_id=${session!.tenantId}
+        ORDER BY published_at DESC LIMIT 50`
+    : await db()`SELECT id, version, channel, title, release_notes AS "releaseNotes",
+        commit_sha AS "commitSha", published_at AS "publishedAt"
+        FROM erp_releases WHERE tenant_id=${session!.tenantId} AND channel='stable'
+        ORDER BY published_at DESC LIMIT 20`;
   return NextResponse.json({ releases }, { headers: { "Cache-Control": "no-store" } });
 }
 
