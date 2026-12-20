@@ -13,8 +13,23 @@ export const OPTIONAL_FEATURES = {
 export type OptionalFeatureKey = keyof typeof OPTIONAL_FEATURES;
 
 export async function featureEnabled(tenantId: string, key: OptionalFeatureKey) {
-  const rows = await db()`SELECT enabled FROM tenant_feature_flags WHERE tenant_id=${tenantId} AND feature_key=${key} LIMIT 1`;
-  return rows.length ? rows[0].enabled === true : key !== "online_orders";
+  const [subscriptionRows, flagRows] = await Promise.all([
+    db()`SELECT status, expires_at, feature_entitlements FROM tenant_subscriptions WHERE tenant_id=${tenantId} LIMIT 1`,
+    db()`SELECT enabled FROM tenant_feature_flags WHERE tenant_id=${tenantId} AND feature_key=${key} LIMIT 1`,
+  ]);
+
+  // Existing shops without a centrally assigned subscription retain their current
+  // module behavior. Once assigned, the platform entitlement is the hard ceiling.
+  if (subscriptionRows.length) {
+    const subscription = subscriptionRows[0];
+    const inGoodStanding = ["trial", "active"].includes(String(subscription.status)) &&
+      (!subscription.expires_at || new Date(String(subscription.expires_at)).getTime() > Date.now());
+    if (!inGoodStanding || subscription.feature_entitlements?.[key] !== true) return false;
+  }
+
+  // Shop Owner/Admin may disable an entitled optional module, but cannot enable
+  // a feature that the platform plan does not grant.
+  return flagRows.length ? flagRows[0].enabled === true : key !== "online_orders";
 }
 
 export async function requireFeature(tenantId: string, key: OptionalFeatureKey) {
