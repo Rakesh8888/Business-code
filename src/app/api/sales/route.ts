@@ -18,6 +18,21 @@ export async function POST(request:NextRequest){
  try{
   const b=await request.json();const lines=Array.isArray(b.items)?b.items:[];
   if(!lines.length||lines.length>100)return NextResponse.json({error:"A bill must contain 1 to 100 items."},{status:400});
+  // Merge duplicate product rows before stock validation. Otherwise two rows can
+  // each pass against the same pre-sale stock and collectively oversell inventory.
+  const aggregatedLines = new Map<string, number>();
+  for (const line of lines) {
+    const productId = String(line.productId || "");
+    const quantity = Number(line.quantity);
+    if (!productId || !Number.isFinite(quantity) || quantity <= 0 || quantity > 100000) {
+      return NextResponse.json({ error: "Invalid product or quantity." }, { status: 400 });
+    }
+    const combined = (aggregatedLines.get(productId) || 0) + quantity;
+    if (!Number.isFinite(combined) || combined > 100000) {
+      return NextResponse.json({ error: "Combined product quantity is too large." }, { status: 400 });
+    }
+    aggregatedLines.set(productId, combined);
+  }
   const discount=Number(b.discount||0);if(!Number.isFinite(discount)||discount<0)return NextResponse.json({error:"Invalid discount."},{status:400});
   if(discount>0 && !["owner","admin","manager"].includes(session!.role))return NextResponse.json({error:"Only management can apply invoice discounts."},{status:403});
   const orderChannel=String(b.orderChannel||"walk_in");
@@ -58,9 +73,7 @@ export async function POST(request:NextRequest){
      resolvedCustomerId=String(created[0].id);
     }
    }
-   for(const line of lines){
-    const id=String(line.productId||"");const qty=Number(line.quantity);
-    if(!id||!Number.isFinite(qty)||qty<=0||qty>100000)throw new Error("Invalid product or quantity.");
+   for(const [id, qty] of aggregatedLines){
     const found=await tx`SELECT id,name,selling_price,tax_rate,stock,expiry_date FROM products WHERE id=${id} AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE`;
     const p=found[0];if(!p)throw new Error("A product was not found.");
     if(Number(p.stock)<qty)throw new Error("Insufficient stock for "+p.name+".");
