@@ -16,6 +16,7 @@ const onlineOrders = readFileSync(new URL("../database/migrations/014_online_ord
 const onlineOrderMetadata = readFileSync(new URL("../database/migrations/015_online_order_metadata.sql", import.meta.url), "utf8");
 const bugReports = readFileSync(new URL("../database/migrations/016_bug_reports_and_releases.sql", import.meta.url), "utf8");
 const platformAdmin = readFileSync(new URL("../database/migrations/017_platform_admins.sql", import.meta.url), "utf8");
+const subscriptions = readFileSync(new URL("../database/migrations/018_subscription_entitlements.sql", import.meta.url), "utf8");
 const checks = [
   ["append-only audit logs", audit, [
     "CREATE TABLE IF NOT EXISTS audit_logs",
@@ -116,6 +117,14 @@ const checks = [
     "CREATE TABLE IF NOT EXISTS public.platform_admins",
     "FOREIGN KEY (user_id, tenant_id) REFERENCES public.users(id, tenant_id) ON DELETE CASCADE",
     "platform_admins_tenant_idx",
+  ]],
+  ["platform subscriptions and entitlements", subscriptions, [
+    "CREATE TABLE IF NOT EXISTS public.tenant_subscriptions",
+    "feature_entitlements jsonb NOT NULL",
+    "CREATE TABLE IF NOT EXISTS public.tenant_subscription_events",
+    "CREATE TABLE IF NOT EXISTS public.tenant_subscription_payments",
+    "status IN ('pending','verified','rejected')",
+    "UNIQUE (tenant_id, reference_no)",
   ]],
   ["tenant-scoped bug reports and releases", bugReports, [
     "CREATE TABLE IF NOT EXISTS public.bug_reports",
