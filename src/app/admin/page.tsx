@@ -12,6 +12,7 @@ type Report = { from: string; to: string; sales: { bills: number; sales: number;
 type Feature = { key: string; label: string; enabled: boolean };
 type Staff = { id: string; role: string; active: boolean };
 type ActiveSession = { userName: string | null; userEmail: string | null; role: string; userAgent: string | null; createdAt: string; lastSeenAt: string; expiresAt: string };
+type CashShift = { id: string; staffName: string; staffEmail: string; role: string; openingCash: number | string; openedAt: string; closedAt: string | null; cashReceived: number | string | null; cashRefunded: number | string | null; expectedCash: number | string | null; countedCash: number | string | null; variance: number | string | null; closeNote: string | null; status: string };
 
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 const money = (value: unknown) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(value) || 0);
@@ -36,6 +37,8 @@ export default function AdminDashboard() {
   const [staffUnavailable, setStaffUnavailable] = useState(false);
   const [activeSessions, setActiveSessions] = useState<ActiveSession[]>([]);
   const [sessionsUnavailable, setSessionsUnavailable] = useState(false);
+  const [cashShifts, setCashShifts] = useState<CashShift[]>([]);
+  const [cashShiftsUnavailable, setCashShiftsUnavailable] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -50,10 +53,11 @@ export default function AdminDashboard() {
       }
       setUser(me.user);
       setAuthorized(true);
-      const [summary, audit, moduleData] = await Promise.all([
+      const [summary, audit, moduleData, shiftData] = await Promise.all([
         api<Report>(`/api/reports/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
         api<{ events: AuditEvent[] }>("/api/admin/audit?limit=12"),
-        api<{ features: Feature[] }>("/api/admin/features")
+        api<{ features: Feature[] }>("/api/admin/features"),
+        api<{ shifts: CashShift[] }>(`/api/admin/cash-shifts?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`).catch(() => null)
       ]);
       const sessionData = await api<{ sessions: ActiveSession[] }>("/api/admin/sessions").catch(() => null);
       setReport(summary);
@@ -61,6 +65,8 @@ export default function AdminDashboard() {
       setFeatures(moduleData.features);
       setActiveSessions(sessionData?.sessions ?? []);
       setSessionsUnavailable(sessionData === null);
+      setCashShifts(shiftData?.shifts ?? []);
+      setCashShiftsUnavailable(shiftData === null);
       setStaffUnavailable(false);
       if (moduleData.features.some(item => item.key === "staff" && item.enabled)) {
         try {
@@ -141,6 +147,21 @@ export default function AdminDashboard() {
         {features.length === 0 ? <p className="muted">Module settings unavailable.</p> : <div className="stack">{features.map(item => <div className="item-row" key={item.key}><span>{item.label}</span><b>{item.enabled ? "ON" : "OFF"}</b></div>)}</div>}
         <Link className="secondary" href="/admin/features">Manage modules</Link>
       </article>
+    </section>
+
+    <section className="card">
+      <div className="audit-toolbar"><div><h2>Cashier Shift Closing</h2><p className="muted small">Cash reconciliation for the selected date range · India time · Up to 500 shifts</p></div><Link className="secondary" href="/cash-closing">Open cashier closing</Link></div>
+      {cashShiftsUnavailable ? <p className="muted">Cash shift records could not be loaded. Check migration 012 on the TEST database.</p> : cashShifts.length === 0 ? <p className="muted">No cashier shifts opened in this date range.</p> :
+        <div className="table-wrap"><table className="table"><thead><tr><th>Cashier</th><th>Opened</th><th>Status</th><th>Opening</th><th>Cash received</th><th>Cash refunded</th><th>Expected</th><th>Counted</th><th>Variance</th></tr></thead><tbody>
+          {cashShifts.map(item => <tr key={item.id}>
+            <td>{item.staffName}<div className="muted small">{item.staffEmail} · {item.role}</div></td>
+            <td>{new Date(item.openedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</td>
+            <td>{item.status === "open" ? "Open" : "Closed"}</td>
+            <td>{money(item.openingCash)}</td><td>{money(item.cashReceived)}</td><td>{money(item.cashRefunded)}</td>
+            <td>{money(item.expectedCash)}</td><td>{money(item.countedCash)}</td>
+            <td>{item.variance == null ? "—" : money(item.variance)}{item.closeNote && <div className="muted small">{item.closeNote}</div>}</td>
+          </tr>)}
+        </tbody></table></div>}
     </section>
 
     <section className="card">
