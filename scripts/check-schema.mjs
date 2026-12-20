@@ -125,6 +125,7 @@ const checks = [
     "CREATE TABLE IF NOT EXISTS public.tenant_subscription_payments",
     "status IN ('pending','verified','rejected')",
     "UNIQUE (tenant_id, reference_no)",
+    "tenant_subscription_payments_reference_unique_idx",
   ]],
   ["tenant-scoped bug reports and releases", bugReports, [
     "CREATE TABLE IF NOT EXISTS public.bug_reports",
