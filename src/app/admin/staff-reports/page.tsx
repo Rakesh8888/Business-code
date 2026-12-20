@@ -13,9 +13,17 @@ type StaffSummary = {
 type DailyLogin = {
   date: string; staffId: string | null; staffName: string; staffEmail: string; loginCount: number;
 };
+type CancellationActivity = {
+  saleId: string; invoiceNo: string; grandTotal: string | number;
+  reason: string | null; cancelledAt: string;
+  cancelledById: string | null; cancelledByName: string; cancelledByEmail: string;
+  cancelledByRole: string | null;
+  createdById: string | null; createdByName: string; createdByEmail: string;
+};
 type Report = {
   from: string; to: string; timezone: string;
   staffSummary: StaffSummary[]; dailyLogins: DailyLogin[];
+  cancellationActivity: CancellationActivity[];
 };
 
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
@@ -57,6 +65,7 @@ export default function StaffReportsPage() {
 
   const summary = report?.staffSummary || [];
   const daily = report?.dailyLogins || [];
+  const cancellations = report?.cancellationActivity || [];
   const totals = summary.reduce((acc, item) => ({
     logins: acc.logins + Number(item.loginCount || 0),
     bills: acc.bills + Number(item.billsCreated || 0),
@@ -108,6 +117,22 @@ export default function StaffReportsPage() {
           </tr>)}</tbody>
         </table></div>}
       <p className="muted small">Every cashier account is listed, including zero-activity days. Sales exclude cancelled bills. “Their bills cancelled” means bills originally created by that cashier and later cancelled by an authorized user; it does not claim the cashier performed the cancellation. Use Activity History → Bill cancellations to identify who cancelled each bill. Cashiers currently do not have bill-cancellation permission.</p>
+    </section>
+
+    <section className="card">
+      <h2>Bill cancellation history</h2>
+      <p className="muted small">Shows who actually cancelled each bill, who originally created it, the amount, reason and cancellation time. Current permissions allow Owner/Admin/Manager to cancel bills; cashiers do not currently have cancellation permission.</p>
+      {loading ? <p className="muted">Loading…</p> : cancellations.length === 0 ? <p className="muted">No cancelled bills in this date range.</p> :
+        <div className="table-wrap"><table className="table">
+          <thead><tr><th>Invoice</th><th>Amount</th><th>Cancelled by</th><th>Bill created by</th><th>Reason</th><th>Cancelled at</th></tr></thead>
+          <tbody>{cancellations.map(item => <tr key={item.saleId}>
+            <td>{item.invoiceNo}</td><td>{money(item.grandTotal)}</td>
+            <td>{item.cancelledByName}<div className="muted small">{item.cancelledByEmail || "Unavailable"} · {item.cancelledByRole || "Former account"}</div></td>
+            <td>{item.createdByName}<div className="muted small">{item.createdByEmail || "Unavailable"}</div></td>
+            <td>{item.reason || "—"}</td><td>{dateTime(item.cancelledAt)}</td>
+          </tr>)}</tbody>
+        </table></div>}
+      <p className="muted small">For larger date ranges, up to 500 most recent cancellations are shown. The Activity History page remains available for the complete audit trail.</p>
     </section>
 
     <section className="card">
