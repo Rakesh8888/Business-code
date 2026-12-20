@@ -12,6 +12,7 @@
     "check:routes": "node scripts/check-route-access.mjs",
     "check:billing": "node scripts/check-billing-workflows.mjs",
     "smoke:security": "node scripts/smoke-security.mjs",
+    "smoke:health": "node scripts/smoke-health.mjs",
     "smoke:roles": "node scripts/smoke-role-access.mjs",
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
