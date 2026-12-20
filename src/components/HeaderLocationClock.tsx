@@ -40,6 +40,8 @@ export default function HeaderLocationClock() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [nearbyTown, setNearbyTown] = useState<string | null>(null);
+  const [nearbyArea, setNearbyArea] = useState<string | null>(null);
+  const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
   const [findingLocation, setFindingLocation] = useState(false);
   const [locationMessage, setLocationMessage] = useState("");
 
@@ -79,6 +81,8 @@ export default function HeaderLocationClock() {
     setError("");
     setLocationMessage("");
     setNearbyTown(null);
+    setNearbyArea(null);
+    setGpsAccuracy(null);
 
     if (!window.isSecureContext) {
       setLocationMessage("Location requires a secure HTTPS connection. Open the official HTTPS app address.");
