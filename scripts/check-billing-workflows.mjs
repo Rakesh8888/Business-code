@@ -17,6 +17,8 @@ const home = read("src/app/page.tsx");
 const adminShifts = read("src/app/api/admin/cash-shifts/route.ts");
 const adminPage = read("src/app/admin/page.tsx");
 const migration = read("database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql");
+const adminShiftApi = read("src/app/api/admin/cash-shifts/route.ts");
+const entitlements = read("src/lib/features.ts");
 
 const checks = [
   ["sale creation requires same-origin requests", sales, "requireSameOrigin(request)"],
@@ -62,6 +64,8 @@ const checks = [
   ["Admin cash shift report is owner/admin only", adminShifts, 'roles: ["owner", "admin"]'],
   ["Admin cash shift report uses tenant scope", adminShifts, "s.tenant_id = $1"],
   ["Admin dashboard displays shift cash variance", adminPage, "Cashier Shift Closing"],
+  ["Admin cash shift date regex validates date digits", adminShiftApi, String.raw`/^\\d{4}-\\d{2}-\\d{2}$/`],
+  ["subscription entitlements are enforced by feature gate", entitlements, "subscription.feature_entitlements?.[key] !== true"],
 ];
 
 const failures = checks
