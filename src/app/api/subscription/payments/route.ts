@@ -45,14 +45,17 @@ export async function POST(request: NextRequest) {
       !["upi", "bank_transfer"].includes(paymentMethod) || !/^[A-Z0-9-]{6,80}$/.test(referenceNo)) {
       return NextResponse.json({ error: "Enter a valid plan, amount, payment method and bank/UPI reference number." }, { status: 400 });
     }
-    const pending = await db()`SELECT count(*)::int AS total FROM tenant_subscription_payments WHERE tenant_id=${session!.tenantId} AND status='pending'`;
-    if (Number(pending[0]?.total || 0) >= 10) return NextResponse.json({ error: "You already have 10 pending payment records. Contact platform support." }, { status: 429 });
-    const rows = await db()`
-      INSERT INTO tenant_subscription_payments (tenant_id, plan_key, amount, payment_method, reference_no, submitted_by)
-      VALUES (${session!.tenantId}, ${planKey}, ${amount}, ${paymentMethod}, ${referenceNo}, ${session!.userId})
-      RETURNING id, plan_key AS "planKey", amount, payment_method AS "paymentMethod",
-        reference_no AS "referenceNo", status, created_at AS "createdAt"
-    `;
+    const rows = await db().begin(async tx => {
+      await tx`SELECT id FROM tenants WHERE id=${session!.tenantId} FOR UPDATE`;
+      const pending = await tx`SELECT count(*)::int AS total FROM tenant_subscription_payments WHERE tenant_id=${session!.tenantId} AND status='pending'`;
+      if (Number(pending[0]?.total || 0) >= 10) throw new Error("You already have 10 pending payment records. Contact platform support.");
+      return tx`
+        INSERT INTO tenant_subscription_payments (tenant_id, plan_key, amount, payment_method, reference_no, submitted_by)
+        VALUES (${session!.tenantId}, ${planKey}, ${amount}, ${paymentMethod}, ${referenceNo}, ${session!.userId})
+        RETURNING id, plan_key AS "planKey", amount, payment_method AS "paymentMethod",
+          reference_no AS "referenceNo", status, created_at AS "createdAt"
+      `;
+    });
     return NextResponse.json({ success: true, payment: rows[0], message: "Payment record submitted for manual verification. Your plan will not activate until the credit is confirmed." }, {
       status: 201, headers: { "Cache-Control": "no-store, max-age=0" }
     });
