@@ -63,7 +63,7 @@ export async function PATCH(request: NextRequest) {
           expires_at=CASE WHEN tenant_subscriptions.expires_at > now()
             THEN tenant_subscriptions.expires_at + interval '1 month'
             ELSE now() + interval '1 month' END,
-          feature_entitlements=EXCLUDED.feature_entitlements,
+          feature_entitlements=CASE WHEN tenant_subscriptions.plan_key = EXCLUDED.plan_key THEN tenant_subscriptions.feature_entitlements ELSE EXCLUDED.feature_entitlements END,
           updated_by=EXCLUDED.updated_by, updated_at=now()
       `;
       await tx`INSERT INTO tenant_subscription_events (tenant_id, actor_user_id, event_type, after_data)
