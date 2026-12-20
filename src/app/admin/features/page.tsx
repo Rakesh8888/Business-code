@@ -13,6 +13,7 @@ const moduleCopy: Record<string, { title: string; detail: string; mark: string }
   reports: { title: "Reports", detail: "Sales and stock insights", mark: "R" },
   dues: { title: "Customer Dues", detail: "Balances and collections", mark: "₹" },
   staff: { title: "Staff", detail: "Team accounts and access", mark: "S" },
+  online_orders: { title: "Online Orders", detail: "Orders from marketplaces and local delivery apps", mark: "O" },
 };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {

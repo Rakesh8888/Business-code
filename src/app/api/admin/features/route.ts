@@ -14,7 +14,7 @@ export async function GET() {
   const features = keys.map(key => ({
     key,
     ...OPTIONAL_FEATURES[key],
-    enabled: saved.has(key) ? saved.get(key)!.enabled === true : key !== "restaurant",
+    enabled: saved.has(key) ? saved.get(key)!.enabled === true : key !== "online_orders",
     updatedAt: saved.get(key)?.updated_at ?? null,
   }));
   return NextResponse.json({ features, protectedFeatures: ["billing", "products", "authentication", "security", "audit"] }, { headers: { "Cache-Control": "no-store" } });
@@ -34,7 +34,7 @@ export async function PATCH(request: NextRequest) {
     }
     const result = await db().begin(async tx => {
       const previous = await tx`SELECT enabled FROM tenant_feature_flags WHERE tenant_id=${session!.tenantId} AND feature_key=${key} FOR UPDATE`;
-      const oldEnabled = previous.length ? previous[0].enabled === true : key !== "restaurant";
+      const oldEnabled = previous.length ? previous[0].enabled === true : key !== "online_orders";
       await tx`INSERT INTO tenant_feature_flags(tenant_id,feature_key,enabled,updated_by,updated_at)
         VALUES(${session!.tenantId},${key},${enabled},${session!.userId},now())
         ON CONFLICT(tenant_id,feature_key) DO UPDATE SET enabled=EXCLUDED.enabled,updated_by=EXCLUDED.updated_by,updated_at=now()`;

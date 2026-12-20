@@ -12,6 +12,7 @@ const audit = readFileSync(new URL("../database/migrations/010_append_only_audit
 const smsOtp = readFileSync(new URL("../database/migrations/011_sms_otp_login.sql", import.meta.url), "utf8");
 const salesLifecycle = readFileSync(new URL("../database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql", import.meta.url), "utf8");
 const restaurantRemoval = readFileSync(new URL("../database/migrations/013_remove_restaurant_pos.sql", import.meta.url), "utf8");
+const onlineOrders = readFileSync(new URL("../database/migrations/014_online_orders_feature.sql", import.meta.url), "utf8");
 const checks = [
   ["append-only audit logs", audit, [
     "CREATE TABLE IF NOT EXISTS audit_logs",
@@ -96,6 +97,11 @@ const checks = [
     "restaurant_waiter_calls",
     "restaurant_settings",
   ]],
+  ["tenant-scoped online orders module", onlineOrders, [
+    "DROP CONSTRAINT IF EXISTS tenant_feature_flags_feature_key_check",
+    "ADD CONSTRAINT tenant_feature_flags_feature_key_check",
+    "'online_orders'",
+  ]],
 
 ];
 const failures = [];
@@ -115,4 +121,4 @@ if (failures.length) {
   console.error("Database schema guard failed:\\n" + failures.join("\\n"));
   process.exit(1);
 }
-console.log("Database schema guard passed: tenant-scoped ERP data, payments, cashier shifts, security foundation and Restaurant POS removal are present.");
+console.log("Database schema guard passed: tenant-scoped ERP data, payments, cashier shifts, security foundation, Restaurant POS removal and optional Online Orders are present.");
