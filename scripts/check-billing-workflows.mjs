@@ -12,6 +12,7 @@ const shifts = read("src/app/api/cash-shifts/route.ts");
 const closeShift = read("src/app/api/cash-shifts/close/route.ts");
 const staff = read("src/app/api/admin/staff-performance/route.ts");
 const payments = read("src/app/api/payments/route.ts");
+const reports = read("src/app/api/reports/summary/route.ts");
 const migration = read("database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql");
 
 const checks = [
@@ -51,6 +52,8 @@ const checks = [
   ["cashier reports are restricted to Owner/Admin", staff, 'roles: ["owner", "admin"]'],
   ["cashier report dates reject impossible calendar dates", staff, "isValidDateOnly(from)"],
   ["payment history rejects malformed customer UUID filters", payments, "Invalid customer ID."],
+  ["sales report defaults to India local date", reports, "timeZone:\"Asia/Kolkata\""],
+  ["sales report uses India timezone boundaries", reports, "AT TIME ZONE 'Asia/Kolkata'"],
 ];
 
 const failures = checks
