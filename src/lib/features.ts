@@ -14,7 +14,7 @@ export type OptionalFeatureKey = keyof typeof OPTIONAL_FEATURES;
 
 export async function featurePlanEntitled(tenantId: string, key: OptionalFeatureKey) {
   const rows = await db()`SELECT status, expires_at, feature_entitlements FROM tenant_subscriptions WHERE tenant_id=${tenantId} LIMIT 1`
-    .catch(error => {
+    .catch((error: unknown) => {
       // Existing shops remain operational until migration 018 is applied.
       if ((error as { code?: string })?.code === "42P01") return [];
       throw error;
