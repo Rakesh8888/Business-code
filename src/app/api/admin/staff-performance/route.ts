@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireSession } from "@/lib/http";
+import { requireSession, isValidDateOnly } from "@/lib/http";
 import { db } from "@/lib/db";
 
 export const runtime = "nodejs";
@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const from = params.get("from") || new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
   const to = params.get("to") || from;
-  if (!DATE_RE.test(from) || !DATE_RE.test(to) || from > to) {
+  if (!DATE_RE.test(from) || !DATE_RE.test(to) || !isValidDateOnly(from) || !isValidDateOnly(to) || from > to) {
     return NextResponse.json({ error: "Choose a valid date range." }, { status: 400 });
   }
   const days = (Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) / 86400000;
