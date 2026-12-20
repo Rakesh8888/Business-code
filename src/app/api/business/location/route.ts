@@ -16,13 +16,16 @@ const indianStates = new Set([
 
 function cityFromRegisteredAddress(address: unknown): string | null {
   if (typeof address !== "string" || !address.trim()) return null;
-  const parts = address.split(",").map(part => part.trim()).filter(Boolean);
+  const parts = address
+    .split(",")
+    .map(part => part.replace(/\b\d{6}(?:-\d{4})?\b/g, "").trim().replace(/^[,\s-]+|[,\s-]+$/g, ""))
+    .filter(Boolean);
   const candidates = parts.filter(part => {
     const normalized = part.toLowerCase().replace(/\s+/g, " ");
-    return !/^\d{5,6}(-\d{4})?$/.test(normalized)
+    return !/^\d+$/.test(normalized)
       && !/^(india|bharat)$/i.test(normalized)
       && !indianStates.has(normalized)
-      && !/\b\d{6}\b/.test(normalized);
+      && !/^(district|dist\.?|mandal|taluk|taluka)$/i.test(normalized);
   });
   return candidates.length ? candidates[candidates.length - 1].slice(0, 80) : null;
 }
