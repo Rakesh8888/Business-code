@@ -514,3 +514,54 @@ label,
   .language-name { font-size:12px; }
   .signout-button,.language-footer-button { font-size:12px; }
 }
+
+
+/* Header location/date/time: readable and touch-friendly across phones, tablets and desktops. */
+.header-location-clock {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  justify-content:center;
+  gap:5px;
+  min-width:0;
+  max-width:100%;
+  color:var(--muted);
+  font-size:13px;
+  font-weight:650;
+  line-height:1.45;
+}
+.header-location-line {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  gap:5px 9px;
+  min-width:0;
+  max-width:100%;
+}
+.header-city { color:var(--ink); font-weight:800; overflow-wrap:anywhere; }
+.header-date-time { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; font-variant-numeric:tabular-nums; }
+.header-city-edit { min-height:36px; padding:6px 10px; font-size:13px; }
+.header-city-form { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:7px; width:100%; }
+.header-city-form .field { width:min(220px,100%); min-height:42px; }
+.header-city-form .action,.header-city-form .secondary { min-height:42px; }
+.header-city-label { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.header-city-error { display:block; max-width:100%; overflow-wrap:anywhere; }
+@media(max-width:760px) {
+  .top { align-items:flex-start; }
+  .top-actions { align-items:flex-start; justify-content:flex-start; width:100%; min-width:0; }
+  .header-location-clock { align-items:flex-start; width:100%; text-align:left; }
+  .header-location-line { justify-content:flex-start; }
+  .header-city-form { justify-content:flex-start; }
+}
+@media(max-width:420px) {
+  .header-location-clock { font-size:12px; }
+  .header-date-time { gap:4px; }
+  .header-city-edit { min-height:40px; }
+  .header-city-form { display:grid; grid-template-columns:minmax(0,1fr) auto auto; }
+  .header-city-form .field { grid-column:1/-1; width:100%; }
+}
+@media(orientation:landscape) and (max-height:500px) {
+  .shell { padding-top:10px; padding-bottom:18px; }
+  .top { padding-bottom:9px; }
+}
