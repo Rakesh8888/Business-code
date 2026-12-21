@@ -32,7 +32,7 @@ function geolocationError(error: GeolocationPositionError) {
 }
 
 export default function HeaderLocationClock() {
-  const [city, setCity] = useState<string | null>(null);
+  const [city, setCity] = useState<string | null>("Badvel");
   const [canEdit, setCanEdit] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [editing, setEditing] = useState(false);
@@ -62,7 +62,7 @@ export default function HeaderLocationClock() {
       })
       .then(data => {
         if (active && data) {
-          setCity(data.city?.trim() || null);
+          setCity(data.city?.trim() || "Badvel");
           setCanEdit(data.canEdit === true);
           setCityInput(data.city || "");
         }
