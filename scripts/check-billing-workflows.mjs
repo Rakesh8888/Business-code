@@ -18,6 +18,8 @@ const adminShifts = read("src/app/api/admin/cash-shifts/route.ts");
 const adminPage = read("src/app/admin/page.tsx");
 const staffReportsPage = read("src/app/admin/staff-reports/page.tsx");
 const sessionLib = read("src/lib/session.ts");
+const backButtonStyles = read("src/app/globals.css");
+const headerClock = read("src/components/HeaderLocationClock.tsx");
 const migration = read("database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql");
 const adminShiftApi = read("src/app/api/admin/cash-shifts/route.ts");
 const entitlements = read("src/lib/features.ts");
@@ -64,6 +66,11 @@ const checks = [
   ["cashier reports identify the actual cancelling user", staff, "s.cancelled_by"],
   ["cashier reports use India timezone boundaries", staff, "AT TIME ZONE 'Asia/Kolkata'"],
   ["cashier report activity timestamps render in India timezone", staffReportsPage, 'timeZone: "Asia/Kolkata"'],
+  ["Back button has distinct light-theme blue styling", backButtonStyles, "background:#1769AA"],
+  ["Back button has distinct dark-theme blue styling", backButtonStyles, "background:#2563EB"],
+  ["Back button retains accessible focus styling", backButtonStyles, ".back-button:focus-visible"],
+  ["header clock uses the device timezone", headerClock, 'Intl.DateTimeFormat().resolvedOptions().timeZone'],
+  ["header clock performs one-time geolocation lookup", headerClock, "navigator.geolocation.getCurrentPosition"],
   ["cashier reports are restricted to Owner/Admin", staff, 'roles: ["owner", "admin"]'],
   ["cashier report dates reject impossible calendar dates", staff, "isValidDateOnly(from)"],
   ["payment history rejects malformed customer UUID filters", payments, "Invalid customer ID."],
