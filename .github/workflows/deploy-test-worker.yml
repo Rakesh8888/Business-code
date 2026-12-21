@@ -68,6 +68,19 @@ jobs:
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
 
+      - name: Verify authenticated role access when isolated test sessions are configured
+        env:
+          TEST_OWNER_COOKIE: ${{ secrets.TEST_OWNER_COOKIE }}
+          TEST_ADMIN_COOKIE: ${{ secrets.TEST_ADMIN_COOKIE }}
+          TEST_MANAGER_COOKIE: ${{ secrets.TEST_MANAGER_COOKIE }}
+          TEST_CASHIER_COOKIE: ${{ secrets.TEST_CASHIER_COOKIE }}
+        run: |
+          if [ -n "$TEST_OWNER_COOKIE" ] && [ -n "$TEST_ADMIN_COOKIE" ] && [ -n "$TEST_MANAGER_COOKIE" ] && [ -n "$TEST_CASHIER_COOKIE" ]; then
+            npm run smoke:roles
+          else
+            echo "::notice::SKIPPED authenticated role matrix; one or more isolated TEST_*_COOKIE sessions are not configured."
+          fi
+
       - name: Install Playwright for browser smoke test
         run: |
           npm install --no-save --package-lock=false playwright
