@@ -16,6 +16,7 @@ const reports = read("src/app/api/reports/summary/route.ts");
 const home = read("src/app/page.tsx");
 const adminShifts = read("src/app/api/admin/cash-shifts/route.ts");
 const adminPage = read("src/app/admin/page.tsx");
+const staffReportsPage = read("src/app/admin/staff-reports/page.tsx");
 const migration = read("database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql");
 const adminShiftApi = read("src/app/api/admin/cash-shifts/route.ts");
 const entitlements = read("src/lib/features.ts");
@@ -59,6 +60,7 @@ const checks = [
   ["cashier reports count logout events", staff, "a.action = 'auth.logout'"],
   ["cashier reports identify the actual cancelling user", staff, "s.cancelled_by"],
   ["cashier reports use India timezone boundaries", staff, "AT TIME ZONE 'Asia/Kolkata'"],
+  ["cashier report activity timestamps render in India timezone", staffReportsPage, 'timeZone: "Asia/Kolkata"'],
   ["cashier reports are restricted to Owner/Admin", staff, 'roles: ["owner", "admin"]'],
   ["cashier report dates reject impossible calendar dates", staff, "isValidDateOnly(from)"],
   ["payment history rejects malformed customer UUID filters", payments, "Invalid customer ID."],
