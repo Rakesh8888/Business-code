@@ -52,3 +52,7 @@ This file is the durable source of truth for requested behavior in this reposito
 ### 2026-12-21 — Cashier activity regression coverage
 - Added explicit checks that successful session creation writes auth.login audit events and explicit logout writes auth.logout audit events.
 - Added a regression check that cashier report activity timestamps remain fixed to Asia/Kolkata, matching the report's stated business timezone.
+
+### 2026-12-21 — Sign-in URL compatibility
+- Added a /login route that safely redirects to the existing root sign-in screen.
+- The existing authentication UI and login handlers remain the single source of truth; no duplicate login flow was introduced.
