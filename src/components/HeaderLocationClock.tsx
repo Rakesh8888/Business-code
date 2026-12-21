@@ -32,7 +32,7 @@ function geolocationError(error: GeolocationPositionError) {
 }
 
 export default function HeaderLocationClock() {
-  const [city, setCity] = useState<string | null>("Badvel");
+  const [city, setCity] = useState<string | null>(null);
   const [canEdit, setCanEdit] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [editing, setEditing] = useState(false);
@@ -51,6 +51,10 @@ export default function HeaderLocationClock() {
     update();
     const timer = window.setInterval(update, 1000);
 
+    // Detect the device town on page load. Previously granted browser permission
+    // allows automatic lookup; otherwise the browser presents its permission prompt.
+    findMyLocation();
+
     fetch("/api/business/location", {
       credentials: "same-origin",
       cache: "no-store",
@@ -62,7 +66,7 @@ export default function HeaderLocationClock() {
       })
       .then(data => {
         if (active && data) {
-          setCity(data.city?.trim() || "Badvel");
+          setCity(data.city?.trim() || null);
           setCanEdit(data.canEdit === true);
           setCityInput(data.city || "");
         }
@@ -113,6 +117,7 @@ export default function HeaderLocationClock() {
           if (!response.ok) throw new Error(data.error || "Could not identify a nearby town from this GPS fix.");
           if (!data.town) throw new Error("GPS worked, but no nearby town name was returned. Try again in an open area.");
           setNearbyTown(data.town);
+          setCity(data.town);
           setNearbyArea(data.area || null);
           setGpsAccuracy(position.coords.accuracy);
           setLocationMessage("Nearest town identified from your current GPS position.");
@@ -147,7 +152,7 @@ export default function HeaderLocationClock() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Could not save the shop city.");
-      setCity(data.city || null);
+      setCity(data.city?.trim() || null);
       setEditing(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save the shop city.");
@@ -160,7 +165,7 @@ export default function HeaderLocationClock() {
     <div className="header-location-clock" aria-label="Shop location, current location, date and India time">
       <div className="header-location-line">
         <span className="header-city" aria-live="polite">
-          {city || (now ? "Shop city unavailable" : "Loading shop location…")}
+          {nearbyTown || city || (now ? "Allow location to detect your town" : "Loading location…")}
         </span>
         {now ? (
           <time className="header-date-time" dateTime={now.toISOString()}>
@@ -172,7 +177,7 @@ export default function HeaderLocationClock() {
           <span className="header-date-time" role="status">Date and time loading…</span>
         )}
         <button type="button" className="secondary header-gps-button" onClick={findMyLocation} disabled={findingLocation}>
-          {findingLocation ? "Finding…" : "Find my location"}
+          {findingLocation ? "Finding…" : nearbyTown ? "Refresh location" : "Enable location"}
         </button>
         {canEdit && !editing && (
           <button
