@@ -66,3 +66,13 @@ jobs:
         run: npm run smoke:security
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+
+      - name: Install Playwright for browser smoke test
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install chromium
+
+      - name: Verify Test Worker in a real browser
+        run: node scripts/smoke-browser.mjs
+        env:
+          TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
