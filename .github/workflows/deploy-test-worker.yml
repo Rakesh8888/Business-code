@@ -92,3 +92,16 @@ jobs:
             echo "- Test app: https://siva-billing-erp-test.sivaramtotti.workers.dev"
             echo "- This workflow only deploys the test Worker."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  auto-recovery:
+    if: >-
+      failure() &&
+      github.ref == 'refs/heads/cloudflare-migration-test' &&
+      !contains(github.event.head_commit.message, '[auto-recovery-attempted]')
+    needs: [validate-build-deploy]
+    permissions:
+      actions: write
+      contents: write
+    uses: ./.github/workflows/auto-recovery.yml
+    with:
+      source_run_id: ${{ github.run_id }}
