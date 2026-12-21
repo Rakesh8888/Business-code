@@ -72,8 +72,8 @@ export async function POST(request: NextRequest) {
     const email = String(body.email ?? "").trim().toLowerCase();
     const fullName = String(body.fullName ?? "").trim().slice(0, 120);
     const phone = String(body.phone ?? "").trim();
-    const town = typeof body.town === "string" ? body.town.trim().replace(/\\s+/g, " ") : "";
-    if (!town || town.length > 80 || /[,\\n\\r]/.test(town) || !/[\\p{L}]/u.test(town)) {
+    const town = typeof body.town === "string" ? body.town.trim().replace(/\s+/g, " ") : "";
+    if (!town || town.length > 80 || /[,\n\r]/.test(town) || !/[\p{L}]/u.test(town)) {
       return NextResponse.json({ error: "Enter a valid shop town or city name (up to 80 characters)." }, { status: 400 });
     }
     if (!/^\+[1-9]\d{7,14}$/.test(phone)) return NextResponse.json({ error: "Enter a valid owner mobile number with country code." }, { status: 400 });
