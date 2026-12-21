@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import LanguageTranslator from "@/components/LanguageTranslator";
 
 export const metadata: Metadata = { title: "Siva Billing ERP", description: "Private billing, inventory and shop management system" };
 
@@ -10,7 +11,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en-IN" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeBootstrap }} /></head>
-      <body><ThemeProvider>{children}</ThemeProvider></body>
+      <body><ThemeProvider><LanguageTranslator />{children}</ThemeProvider></body>
     </html>
   );
 }
