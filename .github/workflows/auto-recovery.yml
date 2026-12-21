@@ -6,10 +6,7 @@ on:
       source_run_id:
         required: true
         type: string
-  workflow_dispatch:
-    inputs:
-      source_run_id:
-        description: Failed GitHub Actions run ID to analyze
+      source_event_name:
         required: true
         type: string
 
@@ -23,7 +20,7 @@ concurrency:
 
 jobs:
   recover:
-    if: github.ref == 'refs/heads/cloudflare-migration-test'
+    if: github.ref == 'refs/heads/cloudflare-migration-test' && inputs.source_event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -32,10 +29,8 @@ jobs:
         shell: bash
         env:
           CALL_RUN_ID: ${{ inputs.source_run_id }}
-          MANUAL_RUN_ID: ${{ inputs.source_run_id }}
         run: |
           RUN_ID="$CALL_RUN_ID"
-          if [ -z "$RUN_ID" ]; then RUN_ID="$MANUAL_RUN_ID"; fi
           if ! [[ "$RUN_ID" =~ ^[0-9]+$ ]]; then echo "Invalid run ID"; exit 1; fi
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
 
