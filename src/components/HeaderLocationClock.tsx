@@ -30,7 +30,7 @@ export default function HeaderLocationClock() {
     update();
     const timer = window.setInterval(update, 1000);
 
-    fetch("/api/business/location", {
+    fetch("/api/business/registered-town", {
       credentials: "same-origin",
       cache: "no-store",
       headers: { Accept: "application/json" }
