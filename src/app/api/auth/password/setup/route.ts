@@ -72,6 +72,10 @@ export async function POST(request: NextRequest) {
     const email = String(body.email ?? "").trim().toLowerCase();
     const fullName = String(body.fullName ?? "").trim().slice(0, 120);
     const phone = String(body.phone ?? "").trim();
+    const town = typeof body.town === "string" ? body.town.trim().replace(/\\s+/g, " ") : "";
+    if (!town || town.length > 80 || /[,\\n\\r]/.test(town) || !/[\\p{L}]/u.test(town)) {
+      return NextResponse.json({ error: "Enter a valid shop town or city name (up to 80 characters)." }, { status: 400 });
+    }
     if (!/^\+[1-9]\d{7,14}$/.test(phone)) return NextResponse.json({ error: "Enter a valid owner mobile number with country code." }, { status: 400 });
     const suppliedSecret = typeof body.setupSecret === "string" ? body.setupSecret : "";
     const password = typeof body.password === "string" ? body.password : "";
@@ -97,6 +101,9 @@ export async function POST(request: NextRequest) {
       failureStage = "database_existing_owner_check";
       const existing = await tx`SELECT id FROM users WHERE tenant_id = ${tenantId} LIMIT 1`;
       if (existing.length) return { kind: "already_setup" as const };
+
+      failureStage = "database_town_update";
+      await tx`UPDATE tenants SET address = ${town} WHERE id = ${tenantId}`;
 
       failureStage = "database_invitation_insert";
       const invitations = await tx`
