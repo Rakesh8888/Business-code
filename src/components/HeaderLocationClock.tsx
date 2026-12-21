@@ -5,17 +5,16 @@ import { FormEvent, useEffect, useState } from "react";
 type LocationResponse = { city: string | null; canEdit?: boolean };
 type ReverseLocationResponse = { town: string; area?: string | null; source?: string };
 
-function formatDate(value: Date) {
-  return new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric"
-  }).format(value);
+function formatDate(value: Date, locale: string, timeZone: string) {
+  return new Intl.DateTimeFormat(locale, { timeZone, day: "2-digit", month: "short", year: "numeric" }).format(value);
 }
 
-function formatTime(value: Date) {
-  return new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit",
-    second: "2-digit", hour12: true
-  }).format(value);
+function formatTime(value: Date, locale: string, timeZone: string) {
+  return new Intl.DateTimeFormat(locale, { timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(value);
+}
+
+function formatTimeZone(value: Date, locale: string, timeZone: string) {
+  return new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: "short" }).formatToParts(value).find(part => part.type === "timeZoneName")?.value || timeZone;
 }
 
 function geolocationError(error: GeolocationPositionError) {
@@ -35,6 +34,8 @@ export default function HeaderLocationClock() {
   const [city, setCity] = useState<string | null>(null);
   const [canEdit, setCanEdit] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
+  const [timeZone, setTimeZone] = useState("UTC");
+  const [locale, setLocale] = useState("en-IN");
   const [editing, setEditing] = useState(false);
   const [cityInput, setCityInput] = useState("");
   const [saving, setSaving] = useState(false);
@@ -48,6 +49,8 @@ export default function HeaderLocationClock() {
   useEffect(() => {
     let active = true;
     const update = () => setNow(new Date());
+    setLocale(navigator.language || "en-IN");
+    setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
     update();
     const timer = window.setInterval(update, 1000);
 
@@ -162,16 +165,17 @@ export default function HeaderLocationClock() {
   }
 
   return (
-    <div className="header-location-clock" aria-label="Shop location, current location, date and India time">
+    <div className="header-location-clock" aria-label="Current location, local date, time and time zone">
       <div className="header-location-line">
         <span className="header-city" aria-live="polite">
           {nearbyTown || city || (now ? "Allow location to detect your town" : "Loading location…")}
         </span>
         {now ? (
           <time className="header-date-time" dateTime={now.toISOString()}>
-            <span>{formatDate(now)}</span>
+            <span>{formatDate(now, locale, timeZone)}</span>
             <span aria-hidden="true">·</span>
-            <span>{formatTime(now)}</span>
+            <span>{formatTime(now, locale, timeZone)}</span>
+            <span className="header-timezone">{formatTimeZone(now, locale, timeZone)} · {timeZone}</span>
           </time>
         ) : (
           <span className="header-date-time" role="status">Date and time loading…</span>
@@ -198,7 +202,7 @@ export default function HeaderLocationClock() {
       {locationMessage && (
         <div className="header-gps-message" role="status" aria-live="polite">
           {locationMessage}
-          <span className="header-gps-privacy">Location is checked only when you tap the button. Coordinates are sent to the map lookup service to find the town and are not saved by this app.</span>
+          <span className="header-gps-privacy">Your browser asks for location permission. Coordinates are used for a one-time town lookup and are not saved by this app; location is not continuously tracked.</span>
         </div>
       )}
       {editing && (
