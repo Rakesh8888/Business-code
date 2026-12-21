@@ -36,15 +36,17 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          npm install
-          npm audit --omit=dev
-          npm run check:schema
-          npm run check:security
-          npm run check:routes
-          npm run check:billing
-          npm run typecheck
-          npm run build
-          npm run cf:build
+          {
+            npm install
+            npm audit --omit=dev
+            npm run check:schema
+            npm run check:security
+            npm run check:routes
+            npm run check:billing
+            npm run typecheck
+            npm run build
+            npm run cf:build
+          } 2>&1 | tee repair-validation.log
       - name: Install isolated local AI repair runtime
         if: steps.initial.outcome == 'failure' && !contains(github.event.head_commit.message, '[auto-repair-attempted]')
         shell: bash
