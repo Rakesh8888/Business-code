@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 
 type LocationResponse = { city: string | null; canEdit?: boolean };
-type ReverseLocationResponse = { town: string; area?: string | null; source?: string };
+type ReverseLocationResponse = { town: string; area?: string | null; timeZone?: string | null; source?: string };
 
 function formatDate(value: Date, locale: string, timeZone: string) {
   return new Intl.DateTimeFormat(locale, { timeZone, day: "2-digit", month: "short", year: "numeric" }).format(value);
@@ -121,8 +121,11 @@ export default function HeaderLocationClock() {
           if (!data.town) throw new Error("GPS worked, but no nearby town name was returned. Try again in an open area.");
           setNearbyTown(data.town);
           setNearbyArea(data.area || null);
+          if (data.timeZone) setTimeZone(data.timeZone);
           setGpsAccuracy(position.coords.accuracy);
-          setLocationMessage("Nearest town identified from your current GPS position.");
+          setLocationMessage(data.timeZone
+            ? "Town and time zone identified from your current GPS position."
+            : "Town identified from GPS. Time zone lookup was unavailable; using the device time zone.");
         } catch (reason) {
           setLocationMessage(reason instanceof Error ? reason.message : "Could not identify the nearest town. Please try again.");
         } finally {
