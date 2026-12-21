@@ -50,7 +50,9 @@ export async function POST(request:NextRequest){
   const paymentStatus=String(b.paymentStatus||"paid");
   const paymentMethod=String(b.paymentMethod||"cash");
   if(!["paid","partial","due"].includes(paymentStatus))return NextResponse.json({error:"Invalid payment status."},{status:400});
-  if(!["cash","upi","card","bank","other"].includes(paymentMethod))return NextResponse.json({error:"Invalid payment method."},{status:400});
+  if(!["cash","upi","card","bank","other","split"].includes(paymentMethod))return NextResponse.json({error:"Invalid payment method."},{status:400});
+  const paymentBreakdown=Array.isArray(b.paymentBreakdown)?b.paymentBreakdown:[];
+  if(paymentMethod==="split"&&(!paymentBreakdown.length||paymentBreakdown.some((x:any)=>!["cash","upi"].includes(String(x.method))||!Number.isFinite(Number(x.amount))||Number(x.amount)<=0)))return NextResponse.json({error:"Enter valid Cash and/or UPI amounts."},{status:400});
   const result=await db().begin(async tx=>{
    let subtotal=0,taxTotal=0;const prepared=[];
    let resolvedCustomerId=b.customerId?String(b.customerId):null;
@@ -85,15 +87,18 @@ export async function POST(request:NextRequest){
    if(discount>subtotal+taxTotal)throw new Error("Discount cannot exceed bill total.");
    const grand=money(subtotal+taxTotal-discount);
    const paidAmount=paymentStatus==="paid"?grand:paymentStatus==="partial"?Number(b.amountPaid||0):0;
+   const normalizedBreakdown=paymentMethod==="split"?paymentBreakdown.map((x:any)=>({method:String(x.method),amount:money(Number(x.amount))})):[];
+   const breakdownTotal=money(normalizedBreakdown.reduce((sum:number,x:any)=>sum+x.amount,0));
    if(!Number.isFinite(paidAmount)||paidAmount<0||paidAmount>grand||(paymentStatus==="partial"&&(paidAmount<=0||paidAmount>=grand)))throw new Error("Enter a valid amount received for this bill.");
-   if(paidAmount>0&&paymentMethod==="cash"){
+   if(paymentMethod==="split"&&(breakdownTotal<=0||breakdownTotal>grand||Math.abs(breakdownTotal-paidAmount)>0.009))throw new Error("Cash + UPI total must match the amount received.");
+   if(paidAmount>0&&(paymentMethod==="cash"||(paymentMethod==="split"&&normalizedBreakdown.some((x:any)=>x.method==="cash")))){
     const shift=await tx.unsafe("SELECT id FROM cashier_shifts WHERE tenant_id=$1 AND user_id=$2 AND status='open' LIMIT 1 FOR UPDATE",[session!.tenantId,session!.userId]);
     if(!shift.length)throw new Error("Open your cashier shift before accepting cash payments.");
    }
    const invoice="SIVA-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,8).toUpperCase();
    const saleRows=await tx`INSERT INTO sales(tenant_id,invoice_no,customer_id,subtotal,tax_total,discount,grand_total,payment_method,payment_status,order_channel,marketplace,marketplace_order_id,notes,created_by) VALUES(${session!.tenantId},${invoice},${resolvedCustomerId},${subtotal},${taxTotal},${discount},${grand},${paymentMethod},${paymentStatus},${orderChannel},${marketplace},${marketplaceOrderId},${b.notes||null},${session!.userId}) RETURNING id,invoice_no,grand_total,created_at`;
    const sale=saleRows[0];
-   if(paidAmount>0)await tx`INSERT INTO sale_payments(tenant_id,sale_id,amount,payment_method,received_by) VALUES(${session!.tenantId},${sale.id},${paidAmount},${paymentMethod},${session!.userId})`;
+   if(paidAmount>0){const receipts=paymentMethod==="split"?normalizedBreakdown:[{method:paymentMethod,amount:paidAmount}];for(const receipt of receipts)await tx`INSERT INTO sale_payments(tenant_id,sale_id,amount,payment_method,received_by) VALUES(${session!.tenantId},${sale.id},${receipt.amount},${receipt.method},${session!.userId})`;}
    if(phoneE164){
     const current=await tx.unsafe("SELECT customer_id,whatsapp_bill_consent,whatsapp_marketing_consent FROM customer_messaging_preferences WHERE tenant_id=$1 AND phone_e164=$2 FOR UPDATE",[session!.tenantId,phoneE164]);
     const billGranted=b.whatsappBillConsent===true;
@@ -112,7 +117,7 @@ export async function POST(request:NextRequest){
     await tx`UPDATE products SET stock=stock-${item.qty},updated_at=now() WHERE id=${item.id} AND tenant_id=${session!.tenantId}`;
     await tx`INSERT INTO sale_items(tenant_id,sale_id,product_id,product_name,quantity,unit_price,tax_rate,tax_amount,line_total) VALUES(${session!.tenantId},${sale.id},${item.id},${item.name},${item.qty},${item.price},${item.rate},${item.tax},${item.total})`;
    }
-   await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "sale.created", entityType: "sale", entityId: String(sale.id), summary: `Created invoice ${sale.invoice_no} for ₹${grand.toFixed(2)}`, afterData: { invoiceNo: sale.invoice_no, items: prepared, subtotal, taxTotal, discount, grandTotal: grand, paidAmount, balanceDue: money(grand-paidAmount), paymentMethod, paymentStatus, orderChannel, marketplace, marketplaceOrderId } });
+   await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "sale.created", entityType: "sale", entityId: String(sale.id), summary: `Created invoice ${sale.invoice_no} for ₹${grand.toFixed(2)}`, afterData: { invoiceNo: sale.invoice_no, items: prepared, subtotal, taxTotal, discount, grandTotal: grand, paidAmount, balanceDue: money(grand-paidAmount), paymentMethod, paymentBreakdown:paymentMethod==="split"?normalizedBreakdown:[{method:paymentMethod,amount:paidAmount}], paymentStatus, orderChannel, marketplace, marketplaceOrderId } });
    return {sale,items:prepared,subtotal,taxTotal,discount,grandTotal:grand,paidAmount,balanceDue:money(grand-paidAmount)};
   });
   return NextResponse.json(result,{status:201});
