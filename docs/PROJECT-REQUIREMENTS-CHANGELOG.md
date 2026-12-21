@@ -43,3 +43,8 @@ This file is the durable source of truth for requested behavior in this reposito
 - Mounted HeaderLocationClock in the main ERP header.
 - Preserved the existing shop-city edit capability and device-location lookup.
 - The clock continues updating every second.
+
+### 2026-12-21 — Cashier report timezone consistency
+- Corrected cashier report activity timestamps to render explicitly in Asia/Kolkata, matching the report's India-time date boundaries and labels.
+- Added a billing regression assertion so a future edit cannot silently revert the report timestamp timezone.
+- Existing login/logout counts, cashier sales totals, bill-cancellation attribution, and permissions were preserved.
