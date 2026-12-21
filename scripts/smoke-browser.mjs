@@ -2,9 +2,14 @@ import { chromium } from "playwright";
 
 const baseUrl = process.env.TEST_BASE_URL;
 if (!baseUrl) throw new Error("TEST_BASE_URL is required");
+const parsed = new URL(baseUrl);
+if (parsed.protocol !== "https:" || !parsed.hostname.endsWith(".workers.dev")) {
+  throw new Error("Safety stop: browser smoke test must target the dedicated HTTPS Cloudflare Test Worker.");
+}
 
 const browser = await chromium.launch({ headless: true });
-const page = await browser.newPage();
+const context = await browser.newContext();
+const page = await context.newPage();
 const pageErrors = [];
 page.on("pageerror", error => pageErrors.push(error.message));
 
@@ -13,13 +18,66 @@ try {
   if (!response || response.status() >= 500) {
     throw new Error("Test Worker returned HTTP " + (response?.status() ?? "no response"));
   }
-  await page.waitForTimeout(1500);
+  await page.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {});
+  const title = await page.title();
+  if (!title.trim()) throw new Error("ERP page title is empty");
+
+  // A fresh browser context must show the sign-in screen, not an authenticated session.
+  const languageContinue = page.getByRole("button", { name: "Continue", exact: true });
+  const ownerTab = page.getByRole("button", { name: "Owner / Admin", exact: true });
+  const cashierTab = page.getByRole("button", { name: "Cashier / Staff", exact: true });
+  // Wait for React hydration to decide whether this is a first-visit language screen.
+  await languageContinue.waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
+  if (await languageContinue.isVisible().catch(() => false)) await languageContinue.click();
+  await ownerTab.waitFor({ state: "visible", timeout: 15000 }).catch(async () => {
+    const bodyText = await page.locator("body").innerText().catch(() => "");
+    throw new Error("Sign-in controls missing at " + page.url() + ": " + bodyText.slice(0, 1000));
+  });
+  if (!(await page.getByRole("textbox", { name: /Registered mobile number/i }).isVisible())) {
+    throw new Error("Owner/Admin login does not show the registered mobile field.");
+  }
+  if (!(await page.getByRole("button", { name: /Send SMS OTP/i }).isVisible())) {
+    throw new Error("Owner/Admin login does not show the SMS OTP action.");
+  }
+
+  await cashierTab.click();
+  if (!(await page.getByRole("textbox", { name: /Gmail \/ Email address/i }).isVisible())) {
+    throw new Error("Cashier/Staff login does not show the email field.");
+  }
+  if (!(await page.getByLabel("Account password").isVisible())) {
+    throw new Error("Cashier/Staff login does not show the password field.");
+  }
+  if (!(await page.getByRole("button", { name: "Sign in", exact: true }).isVisible())) {
+    throw new Error("Cashier/Staff login does not show the sign-in action.");
+  }
+
+  // Backward-compatible /login URLs must land on the same sign-in experience.
+  const loginResponse = await page.goto(new URL("/login", parsed).toString(), {
+    waitUntil: "domcontentloaded",
+    timeout: 30000,
+  });
+  if (!loginResponse || loginResponse.status() >= 500 || !page.url().startsWith(baseUrl)) {
+    throw new Error("The /login compatibility route did not return to the ERP sign-in page.");
+  }
+  await page.getByRole("button", { name: "Owner / Admin", exact: true }).waitFor({ state: "visible", timeout: 15000 });
+
+  // Admin pages must not expose dashboard data to a fresh, unauthenticated browser.
+  const adminResponse = await page.goto(new URL("/admin", parsed).toString(), {
+    waitUntil: "domcontentloaded",
+    timeout: 30000,
+  });
+  if (!adminResponse || adminResponse.status() >= 500) {
+    throw new Error("Unauthenticated Admin page returned HTTP " + (adminResponse?.status() ?? "no response"));
+  }
+  await page.getByText(/Owner.*Admin|Access restricted|Request failed/i)
+    .waitFor({ state: "visible", timeout: 15000 });
+
   if (pageErrors.length) {
     throw new Error("Browser JavaScript errors: " + pageErrors.join(" | "));
   }
-  const title = await page.title();
-  if (!title.trim()) throw new Error("ERP page title is empty");
-  console.log('Browser smoke test passed: HTTP ' + response.status() + ', title="' + title + '", no uncaught page errors.');
+  console.log('Browser smoke test passed: HTTP ' + response.status() + ', title="' + title +
+    '", Owner/Admin SMS OTP UI, Cashier email/password UI, /login compatibility, unauthenticated Admin guard, and no uncaught page errors.');
 } finally {
+  await context.close();
   await browser.close();
 }

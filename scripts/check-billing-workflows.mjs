@@ -16,6 +16,11 @@ const reports = read("src/app/api/reports/summary/route.ts");
 const home = read("src/app/page.tsx");
 const adminShifts = read("src/app/api/admin/cash-shifts/route.ts");
 const adminPage = read("src/app/admin/page.tsx");
+const staffReportsPage = read("src/app/admin/staff-reports/page.tsx");
+const sessionLib = read("src/lib/session.ts");
+const backButtonStyles = read("src/app/globals.css");
+const headerClock = read("src/components/HeaderLocationClock.tsx");
+const locationReverse = read("src/app/api/business/location/reverse/route.ts");
 const migration = read("database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql");
 const adminShiftApi = read("src/app/api/admin/cash-shifts/route.ts");
 const entitlements = read("src/lib/features.ts");
@@ -55,10 +60,23 @@ const checks = [
   ["cash shift close computes cash received and refunds", closeShift, "cash_received=${received}, cash_refunded=${refunded}"],
   ["cash shift close records expected cash and variance", closeShift, "expected_cash=${expected}, counted_cash=${countedCash}, variance=${variance}"],
   ["cash shift close is audited", closeShift, 'action: "cash_shift.closed"'],
+  ["successful session creation records login audit events", sessionLib, 'action: "auth.login"'],
+  ["explicit session destruction records logout audit events", sessionLib, 'action: "auth.logout"'],
   ["cashier reports count login and logout events", staff, "a.action = 'auth.login'"],
   ["cashier reports count logout events", staff, "a.action = 'auth.logout'"],
   ["cashier reports identify the actual cancelling user", staff, "s.cancelled_by"],
   ["cashier reports use India timezone boundaries", staff, "AT TIME ZONE 'Asia/Kolkata'"],
+  ["cashier report activity timestamps render in India timezone", staffReportsPage, 'timeZone: "Asia/Kolkata"'],
+  ["Back button has distinct light-theme blue styling", backButtonStyles, "background:#1769AA"],
+  ["Back button has distinct dark-theme blue styling", backButtonStyles, "background:#2563EB"],
+  ["Back button retains accessible focus styling", backButtonStyles, ".back-button:focus-visible"],
+  ["header clock uses the device timezone", headerClock, 'Intl.DateTimeFormat().resolvedOptions().timeZone'],
+  ["header clock performs one-time geolocation lookup", headerClock, "navigator.geolocation.getCurrentPosition"],
+  ["GPS location response carries coordinate-derived timezone", locationReverse, "lookupTimeZone(latitude, longitude)"],
+  ["timezone lookup uses TimeAPI coordinate endpoint", locationReverse, "https://timeapi.io/api/TimeZone/coordinate"],
+  ["timezone response is validated as an IANA zone", locationReverse, "new Intl.DateTimeFormat(\"en\", { timeZone: zone })"],
+  ["header applies timezone returned by GPS lookup", headerClock, "if (data.timeZone) setTimeZone(data.timeZone)"],
+  ["header reports when GPS timezone lookup is unavailable", headerClock, "Time zone lookup was unavailable; using the device time zone."],
   ["cashier reports are restricted to Owner/Admin", staff, 'roles: ["owner", "admin"]'],
   ["cashier report dates reject impossible calendar dates", staff, "isValidDateOnly(from)"],
   ["payment history rejects malformed customer UUID filters", payments, "Invalid customer ID."],

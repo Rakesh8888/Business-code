@@ -43,3 +43,6 @@ Private source repository for Siva Billing ERP.
 - Never commit or paste API keys, database URLs, session secrets, OTP secrets, Turnstile secrets, SMS codes, or customer data.
 - Keep credentials in the appropriate Cloudflare Worker Secret bindings.
 - Do not expose customer or business data to third parties.
+
+## Universal Auto-Repair test branch
+A repository-specific Universal Auto-Repair workflow is available on `universal-auto-repair`. It retries validation and may use a local Ollama + Aider model on a GitHub-hosted runner for narrowly scoped source fixes. It protects authentication, authorization, payments, sales, cash shifts, database/migrations, secrets, deployment configuration and workflow files. It does not deploy production. Existing ERP-specific recovery on `cloudflare-migration-test` remains separate.

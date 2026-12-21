@@ -1,0 +1,140 @@
+name: Universal Auto Repair
+on:
+  push:
+    branches: [universal-auto-repair]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: universal-auto-repair-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run repository validation and the exact Vercel build command
+        run: |
+          npm install
+          npm audit --omit=dev
+          npm run check:schema
+          npm run check:security
+          npm run check:routes
+          npm run check:billing
+          npm run typecheck
+          npm run build
+          npm run cf:build
+  repair:
+    needs: validate
+    if: failure() && github.ref == 'refs/heads/universal-auto-repair' && !contains(github.event.head_commit.message, '[auto-repair-attempted]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Retry checks and save diagnostic output
+        id: retry
+        shell: bash
+        run: |
+          set +e
+          ( set -e
+          npm install
+          npm audit --omit=dev
+          npm run check:schema
+          npm run check:security
+          npm run check:routes
+          npm run check:billing
+          npm run typecheck
+          npm run build
+          npm run cf:build
+          ) > repair-validation.log 2>&1
+          RESULT=$?
+          tail -n 120 repair-validation.log
+          if [ "$RESULT" -eq 0 ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; else echo "passed=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Queue a clean confirmation run after transient recovery
+        if: steps.retry.outputs.passed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run universal-auto-repair.yml --repo "${{ github.repository }}" --ref universal-auto-repair
+      - name: Install local AI runtime
+        if: steps.retry.outputs.passed != 'true'
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve >/tmp/ollama.log 2>&1 &
+          for i in $(seq 1 45); do curl -fsS http://127.0.0.1:11434/api/tags >/dev/null && break || sleep 2; done
+          ollama pull qwen2.5-coder:3b
+      - name: Install Aider
+        if: steps.retry.outputs.passed != 'true'
+        run: |
+          python -m pip install --user pipx
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/pipx" install aider-chat
+      - name: Diagnose and repair source code
+        if: steps.retry.outputs.passed != 'true'
+        env:
+          OLLAMA_API_BASE: http://127.0.0.1:11434
+        run: |
+          cat > repair-instructions.md <<'PROMPT'
+          Inspect repair-validation.log and the repository. Make only the smallest evidence-based source correction.
+          Do not weaken tests, validation, security, access controls, or error handling.
+          Never edit workflow files, dependency manifests/lockfiles, deployment configuration, authentication,
+          authorization, payment logic, database schemas/migrations, secrets, or environment files.
+          If the issue is credentials, external outage, quota, infrastructure, or unclear, make no code change.
+          Avoid unrelated refactors.
+          PROMPT
+          aider --model ollama_chat/qwen2.5-coder:3b --yes-always --no-auto-commits --message-file repair-instructions.md --read repair-validation.log
+      - name: Reject protected or empty patch
+        if: steps.retry.outputs.passed != 'true'
+        shell: bash
+        run: |
+          git diff --quiet && { echo "No repair generated"; exit 1; }
+          if git diff --name-only | grep -Ei '(^|/)(auth|authentication|authorization|payment|payments|sales|cash-shifts|database|migrations)(/|$)|(^|/)(wrangler\.jsonc|\.env.*|package(-lock)?\.json)$|^\.github/workflows/'; then
+            echo "Protected paths changed; refusing repair."
+            exit 1
+          fi
+          if [ -n "$(git ls-files --others --exclude-standard)" ]; then
+            echo "Unexpected untracked files; refusing repair."
+            exit 1
+          fi
+      - name: Verify repair with Vercel and Cloudflare production builds
+        if: steps.retry.outputs.passed != 'true'
+        run: |
+          npm install
+          npm audit --omit=dev
+          npm run check:schema
+          npm run check:security
+          npm run check:routes
+          npm run check:billing
+          npm run typecheck
+          npm run build
+          npm run cf:build
+      - name: Commit verified repair to test branch
+        if: steps.retry.outputs.passed != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
+          git commit -m "Auto repair: verified source fix [auto-repair-attempted]"
+          git push origin HEAD:refs/heads/universal-auto-repair
+      - name: Publish recovery summary
+        if: always()
+        run: |
+          {
+            echo "## Universal Auto Repair"
+            echo "- Repository: ${{ github.repository }}"
+            echo "- Test branch only: universal-auto-repair"
+            echo "- Exact Vercel command (npm run build) is checked before deployment."
+            echo "- Cloudflare build and security checks also run."
+            echo "- A repair is committed only after every validation passes."
+            echo "- Production branches and deployments are untouched."
+          } >> "$GITHUB_STEP_SUMMARY"

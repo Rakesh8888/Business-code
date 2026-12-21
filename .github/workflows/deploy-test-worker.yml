@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - cloudflare-migration-test
+      - free-auto-repair-upgrade
   workflow_dispatch:
 
 concurrency:
@@ -15,7 +16,7 @@ permissions:
 
 jobs:
   validate-build-deploy:
-    if: github.ref == 'refs/heads/cloudflare-migration-test'
+    if: github.ref == 'refs/heads/cloudflare-migration-test' || github.ref == 'refs/heads/free-auto-repair-upgrade'
     runs-on: ubuntu-latest
     environment: test
     steps:
@@ -66,6 +67,19 @@ jobs:
         run: npm run smoke:security
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+
+      - name: Verify authenticated role access when isolated test sessions are configured
+        env:
+          TEST_OWNER_COOKIE: ${{ secrets.TEST_OWNER_COOKIE }}
+          TEST_ADMIN_COOKIE: ${{ secrets.TEST_ADMIN_COOKIE }}
+          TEST_MANAGER_COOKIE: ${{ secrets.TEST_MANAGER_COOKIE }}
+          TEST_CASHIER_COOKIE: ${{ secrets.TEST_CASHIER_COOKIE }}
+        run: |
+          if [ -n "$TEST_OWNER_COOKIE" ] && [ -n "$TEST_ADMIN_COOKIE" ] && [ -n "$TEST_MANAGER_COOKIE" ] && [ -n "$TEST_CASHIER_COOKIE" ]; then
+            npm run smoke:roles
+          else
+            echo "::notice::SKIPPED authenticated role matrix; one or more isolated TEST_*_COOKIE sessions are not configured."
+          fi
 
       - name: Install Playwright for browser smoke test
         run: |

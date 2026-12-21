@@ -1,0 +1,165 @@
+name: Free Auto Repair Upgrade
+on:
+  push:
+    branches: [free-auto-repair-upgrade]
+  workflow_dispatch:
+    inputs:
+      confirm_test_branch:
+        description: "Run only on free-auto-repair-upgrade"
+        required: true
+        type: choice
+        options: [yes]
+permissions:
+  contents: read
+concurrency:
+  group: free-auto-repair-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate-and-repair:
+    if: github.ref == 'refs/heads/free-auto-repair-upgrade'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run full repository validation
+        id: initial
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          {
+            npm install
+            npm audit --omit=dev
+            npm run check:schema
+            npm run check:security
+            npm run check:routes
+            npm run check:billing
+            npm run typecheck
+            npm run build
+            npm run cf:build
+          } 2>&1 | tee repair-validation.log
+      - name: Install isolated local AI repair runtime
+        if: steps.initial.outcome == 'failure' && !contains(github.event.head_commit.message, '[auto-repair-attempted]')
+        shell: bash
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve >/tmp/ollama.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
+          ollama pull qwen2.5-coder:3b
+          python -m pip install --user pipx
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/pipx" install aider-chat
+      - name: Attempt up to three evidence-based repairs
+        id: repair
+        if: steps.initial.outcome == 'failure' && !contains(github.event.head_commit.message, '[auto-repair-attempted]')
+        shell: bash
+        env:
+          OLLAMA_API_BASE: http://127.0.0.1:11434
+        run: |
+          set -u
+          cat > repair-instructions.md <<'PROMPT'
+          Inspect repair-validation.log and the repository. Make the smallest evidence-based source correction.
+          Do not weaken, delete, skip, or bypass tests, validation, security checks, access controls, or error handling.
+          Never edit workflow files, dependency manifests or lockfiles, deployment configuration, authentication,
+          authorization, payment logic, sales or cash-shift logic, database schemas or migrations, secrets,
+          environment files, or generated build output.
+          If the failure is caused by credentials, external services, quotas, infrastructure, or an unclear cause,
+          do not guess and do not change code. Avoid unrelated refactors.
+          PROMPT
+
+          validate_all() {
+            npm install
+            npm audit --omit=dev
+            npm run check:schema
+            npm run check:security
+            npm run check:routes
+            npm run check:billing
+            npm run typecheck
+            npm run build
+            npm run cf:build
+          }
+
+          repaired=false
+          for attempt in 1 2 3; do
+            echo "## Repair attempt $attempt of 3"
+            aider --model ollama_chat/qwen2.5-coder:3b --yes-always --no-auto-commits \
+              --message-file repair-instructions.md --read repair-validation.log || true
+
+            if git diff --quiet; then
+              echo "No source patch produced on attempt $attempt."
+            else
+              if git diff --name-only | grep -Ei '(^|/)(auth|authentication|authorization|payment|payments|sales|cash-shifts|database|migrations)(/|$)|(^|/)(wrangler\.jsonc|\.env.*|package(-lock)?\.json)$|^\.github/workflows/'; then
+                echo "Safety stop: protected paths were changed."
+                exit 1
+              fi
+              if [ -n "$(git ls-files --others --exclude-standard)" ]; then
+                echo "Safety stop: unexpected untracked files were created."
+                exit 1
+              fi
+              git diff --check
+            fi
+
+            set +e
+            validate_all > repair-validation.log 2>&1
+            result=$?
+            set -e
+            tail -n 100 repair-validation.log
+            if [ "$result" -eq 0 ]; then
+              repaired=true
+              break
+            fi
+          done
+
+          if [ "$repaired" != true ]; then
+            echo "No verified repair after three attempts; refusing to commit."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
+          git diff --cached --quiet && { echo "No tracked source changes to commit."; exit 1; }
+          git commit -m "Auto repair: verified source fix [auto-repair-attempted]"
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+      - name: Fail if validation remains broken after a verified repair commit
+        if: steps.initial.outcome == 'failure' && contains(github.event.head_commit.message, '[auto-repair-attempted]')
+        shell: bash
+        run: |
+          echo "Validation still fails after the one permitted verified repair commit."
+          exit 1
+      - name: Upload diagnostics when validation or repair fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: free-auto-repair-diagnostics
+          path: |
+            repair-validation.log
+            /tmp/ollama.log
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Report safe completion status
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Free Auto Repair"
+            echo "- Scope: free-auto-repair-upgrade test branch only."
+            echo "- Maximum AI repair attempts: 3."
+            echo "- A patch is committed only after all validation commands pass."
+            echo "- Protected paths and workflow files are rejected."
+            echo "- No Claude API, paid AI API, production secrets, or deployment credentials are used."
+            echo "- This workflow builds; it does not deploy."
+          } >> "$GITHUB_STEP_SUMMARY"
