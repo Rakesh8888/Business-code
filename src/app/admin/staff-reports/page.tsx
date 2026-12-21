@@ -34,7 +34,11 @@ const dateLabel = (value: string) => new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium", timeZone: "Asia/Kolkata"
 }).format(new Date(value + "T00:00:00+05:30"));
 const dateTime = (value: string | null) => value
-  ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
+  ? new Intl.DateTimeFormat("en-IN", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Asia/Kolkata"
+    }).format(new Date(value))
   : "—";
 
 export default function StaffReportsPage() {
@@ -93,7 +97,7 @@ export default function StaffReportsPage() {
         <label>From date<input className="field" type="date" value={from} max={to} onChange={e => setFrom(e.target.value)} /></label>
         <label>To date<input className="field" type="date" value={to} min={from} onChange={e => setTo(e.target.value)} /></label>
       </div>
-      <p className="muted small">Dates are calculated using Asia/Kolkata time. Maximum range: 366 days.</p>
+      <p className="muted small">Dates and activity timestamps are calculated using Asia/Kolkata time. Maximum range: 366 days.</p>
       {error && <p className="alert" role="alert">{error}</p>}
       {loading && <p className="muted">Loading cashier reports…</p>}
     </section>
