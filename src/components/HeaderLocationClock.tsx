@@ -120,7 +120,6 @@ export default function HeaderLocationClock() {
           if (!response.ok) throw new Error(data.error || "Could not identify a nearby town from this GPS fix.");
           if (!data.town) throw new Error("GPS worked, but no nearby town name was returned. Try again in an open area.");
           setNearbyTown(data.town);
-          setCity(data.town);
           setNearbyArea(data.area || null);
           setGpsAccuracy(position.coords.accuracy);
           setLocationMessage("Nearest town identified from your current GPS position.");
@@ -168,7 +167,7 @@ export default function HeaderLocationClock() {
     <div className="header-location-clock" aria-label="Current location, local date, time and time zone">
       <div className="header-location-line">
         <span className="header-city" aria-live="polite">
-          {nearbyTown || city || (now ? "Allow location to detect your town" : "Loading location…")}
+          {nearbyTown || (findingLocation ? "Detecting your town…" : "Location not available")}
         </span>
         {now ? (
           <time className="header-date-time" dateTime={now.toISOString()}>
