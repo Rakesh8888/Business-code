@@ -8,8 +8,9 @@ This file is the durable source of truth for requested behavior in this reposito
 - Each customer using the ERP sees the town/city for the current device location in the application header after granting browser location permission.
 - Request browser geolocation on app entry. Browsers remember permission decisions; do not bypass or weaken the browser permission prompt.
 - Resolve GPS coordinates to a human-readable nearby town/city. Never show a hard-coded town (including Badvel) as if it were the customer's detected location.
+- Resolve the customer's time zone from the same GPS coordinates and use that IANA time zone for the header date/time when lookup succeeds.
+- If GPS time-zone lookup fails, clearly disclose the fallback to the browser/device time zone; do not silently imply that the fallback was GPS-derived.
 - Show a clear non-misleading state if permission is denied, device location is off, or town lookup fails.
-- Display date and time in the customer's device/browser time zone and locale, not a hard-coded Asia/Kolkata time zone. Show the time-zone label/identifier.
 - Location is a one-time lookup on app entry or explicit refresh, not continuous tracking. Do not persist precise coordinates.
 - Preserve the separate registered shop address and its existing authorized edit capability; customer device location must not overwrite tenant/shop registration data.
 - Preserve the manual location refresh option and existing date/time clock behavior.
@@ -27,10 +28,16 @@ This file is the durable source of truth for requested behavior in this reposito
 
 ## Change history
 
+### 2026-12-21 — GPS-derived header time zone
+- Added a server-side coordinate lookup for the IANA time zone using the customer's one-time GPS coordinates, alongside town reverse-geocoding.
+- Header applies the returned GPS time zone and explicitly reports when it must fall back to the browser/device time zone.
+- Time-zone lookup is best-effort with a bounded timeout; failures do not block town display or the header clock.
+- Added regression assertions for the coordinate lookup, IANA validation, GPS time-zone application, and fallback disclosure. Physical-device permission testing remains a separate runtime check.
+
 ### 2026-12-21 — Customer-aware header location and local time
 - Clarified that location must be per customer/device, not a fixed Badvel fallback or the tenant's registered shop address.
 - Header requests browser geolocation on app entry; a successful lookup displays the nearby town.
-- Header date/time uses the browser's configured locale and time zone, and displays the time-zone label and IANA identifier.
+- Earlier browser-time-zone behavior is superseded by GPS-derived time zone when available; browser/device time zone is an explicit fallback.
 - Updated location privacy copy to explain the one-time lookup and no continuous tracking.
 - Earlier Badvel fallback behavior is superseded for customer display; the registered shop address remains a separate business record and is not overwritten.
 
