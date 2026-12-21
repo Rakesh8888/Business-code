@@ -19,7 +19,7 @@ function formatTimeZone(value: Date, locale: string, timeZone: string) {
 
 function geolocationError(error: GeolocationPositionError) {
   if (error.code === error.PERMISSION_DENIED) {
-    return "Location permission is blocked. Allow location access for this site in your browser settings, then try again.";
+    return "";
   }
   if (error.code === error.POSITION_UNAVAILABLE) {
     return "Your device could not get a GPS location. Turn on device Location and try outdoors or near a window.";
@@ -204,7 +204,6 @@ export default function HeaderLocationClock() {
       {locationMessage && (
         <div className="header-gps-message" role="status" aria-live="polite">
           {locationMessage}
-          <span className="header-gps-privacy">Your browser asks for location permission. Coordinates are used for a one-time town lookup and are not saved by this app; location is not continuously tracked.</span>
         </div>
       )}
       {editing && (
