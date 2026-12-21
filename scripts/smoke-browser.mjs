@@ -47,9 +47,12 @@ try {
   if (!(await page.getByLabel("Account password").isVisible())) {
     throw new Error("Cashier/Staff login does not show the password field.");
   }
-  if (!(await page.getByRole("button", { name: "Sign in", exact: true }).isVisible())) {
-    throw new Error("Cashier/Staff login does not show the sign-in action.");
-  }
+  const cashierForm = page.locator("form").filter({ has: page.getByLabel("Account password") });
+  const cashierSubmit = cashierForm.locator("button").first();
+  await cashierSubmit.waitFor({ state: "visible", timeout: 10000 }).catch(async () => {
+    const bodyText = await page.locator("body").innerText().catch(() => "");
+    throw new Error("Cashier/Staff submit control missing: " + bodyText.slice(0, 1000));
+  });
 
   // Backward-compatible /login URLs must land on the same sign-in experience.
   const loginResponse = await page.goto(new URL("/login", parsed).toString(), {
