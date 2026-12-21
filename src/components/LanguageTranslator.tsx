@@ -83,7 +83,8 @@ export default function LanguageTranslator() {
     };
     apply();
     const observer = new MutationObserver(() => apply());
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["lang"] });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
     return () => observer.disconnect();
   }, []);
   return null;
