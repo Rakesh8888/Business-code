@@ -1,11 +1,11 @@
 name: Automatic Build Recovery
 
 on:
-  workflow_run:
-    workflows:
-      - Cloudflare migration build
-      - Deploy Test Worker
-    types: [completed]
+  workflow_call:
+    inputs:
+      source_run_id:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -18,51 +18,89 @@ permissions:
   contents: write
 
 concurrency:
-  group: auto-recovery-${{ github.event.workflow_run.head_branch || 'manual' }}
+  group: siva-erp-auto-recovery-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   recover:
-    if: >-
-      (github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'failure' &&
-       github.event.workflow_run.head_branch == 'cloudflare-migration-test' &&
-       github.event.workflow_run.run_attempt == 1 &&
-       !contains(github.event.workflow_run.head_commit.message, '[auto-recovery-attempted]')))
+    if: github.ref == 'refs/heads/cloudflare-migration-test'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - name: Select failed run
         id: source
         shell: bash
         env:
-          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+          CALL_RUN_ID: ${{ inputs.source_run_id }}
           MANUAL_RUN_ID: ${{ inputs.source_run_id }}
         run: |
-          RUN_ID="$EVENT_RUN_ID"
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then RUN_ID="$MANUAL_RUN_ID"; fi
+          RUN_ID="$CALL_RUN_ID"
+          if [ -z "$RUN_ID" ]; then RUN_ID="$MANUAL_RUN_ID"; fi
           if ! [[ "$RUN_ID" =~ ^[0-9]+$ ]]; then echo "Invalid run ID"; exit 1; fi
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
 
       - name: Checkout failed test-branch revision
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || 'cloudflare-migration-test' }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
+      - name: Prevent duplicate recovery of an outdated revision
+        id: current
+        shell: bash
+        run: |
+          git fetch origin cloudflare-migration-test
+          SOURCE_SHA="${{ github.sha }}"
+          BRANCH_SHA="$(git rev-parse origin/cloudflare-migration-test)"
+          if [ "$SOURCE_SHA" != "$BRANCH_SHA" ]; then
+            echo "Another recovery or newer commit already advanced the test branch; skipping."
+            echo "is_current=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_current=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Collect failed workflow logs
+        if: steps.current.outputs.is_current == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ steps.source.outputs.run_id }}
         run: |
           gh run view "$RUN_ID" --repo "${{ github.repository }}" --log-failed > failure.log || true
           if [ ! -s failure.log ]; then
-            echo "GitHub did not return failed-step logs for run $RUN_ID." > failure.log
+            echo "Original failed-step logs were not yet available; the clean retry log will be used." > failure.log
           fi
           tail -c 120000 failure.log > failure-trimmed.log
           mv failure-trimmed.log failure.log
 
+      - name: Retry the complete validation once before using AI
+        id: retry
+        if: steps.current.outputs.is_current == 'true'
+        shell: bash
+        run: |
+          set +e
+          run_checks() {
+            npm ci &&
+            npm audit --omit=dev &&
+            npm run check:schema &&
+            npm run check:security &&
+            npm run check:routes &&
+            npm run check:billing &&
+            npm run typecheck &&
+            npm run cf:build
+          }
+          run_checks > recovery-validation.log 2>&1
+          RESULT=$?
+          if [ "$RESULT" -eq 0 ]; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+            echo "Transient failure cleared on clean retry."
+          else
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+            echo "Clean retry failed; AI diagnosis may be attempted."
+          fi
+          tail -n 100 recovery-validation.log
+
       - name: Start free local Ollama model on GitHub runner
+        if: steps.current.outputs.is_current == 'true' && steps.retry.outputs.passed != 'true'
         shell: bash
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
@@ -74,41 +112,48 @@ jobs:
           ollama pull qwen2.5-coder:3b
 
       - name: Install Aider
+        if: steps.current.outputs.is_current == 'true' && steps.retry.outputs.passed != 'true'
         run: |
           python -m pip install --user pipx
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          "$HOME/.local/bin/pipx" ensurepath
           "$HOME/.local/bin/pipx" install aider-chat
 
       - name: Ask local AI to repair safe build issues
+        if: steps.current.outputs.is_current == 'true' && steps.retry.outputs.passed != 'true'
         env:
           OLLAMA_API_BASE: http://127.0.0.1:11434
         run: |
+          cat failure.log recovery-validation.log > ai-context.log
           cat > recovery-prompt.md <<'PROMPT'
           You are repairing a failed CI build for a private ERP test branch.
-          Read failure.log and inspect the repository. Make the smallest, targeted code change that fixes the demonstrated failure.
+          Read ai-context.log and inspect the repository. Make the smallest, targeted code change that fixes the demonstrated failure.
           Do not guess, do not refactor unrelated code, do not change business rules, and do not weaken tests or security checks.
           NEVER edit authentication, authorization, payment, sales, cash-shift, database, migration, secrets, environment, dependency manifest/lock, Cloudflare config, or GitHub workflow files.
           If the failure is caused by credentials, external service outage, missing secrets, quota, or infrastructure, make no code change.
           Do not claim success. Only implement a focused safe fix.
           PROMPT
-          aider --model ollama_chat/qwen2.5-coder:3b --yes-always --no-auto-commits --message-file recovery-prompt.md --read failure.log
+          aider --model ollama_chat/qwen2.5-coder:3b --yes-always --no-auto-commits --message-file recovery-prompt.md --read ai-context.log
 
-      - name: Reject changes to protected files
+      - name: Reject unsafe or empty AI changes
+        id: patch
+        if: steps.current.outputs.is_current == 'true' && steps.retry.outputs.passed != 'true'
         shell: bash
         run: |
           git status --short
           CHANGED="$(git diff --name-only)"
-          if [ -z "$CHANGED" ]; then
-            echo "AI did not produce a code change; no retry will be started."
+          UNTRACKED="$(git ls-files --others --exclude-standard)"
+          if [ -z "$CHANGED" ] || [ -n "$UNTRACKED" ]; then
+            echo "AI produced no tracked patch or created untracked files; refusing automatic deployment."
             exit 1
           fi
-          if echo "$CHANGED" | grep -E '(^|/)(auth|authentication|authorization|payment|payments|sales|cash-shifts|database|migrations|\.github/workflows)(/|$)|(^|/)(package\.json|package-lock\.json|wrangler\.jsonc|\.env.*)$'; then
+          if echo "$CHANGED" | grep -Ei '(^|/)(auth[^/]*|authentication[^/]*|authorization[^/]*|payment[^/]*|sales|cash-shifts|database|migrations)(/|$)|(^|/)(package\.json|package-lock\.json|wrangler\.jsonc|\.env.*)$|^\.github/workflows/'; then
             echo "Protected file change detected. Rejecting AI patch."
             exit 1
           fi
 
       - name: Verify AI patch with full test suite
+        id: verify
+        if: steps.current.outputs.is_current == 'true' && steps.retry.outputs.passed != 'true'
         run: |
           npm ci
           npm audit --omit=dev
@@ -120,16 +165,24 @@ jobs:
           npm run cf:build
 
       - name: Commit verified repair to test branch
-        id: commit
+        if: steps.current.outputs.is_current == 'true' && steps.retry.outputs.passed != 'true' && steps.verify.outcome == 'success'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -u
           git commit -m "Auto-recovery: verified safe CI repair [auto-recovery-attempted]"
-          git push origin HEAD:cloudflare-migration-test
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git push origin HEAD:refs/heads/cloudflare-migration-test
 
-      - name: Retry build and test deployment
+      - name: Retry build and test deployment after clean retry
+        if: steps.current.outputs.is_current == 'true' && steps.retry.outputs.passed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run cloudflare-build.yml --repo "${{ github.repository }}" --ref cloudflare-migration-test
+          gh workflow run deploy-test-worker.yml --repo "${{ github.repository }}" --ref cloudflare-migration-test
+
+      - name: Retry build and test deployment after verified AI repair
+        if: steps.current.outputs.is_current == 'true' && steps.retry.outputs.passed != 'true' && steps.verify.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -142,9 +195,10 @@ jobs:
           {
             echo "## Automatic recovery result"
             echo "- Source run: ${{ steps.source.outputs.run_id }}"
-            echo "- AI engine: Aider + Ollama (qwen2.5-coder:3b)"
-            echo "- Target: cloudflare-migration-test only"
-            echo "- AI patch is accepted only after the full existing test/build suite passes."
+            echo "- AI engine when needed: Aider + Ollama (qwen2.5-coder:3b), running on GitHub-hosted runner."
+            echo "- Target: cloudflare-migration-test only."
+            echo "- A clean validation retry runs before AI."
+            echo "- AI changes are accepted only after the full existing test/build suite passes."
             echo "- Authentication, payments, database, secrets and deployment configuration are protected."
-            echo "- A maximum of one AI repair attempt is allowed per source revision."
+            echo "- One repair attempt is allowed per source revision."
           } >> "$GITHUB_STEP_SUMMARY"
