@@ -72,3 +72,9 @@ This file is the durable source of truth for requested behavior in this reposito
 ### 2026-12-21 — UI regression guards
 - Added automated source-level assertions for the header's one-time GPS lookup and device timezone detection.
 - Added assertions for the Back button's separate light/dark colours and keyboard focus treatment.
+
+## 2026-12-21 — Expanded isolated Test Worker verification
+- Playwright browser smoke coverage now checks first-visit language selection, Owner/Admin mobile + SMS OTP sign-in controls, Cashier/Staff email + password controls, the legacy `/login` route, and unauthenticated Admin dashboard access.
+- Unauthenticated API checks include Admin audit, active sessions, cashier performance, and cash-shift reporting endpoints.
+- Authenticated role-access checks cover Admin reporting and cashier audit APIs when isolated test-session cookies are configured; missing test sessions are explicitly reported as skipped, never represented as passed.
+- All checks run against the dedicated Test Worker and test database only. Production resources remain out of scope.
