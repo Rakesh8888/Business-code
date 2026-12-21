@@ -64,7 +64,7 @@ const checks = [
   ["payment history rejects malformed customer UUID filters", payments, "Invalid customer ID."],
   ["sales report defaults to India local date", reports, "timeZone:\"Asia/Kolkata\""],
   ["sales report uses India timezone boundaries", reports, "AT TIME ZONE 'Asia/Kolkata'"],
-  ["checkout sends selected payment method", home, "paymentMethod,paymentStatus"],
+  ["checkout sends selected payment method", home, 'paymentMethod:paymentMethod==="split"?"split":paymentMethod'],
   ["checkout offers UPI payment", home, '<option value="upi">UPI</option>'],
   ["checkout supports split cash and UPI payments", home, '<option value="split">Split (Cash + UPI)</option>'],
   ["split payment records each tender separately", sales, 'const receipts=paymentMethod==="split"?normalizedBreakdown'],
