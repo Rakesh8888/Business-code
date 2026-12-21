@@ -78,3 +78,9 @@ This file is the durable source of truth for requested behavior in this reposito
 - Unauthenticated API checks include Admin audit, active sessions, cashier performance, and cash-shift reporting endpoints.
 - Authenticated role-access checks cover Admin reporting and cashier audit APIs when isolated test-session cookies are configured; missing test sessions are explicitly reported as skipped, never represented as passed.
 - All checks run against the dedicated Test Worker and test database only. Production resources remain out of scope.
+
+
+### 2026-12-22 — Simplified location permission messaging
+- Removed the explanatory privacy paragraph from the ERP header location status.
+- Suppressed the in-app permission-denied warning text; the browser's native permission prompt/settings remain authoritative.
+- Kept the Enable location and Edit shop city controls, one-time GPS lookup, town display, and other actionable GPS error states unchanged.
