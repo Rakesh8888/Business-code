@@ -84,7 +84,7 @@ try {
     throw new Error("Owner setup page returned HTTP " + (setupResponse?.status() ?? "no response"));
   }
   const townField = page.getByRole("textbox", { name: "Shop town / city" });
-  if (!(await townField.isVisible()) || !(await townField.getAttribute("required"))) {
+  if (!(await townField.isVisible()) || (await townField.getAttribute("required")) === null) {
     throw new Error("Owner registration does not require the shop town / city.");
   }
   if (await page.getByText(/Enable location|Refresh location|GPS/i).count()) {
