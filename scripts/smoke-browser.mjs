@@ -23,6 +23,9 @@ try {
   if (!title.trim()) throw new Error("ERP page title is empty");
 
   // A fresh browser context must show the sign-in screen, not an authenticated session.
+  const languageContinue = page.getByRole("button", { name: "Continue", exact: true });
+  if (await languageContinue.isVisible().catch(() => false)) await languageContinue.click();
+
   const ownerTab = page.getByRole("button", { name: "Owner / Admin", exact: true });
   const cashierTab = page.getByRole("button", { name: "Cashier / Staff", exact: true });
   await ownerTab.waitFor({ state: "visible", timeout: 15000 });
