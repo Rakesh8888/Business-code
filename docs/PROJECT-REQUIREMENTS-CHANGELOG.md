@@ -4,16 +4,12 @@ This file is the durable source of truth for requested behavior in this reposito
 
 ## Active requirements
 
-### Customer-aware location and header clock
-- Each customer using the ERP sees the town/city for the current device location in the application header after granting browser location permission.
-- Request browser geolocation on app entry. Browsers remember permission decisions; do not bypass or weaken the browser permission prompt.
-- Resolve GPS coordinates to a human-readable nearby town/city. Never show a hard-coded town (including Badvel) as if it were the customer's detected location.
-- Resolve the customer's time zone from the same GPS coordinates and use that IANA time zone for the header date/time when lookup succeeds.
-- If GPS time-zone lookup fails, clearly disclose the fallback to the browser/device time zone; do not silently imply that the fallback was GPS-derived.
-- Show a clear non-misleading state if permission is denied, device location is off, or town lookup fails.
-- Location is a one-time lookup on app entry or explicit refresh, not continuous tracking. Do not persist precise coordinates.
-- Preserve the separate registered shop address and its existing authorized edit capability; customer device location must not overwrite tenant/shop registration data.
-- Preserve the manual location refresh option and existing date/time clock behavior.
+### Registered shop town and header clock
+- Capture the shop's town/city name during first-time Owner registration; the field is required and limited to 80 characters.
+- Store the registered town with the tenant's shop registration details and show that same value in the signed-in ERP header.
+- Do not request browser/device geolocation, GPS permissions, reverse geocoding, or coordinate-based time-zone lookups.
+- Do not show GPS refresh, location permission, or manual post-registration location-edit controls.
+- Keep the header date/time clock, using the browser/device IANA time zone.
 
 ### Back button visual design
 - All existing BackButton instances must remain functional and retain their safe in-app fallback behavior.
@@ -84,3 +80,11 @@ This file is the durable source of truth for requested behavior in this reposito
 - Removed the explanatory privacy paragraph from the ERP header location status.
 - Suppressed the in-app permission-denied warning text; the browser's native permission prompt/settings remain authoritative.
 - Kept the Enable location and Edit shop city controls, one-time GPS lookup, town display, and other actionable GPS error states unchanged.
+
+
+### 2026-12-22 — Replaced GPS detection with town captured at registration
+- Removed browser geolocation requests, GPS status/refresh UI, reverse-geocoding endpoint, and coordinate-based time-zone lookup.
+- Added a required Shop town / city field to first-time Owner registration and validated it on the server.
+- Saved the registered town to the tenant's existing shop address field and display it in the signed-in ERP header.
+- Kept the header clock and its browser/device time-zone behavior; no GPS permission is required.
+- Updated billing workflow regression checks to assert the registration-town behavior and absence of geolocation requests.
