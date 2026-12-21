@@ -1,0 +1,45 @@
+# Project Requirements and Change History
+
+This file is the durable source of truth for requested behavior in this repository. New work must be additive by default. Do not remove or overwrite an existing requirement or feature unless the user explicitly asks. Before editing, review this file and the affected implementation; after editing, append a dated change entry and run relevant regression checks.
+
+## Active requirements
+
+### Customer-aware location and header clock
+- Each customer using the ERP sees the town/city for the current device location in the application header after granting browser location permission.
+- Request browser geolocation on app entry. Browsers remember permission decisions; do not bypass or weaken the browser permission prompt.
+- Resolve GPS coordinates to a human-readable nearby town/city. Never show a hard-coded town (including Badvel) as if it were the customer's detected location.
+- Show a clear non-misleading state if permission is denied, device location is off, or town lookup fails.
+- Display date and time in the customer's device/browser time zone and locale, not a hard-coded Asia/Kolkata time zone. Show the time-zone label/identifier.
+- Location is a one-time lookup on app entry or explicit refresh, not continuous tracking. Do not persist precise coordinates.
+- Preserve the separate registered shop address and its existing authorized edit capability; customer device location must not overwrite tenant/shop registration data.
+- Preserve the manual location refresh option and existing date/time clock behavior.
+
+### Back button visual design
+- All existing BackButton instances must remain functional and retain their safe in-app fallback behavior.
+- Back button must be visually distinct from neutral buttons in both light/day and dark/night themes.
+- Maintain readable contrast, hover, pressed, and keyboard-focus states; keep responsive sizing and accessibility.
+
+### Change safety
+- Keep GitHub repositories private unless the user explicitly authorizes public access.
+- Do not change production main, production database, production Worker, production secrets, DNS, or production deployments without explicit authorization.
+- Preserve existing ERP authentication, billing, inventory, audit, cashier, admin, security, and subscription features when changing unrelated UI.
+- Run the relevant typecheck/build/security/route/billing checks and regression checks after changes. Do not claim a check passed unless its result is available.
+
+## Change history
+
+### 2026-12-21 — Customer-aware header location and local time
+- Clarified that location must be per customer/device, not a fixed Badvel fallback or the tenant's registered shop address.
+- Header requests browser geolocation on app entry; a successful lookup displays the nearby town.
+- Header date/time uses the browser's configured locale and time zone, and displays the time-zone label and IANA identifier.
+- Updated location privacy copy to explain the one-time lookup and no continuous tracking.
+- Earlier Badvel fallback behavior is superseded for customer display; the registered shop address remains a separate business record and is not overwritten.
+
+### 2026-12-21 — Back button theme contrast
+- Added distinct blue Back button styling for light theme and high-contrast blue styling for dark theme.
+- Added hover, pressed, and visible keyboard-focus states.
+- Existing BackButton navigation and fallback behavior were not changed.
+
+### 2026-12-21 — Header clock/location integration
+- Mounted HeaderLocationClock in the main ERP header.
+- Preserved the existing shop-city edit capability and device-location lookup.
+- The clock continues updating every second.
