@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run repository validation
+      - name: Run repository validation and the exact Vercel build command
         run: |
           npm install
           npm audit --omit=dev
@@ -27,6 +27,7 @@ jobs:
           npm run check:routes
           npm run check:billing
           npm run typecheck
+          npm run build
           npm run cf:build
   repair:
     needs: validate
@@ -54,6 +55,7 @@ jobs:
           npm run check:routes
           npm run check:billing
           npm run typecheck
+          npm run build
           npm run cf:build
           ) > repair-validation.log 2>&1
           RESULT=$?
@@ -104,7 +106,7 @@ jobs:
             echo "Unexpected untracked files; refusing repair."
             exit 1
           fi
-      - name: Verify repair
+      - name: Verify repair with Vercel and Cloudflare production builds
         if: steps.retry.outputs.passed != 'true'
         run: |
           npm install
@@ -114,6 +116,7 @@ jobs:
           npm run check:routes
           npm run check:billing
           npm run typecheck
+          npm run build
           npm run cf:build
       - name: Commit verified repair to test branch
         if: steps.retry.outputs.passed != 'true'
@@ -130,7 +133,8 @@ jobs:
             echo "## Universal Auto Repair"
             echo "- Repository: ${{ github.repository }}"
             echo "- Test branch only: universal-auto-repair"
-            echo "- Clean retry precedes local AI repair."
-            echo "- A repair is committed only after validation passes."
+            echo "- Exact Vercel command (npm run build) is checked before deployment."
+            echo "- Cloudflare build and security checks also run."
+            echo "- A repair is committed only after every validation passes."
             echo "- Production branches and deployments are untouched."
           } >> "$GITHUB_STEP_SUMMARY"
