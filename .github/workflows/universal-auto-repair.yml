@@ -41,11 +41,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Retry once before AI
+      - name: Retry checks and save diagnostic output
         id: retry
         shell: bash
         run: |
           set +e
+          ( set -e
           npm install
           npm audit --omit=dev
           npm run check:schema
@@ -54,7 +55,9 @@ jobs:
           npm run check:billing
           npm run typecheck
           npm run cf:build
+          ) > repair-validation.log 2>&1
           RESULT=$?
+          tail -n 120 repair-validation.log
           if [ "$RESULT" -eq 0 ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; else echo "passed=false" >> "$GITHUB_OUTPUT"; fi
       - name: Install local AI runtime
         if: steps.retry.outputs.passed != 'true'
@@ -75,15 +78,14 @@ jobs:
           OLLAMA_API_BASE: http://127.0.0.1:11434
         run: |
           cat > repair-instructions.md <<'PROMPT'
-          Inspect repository files and the failed workflow output available in this run.
-          Make only the smallest evidence-based source correction. Do not weaken tests,
-          validation, security, access controls, or error handling. Never edit workflow files,
-          dependency manifests/lockfiles, deployment configuration, authentication,
+          Inspect repair-validation.log and the repository. Make only the smallest evidence-based source correction.
+          Do not weaken tests, validation, security, access controls, or error handling.
+          Never edit workflow files, dependency manifests/lockfiles, deployment configuration, authentication,
           authorization, payment logic, database schemas/migrations, secrets, or environment files.
-          If the issue is credentials, external service outage, quota, infrastructure, or unclear,
-          make no code change. Avoid unrelated refactors.
+          If the issue is credentials, external outage, quota, infrastructure, or unclear, make no code change.
+          Avoid unrelated refactors.
           PROMPT
-          aider --model ollama_chat/qwen2.5-coder:3b --yes-always --no-auto-commits --message-file repair-instructions.md
+          aider --model ollama_chat/qwen2.5-coder:3b --yes-always --no-auto-commits --message-file repair-instructions.md --read repair-validation.log
       - name: Reject protected or empty patch
         if: steps.retry.outputs.passed != 'true'
         shell: bash
