@@ -711,3 +711,18 @@ label,
   .shell { padding-top:18px; }
   .card { padding:17px; }
 }
+
+
+/* Mobile More menu: prevent the dropdown being clipped by horizontal nav scrolling. */
+@media (max-width: 760px) {
+  .main-nav {
+    overflow: visible;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .nav-more { position: relative; z-index: 60; }
+  .nav-more[open] { z-index: 61; }
+  .nav-more[open] .nav-more-panel { display: grid; }
+}
+.nav-more[open] { z-index: 61; }
+.nav-more[open] .nav-more-panel { display: grid; }
