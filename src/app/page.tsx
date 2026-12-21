@@ -10,12 +10,7 @@ type Tab="billing"|"products"|"purchases"|"expenses"|"reports"|"dues"|"staff";
 type AppLanguage = { code: string; name: string; native: string; };
 const APP_LANGUAGES: AppLanguage[] = [
  {code:"te",name:"Telugu",native:"తెలుగు"},{code:"en",name:"English",native:"English"},{code:"hi",name:"Hindi",native:"हिन्दी"},
- {code:"ta",name:"Tamil",native:"தமிழ்"},{code:"kn",name:"Kannada",native:"ಕನ್ನಡ"},{code:"ml",name:"Malayalam",native:"മലയാളം"},
- {code:"bn",name:"Bengali",native:"বাংলা"},{code:"mr",name:"Marathi",native:"मराठी"},{code:"gu",name:"Gujarati",native:"ગુજરાતી"},
- {code:"pa",name:"Punjabi",native:"ਪੰਜਾਬੀ"},{code:"ur",name:"Urdu",native:"اردو"},{code:"ar",name:"Arabic",native:"العربية"},
- {code:"fr",name:"French",native:"Français"},{code:"de",name:"German",native:"Deutsch"},{code:"es",name:"Spanish",native:"Español"},
- {code:"it",name:"Italian",native:"Italiano"},{code:"pt",name:"Portuguese",native:"Português"},{code:"ru",name:"Russian",native:"Русский"},
- {code:"zh",name:"Chinese",native:"中文"},{code:"ja",name:"Japanese",native:"日本語"}
+ {code:"ta",name:"Tamil",native:"தமிழ்"},{code:"kn",name:"Kannada",native:"ಕನ್ನಡ"},{code:"ml",name:"Malayalam",native:"മലയാളം"}
 ];
 
 type Staff={id:string;email:string;fullName:string;phone?:string|null;role:string;active:boolean;createdAt:string};
