@@ -61,3 +61,7 @@ This file is the durable source of truth for requested behavior in this reposito
 - Added a dedicated blue Back button treatment for light theme and a brighter blue treatment for dark theme.
 - Added separate hover, pressed, and visible keyboard-focus states with high-contrast white text.
 - Kept the existing Back navigation behavior and fallback destination unchanged.
+
+### 2026-12-21 — UI regression guards
+- Added automated source-level assertions for the header's one-time GPS lookup and device timezone detection.
+- Added assertions for the Back button's separate light/dark colours and keyboard focus treatment.
