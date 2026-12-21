@@ -48,3 +48,7 @@ This file is the durable source of truth for requested behavior in this reposito
 - Corrected cashier report activity timestamps to render explicitly in Asia/Kolkata, matching the report's India-time date boundaries and labels.
 - Added a billing regression assertion so a future edit cannot silently revert the report timestamp timezone.
 - Existing login/logout counts, cashier sales totals, bill-cancellation attribution, and permissions were preserved.
+
+### 2026-12-21 — Cashier activity regression coverage
+- Added explicit checks that successful session creation writes auth.login audit events and explicit logout writes auth.logout audit events.
+- Added a regression check that cashier report activity timestamps remain fixed to Asia/Kolkata, matching the report's stated business timezone.
