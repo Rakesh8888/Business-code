@@ -75,6 +75,22 @@ try {
   await page.getByText(/Owner.*Admin|Access restricted|Request failed/i)
     .waitFor({ state: "visible", timeout: 15000 });
 
+  // First-time Owner registration must collect a shop town without requesting device GPS.
+  const setupResponse = await page.goto(new URL("/owner-setup", parsed).toString(), {
+    waitUntil: "domcontentloaded",
+    timeout: 30000,
+  });
+  if (!setupResponse || setupResponse.status() >= 500) {
+    throw new Error("Owner setup page returned HTTP " + (setupResponse?.status() ?? "no response"));
+  }
+  const townField = page.getByRole("textbox", { name: "Shop town / city" });
+  if (!(await townField.isVisible()) || !(await townField.getAttribute("required"))) {
+    throw new Error("Owner registration does not require the shop town / city.");
+  }
+  if (await page.getByText(/Enable location|Refresh location|GPS/i).count()) {
+    throw new Error("Legacy GPS/location UI is still visible in Owner registration.");
+  }
+
   if (pageErrors.length) {
     throw new Error("Browser JavaScript errors: " + pageErrors.join(" | "));
   }
