@@ -67,7 +67,7 @@ const checks = [
   ["checkout sends selected payment method", home, "paymentMethod,paymentStatus"],
   ["checkout offers UPI payment", home, '<option value="upi">UPI</option>'],
   ["checkout supports split cash and UPI payments", home, '<option value="split">Split (Cash + UPI)</option>'],
-  ["split payment records each tender separately", sales, "const receipts=paymentMethod==="split"?normalizedBreakdown"],
+  ["split payment records each tender separately", sales, 'const receipts=paymentMethod==="split"?normalizedBreakdown'],
   ["split cash receipts require an open cashier shift", sales, 'paymentMethod==="split"&&normalizedBreakdown.some((x:any)=>x.method==="cash")'],
   ["Admin cash shift report is owner/admin only", adminShifts, 'roles: ["owner", "admin"]'],
   ["Admin cash shift report uses tenant scope", adminShifts, "s.tenant_id = $1"],
