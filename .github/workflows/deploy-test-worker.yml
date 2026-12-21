@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - cloudflare-migration-test
+      - free-auto-repair-upgrade
   workflow_dispatch:
 
 concurrency:
@@ -15,7 +16,7 @@ permissions:
 
 jobs:
   validate-build-deploy:
-    if: github.ref == 'refs/heads/cloudflare-migration-test'
+    if: github.ref == 'refs/heads/cloudflare-migration-test' || github.ref == 'refs/heads/free-auto-repair-upgrade'
     runs-on: ubuntu-latest
     environment: test
     steps:
