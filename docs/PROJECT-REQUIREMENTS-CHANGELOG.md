@@ -88,4 +88,3 @@ This file is the durable source of truth for requested behavior in this reposito
 - Saved the registered town to the tenant's existing shop address field and display it in the signed-in ERP header.
 - Kept the header clock and its browser/device time-zone behavior; no GPS permission is required.
 - Updated billing workflow regression checks to assert the registration-town behavior and absence of geolocation requests.
-\n\n### 2026-12-22 — Admin-only shop town editing\n- Added an Admin Details section to the Admin Dashboard to edit the registered shop town when the business relocates.\n- Restricted the update API to authenticated Owner/Admin roles, with same-origin checks, tenant scoping, validation, and before/after audit history.\n- Cashier and Manager accounts remain unable to edit the shop town.\n

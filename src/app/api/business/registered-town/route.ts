@@ -6,8 +6,8 @@ import { writeAudit } from "@/lib/audit";
 export const runtime = "nodejs";
 
 function validateTown(value: unknown) {
-  const town = typeof value === "string" ? value.trim().replace(/\\s+/g, " ") : "";
-  if (!town || town.length > 80 || /[,\\n\\r]/.test(town) || !/[\\p{L}]/u.test(town)) return null;
+  const town = typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+  if (!town || town.length > 80 || /[,\n\r]/.test(town) || !/[\p{L}]/u.test(town)) return null;
   return town;
 }
 
@@ -21,10 +21,10 @@ export async function PATCH(request: NextRequest) {
     const town = validateTown(body.town);
     if (!town) return NextResponse.json({ error: "Enter a valid shop town or city name (up to 80 characters)." }, { status: 400 });
     const result = await db().begin(async tx => {
-      const rows = await tx`SELECT address FROM tenants WHERE id = ${session!.tenantId} FOR UPDATE`;
+      const rows = await tx\`SELECT address FROM tenants WHERE id = \${session!.tenantId} FOR UPDATE\`;
       if (!rows.length) return null;
       const previous = typeof rows[0].address === "string" ? rows[0].address.trim() : "";
-      await tx`UPDATE tenants SET address = ${town} WHERE id = ${session!.tenantId}`;
+      await tx\`UPDATE tenants SET address = \${town} WHERE id = \${session!.tenantId}\`;
       if (previous !== town) await writeAudit(tx, {
         tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role,
         action: "business.town.updated", entityType: "tenant", entityId: session!.tenantId,
