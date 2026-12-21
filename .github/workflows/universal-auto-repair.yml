@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  actions: read
+  actions: write
 concurrency:
   group: universal-auto-repair-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: false
@@ -59,6 +59,11 @@ jobs:
           RESULT=$?
           tail -n 120 repair-validation.log
           if [ "$RESULT" -eq 0 ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; else echo "passed=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Queue a clean confirmation run after transient recovery
+        if: steps.retry.outputs.passed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run universal-auto-repair.yml --repo "${{ github.repository }}" --ref universal-auto-repair
       - name: Install local AI runtime
         if: steps.retry.outputs.passed != 'true'
         run: |
@@ -92,11 +97,11 @@ jobs:
         run: |
           git diff --quiet && { echo "No repair generated"; exit 1; }
           if git diff --name-only | grep -Ei '(^|/)(auth|authentication|authorization|payment|payments|sales|cash-shifts|database|migrations)(/|$)|(^|/)(wrangler\.jsonc|\.env.*|package(-lock)?\.json)$|^\.github/workflows/'; then
-            echo "Protected paths changed; refusing automatic repair."
+            echo "Protected paths changed; refusing repair."
             exit 1
           fi
           if [ -n "$(git ls-files --others --exclude-standard)" ]; then
-            echo "Unexpected untracked files; refusing automatic repair."
+            echo "Unexpected untracked files; refusing repair."
             exit 1
           fi
       - name: Verify repair
