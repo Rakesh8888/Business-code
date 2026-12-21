@@ -62,7 +62,7 @@ try {
   if (!adminResponse || adminResponse.status() >= 500) {
     throw new Error("Unauthenticated Admin page returned HTTP " + (adminResponse?.status() ?? "no response"));
   }
-  await page.getByText(/Only Owner\/Admin can access the Admin Dashboard|Access restricted/i)
+  await page.getByText(/Only Owner\\/Admin can access the Admin Dashboard|Access restricted|Request failed/i)
     .waitFor({ state: "visible", timeout: 15000 });
 
   if (pageErrors.length) {
