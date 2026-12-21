@@ -24,11 +24,15 @@ try {
 
   // A fresh browser context must show the sign-in screen, not an authenticated session.
   const languageContinue = page.getByRole("button", { name: "Continue", exact: true });
-  if (await languageContinue.isVisible().catch(() => false)) await languageContinue.click();
-
   const ownerTab = page.getByRole("button", { name: "Owner / Admin", exact: true });
   const cashierTab = page.getByRole("button", { name: "Cashier / Staff", exact: true });
-  await ownerTab.waitFor({ state: "visible", timeout: 15000 });
+  // Wait for React hydration to decide whether this is a first-visit language screen.
+  await languageContinue.waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
+  if (await languageContinue.isVisible().catch(() => false)) await languageContinue.click();
+  await ownerTab.waitFor({ state: "visible", timeout: 15000 }).catch(async () => {
+    const bodyText = await page.locator("body").innerText().catch(() => "");
+    throw new Error("Sign-in controls missing at " + page.url() + ": " + bodyText.slice(0, 1000));
+  });
   if (!(await page.getByRole("textbox", { name: /Registered mobile number/i }).isVisible())) {
     throw new Error("Owner/Admin login does not show the registered mobile field.");
   }
