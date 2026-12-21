@@ -17,6 +17,7 @@ const home = read("src/app/page.tsx");
 const adminShifts = read("src/app/api/admin/cash-shifts/route.ts");
 const adminPage = read("src/app/admin/page.tsx");
 const staffReportsPage = read("src/app/admin/staff-reports/page.tsx");
+const sessionLib = read("src/lib/session.ts");
 const migration = read("database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql");
 const adminShiftApi = read("src/app/api/admin/cash-shifts/route.ts");
 const entitlements = read("src/lib/features.ts");
@@ -56,6 +57,8 @@ const checks = [
   ["cash shift close computes cash received and refunds", closeShift, "cash_received=${received}, cash_refunded=${refunded}"],
   ["cash shift close records expected cash and variance", closeShift, "expected_cash=${expected}, counted_cash=${countedCash}, variance=${variance}"],
   ["cash shift close is audited", closeShift, 'action: "cash_shift.closed"'],
+  ["successful session creation records login audit events", sessionLib, 'action: "auth.login"'],
+  ["explicit session destruction records logout audit events", sessionLib, 'action: "auth.logout"'],
   ["cashier reports count login and logout events", staff, "a.action = 'auth.login'"],
   ["cashier reports count logout events", staff, "a.action = 'auth.logout'"],
   ["cashier reports identify the actual cancelling user", staff, "s.cancelled_by"],
