@@ -20,7 +20,6 @@ const staffReportsPage = read("src/app/admin/staff-reports/page.tsx");
 const sessionLib = read("src/lib/session.ts");
 const backButtonStyles = read("src/app/globals.css");
 const headerClock = read("src/components/HeaderLocationClock.tsx");
-const locationReverse = read("src/app/api/business/location/reverse/route.ts");
 const migration = read("database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql");
 const adminShiftApi = read("src/app/api/admin/cash-shifts/route.ts");
 const entitlements = read("src/lib/features.ts");
@@ -71,12 +70,11 @@ const checks = [
   ["Back button has distinct dark-theme blue styling", backButtonStyles, "background:#2563EB"],
   ["Back button retains accessible focus styling", backButtonStyles, ".back-button:focus-visible"],
   ["header clock uses the device timezone", headerClock, 'Intl.DateTimeFormat().resolvedOptions().timeZone'],
-  ["header clock performs one-time geolocation lookup", headerClock, "navigator.geolocation.getCurrentPosition"],
-  ["GPS location response carries coordinate-derived timezone", locationReverse, "lookupTimeZone(latitude, longitude)"],
-  ["timezone lookup uses TimeAPI coordinate endpoint", locationReverse, "https://timeapi.io/api/TimeZone/coordinate"],
-  ["timezone response is validated as an IANA zone", locationReverse, "new Intl.DateTimeFormat(\"en\", { timeZone: zone })"],
-  ["header applies timezone returned by GPS lookup", headerClock, "if (data.timeZone) setTimeZone(data.timeZone)"],
-  ["header reports when GPS timezone lookup is unavailable", headerClock, "Time zone lookup was unavailable; using the device time zone."],
+  ["header uses device timezone without GPS", headerClock, "Intl.DateTimeFormat().resolvedOptions().timeZone"],
+  ["header displays the registered shop town", headerClock, "data.city?.trim() || null"],
+  ["header does not request browser geolocation", headerClock, "navigator.geolocation", true],
+  ["Owner setup requires a shop town", read("src/app/owner-setup/page.tsx"), "Shop town / city"],
+  ["Owner setup saves the town in tenant registration", read("src/app/api/auth/password/setup/route.ts"), "UPDATE tenants SET address = ${town}"],
   ["cashier reports are restricted to Owner/Admin", staff, 'roles: ["owner", "admin"]'],
   ["cashier report dates reject impossible calendar dates", staff, "isValidDateOnly(from)"],
   ["payment history rejects malformed customer UUID filters", payments, "Invalid customer ID."],
@@ -108,7 +106,7 @@ const checks = [
 ];
 
 const failures = checks
-  .filter(([, source, marker]) => !source.includes(marker))
+  .filter(([, source, marker, mustBeAbsent]) => mustBeAbsent ? source.includes(marker) : !source.includes(marker))
   .map(([label]) => label);
 
 if (failures.length) {
