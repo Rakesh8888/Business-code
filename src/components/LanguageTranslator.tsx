@@ -25,6 +25,7 @@ export default function LanguageTranslator() {
   useEffect(() => {
     const supported = new Set(["en", "te", "hi", "ta", "kn", "ml"]);
     const originals = new WeakMap<Text, { source: string; translated: string }>();
+    const originalAttributes = new WeakMap<Element, Map<string, { source: string; translated: string }>>();
     const translateText = (node: Text, language: string) => {
       const previous = originals.get(node);
       const source = previous && node.data === previous.translated ? previous.source : node.data;
@@ -40,20 +41,35 @@ export default function LanguageTranslator() {
     const translateElement = (element: Element, language: string) => {
       if (element.closest("[data-no-translate]")) return;
       for (const attr of ["placeholder", "title", "aria-label"]) {
-        const value = element.getAttribute(attr);
-        if (!value) continue;
-        const key = attr + ":" + value;
-        const translated = catalogs[language]?.[key] ?? catalogs[language]?.[value];
-        if (translated) element.setAttribute(attr, translated);
+        const prior = originalAttributes.get(element)?.get(attr);
+        const current = element.getAttribute(attr);
+        const source = prior && current === prior.translated ? prior.source : current;
+        if (!source) continue;
+        const translated = catalogs[language]?.[attr + ":" + source] ?? catalogs[language]?.[source];
+        if (translated && translated !== current) {
+          const map = originalAttributes.get(element) ?? new Map();
+          map.set(attr, { source, translated });
+          originalAttributes.set(element, map);
+          element.setAttribute(attr, translated);
+        } else if (!translated && prior && current === prior.translated) {
+          element.setAttribute(attr, prior.source);
+          originalAttributes.get(element)?.delete(attr);
+        }
       }
     };
     const apply = () => {
       const language = document.documentElement.lang.split("-")[0];
       if (!supported.has(language) || language === "en") {
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        let node: Node | null;
+        while ((node = walker.nextNode())) {
+          const previous = originals.get(node as Text);
+          if (previous && (node as Text).data === previous.translated) (node as Text).data = previous.source;
+        }
         document.querySelectorAll("body *").forEach(el => {
-          for (const node of Array.from(el.childNodes)) if (node.nodeType === Node.TEXT_NODE) {
-            const previous = originals.get(node as Text);
-            if (previous && (node as Text).data === previous.translated) (node as Text).data = previous.source;
+          const map = originalAttributes.get(el);
+          if (map) for (const [attr, previous] of map) {
+            if (el.getAttribute(attr) === previous.translated) el.setAttribute(attr, previous.source);
           }
         });
         document.documentElement.dataset.appLanguage = language;
