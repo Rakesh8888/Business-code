@@ -21,10 +21,10 @@ export async function PATCH(request: NextRequest) {
     const town = validateTown(body.town);
     if (!town) return NextResponse.json({ error: "Enter a valid shop town or city name (up to 80 characters)." }, { status: 400 });
     const result = await db().begin(async tx => {
-      const rows = await tx\`SELECT address FROM tenants WHERE id = \${session!.tenantId} FOR UPDATE\`;
+      const rows = await tx.unsafe("SELECT address FROM tenants WHERE id = $1 FOR UPDATE", [session!.tenantId]);
       if (!rows.length) return null;
       const previous = typeof rows[0].address === "string" ? rows[0].address.trim() : "";
-      await tx\`UPDATE tenants SET address = \${town} WHERE id = \${session!.tenantId}\`;
+      await tx.unsafe("UPDATE tenants SET address = $1 WHERE id = $2", [town, session!.tenantId]);
       if (previous !== town) await writeAudit(tx, {
         tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role,
         action: "business.town.updated", entityType: "tenant", entityId: session!.tenantId,
