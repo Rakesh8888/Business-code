@@ -134,6 +134,12 @@ jobs:
           git diff --cached --quiet && { echo "No tracked source changes to commit."; exit 1; }
           git commit -m "Auto repair: verified source fix [auto-repair-attempted]"
           git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+      - name: Fail if validation remains broken after a verified repair commit
+        if: steps.initial.outcome == 'failure' && contains(github.event.head_commit.message, '[auto-repair-attempted]')
+        shell: bash
+        run: |
+          echo "Validation still fails after the one permitted verified repair commit."
+          exit 1
       - name: Upload diagnostics when validation or repair fails
         if: failure()
         uses: actions/upload-artifact@v4
