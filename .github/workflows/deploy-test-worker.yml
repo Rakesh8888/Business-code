@@ -76,3 +76,19 @@ jobs:
         run: node scripts/smoke-browser.mjs
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+
+      - name: Publish deployment result
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "## Test deployment result"
+            if [ "$JOB_STATUS" = "success" ]; then
+              echo "### SUCCESS — Test Worker deployed and browser smoke test passed."
+            else
+              echo "### FAILED — Check the failed step logs before using this revision."
+            fi
+            echo "- Test app: https://siva-billing-erp-test.sivaramtotti.workers.dev"
+            echo "- This workflow only deploys the test Worker."
+          } >> "$GITHUB_STEP_SUMMARY"
