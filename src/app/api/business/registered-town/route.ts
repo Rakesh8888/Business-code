@@ -1,16 +1,41 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requireSession } from "@/lib/http";
+import { requireSession, requireSameOrigin } from "@/lib/http";
+import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
 
-export async function GET() {
-  const { session, response } = await requireSession();
+function validateTown(value: unknown) {
+  const town = typeof value === "string" ? value.trim().replace(/\\s+/g, " ") : "";
+  if (!town || town.length > 80 || /[,\\n\\r]/.test(town) || !/[\\p{L}]/u.test(town)) return null;
+  return town;
+}
+
+export async function PATCH(request: NextRequest) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
+  const { session, response } = await requireSession({ roles: ["owner", "admin"] });
   if (response) return response;
-  const rows = await db()`SELECT address FROM tenants WHERE id = ${session!.tenantId} LIMIT 1`;
-  const town = typeof rows[0]?.address === "string" ? rows[0].address.trim().slice(0, 80) : "";
-  return NextResponse.json(
-    { city: town || null },
-    { headers: { "Cache-Control": "no-store, max-age=0" } }
-  );
+  try {
+    const body = await request.json();
+    const town = validateTown(body.town);
+    if (!town) return NextResponse.json({ error: "Enter a valid shop town or city name (up to 80 characters)." }, { status: 400 });
+    const result = await db().begin(async tx => {
+      const rows = await tx`SELECT address FROM tenants WHERE id = ${session!.tenantId} FOR UPDATE`;
+      if (!rows.length) return null;
+      const previous = typeof rows[0].address === "string" ? rows[0].address.trim() : "";
+      await tx`UPDATE tenants SET address = ${town} WHERE id = ${session!.tenantId}`;
+      if (previous !== town) await writeAudit(tx, {
+        tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role,
+        action: "business.town.updated", entityType: "tenant", entityId: session!.tenantId,
+        summary: "Updated registered shop town", beforeData: { town: previous }, afterData: { town },
+        userAgent: request.headers.get("user-agent"),
+      });
+      return town;
+    });
+    if (result === null) return NextResponse.json({ error: "Shop registration was not found." }, { status: 404 });
+    return NextResponse.json({ success: true, city: result }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+  } catch {
+    return NextResponse.json({ error: "Could not update the registered shop town." }, { status: 400 });
+  }
 }

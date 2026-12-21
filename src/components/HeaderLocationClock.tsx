@@ -12,6 +12,10 @@ function formatTime(value: Date, locale: string, timeZone: string) {
   return new Intl.DateTimeFormat(locale, { timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(value);
 }
 
+function formatTimeZone(value: Date, locale: string, timeZone: string) {
+  return new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: "short" }).formatToParts(value).find(part => part.type === "timeZoneName")?.value || timeZone;
+}
+
 export default function HeaderLocationClock() {
   const [city, setCity] = useState<string | null>(null);
   const [now, setNow] = useState<Date | null>(null);
@@ -57,6 +61,7 @@ export default function HeaderLocationClock() {
             <span>{formatDate(now, locale, timeZone)}</span>
             <span aria-hidden="true">·</span>
             <span>{formatTime(now, locale, timeZone)}</span>
+            <span className="header-timezone">{formatTimeZone(now, locale, timeZone)} · {timeZone}</span>
           </time>
         ) : (
           <span className="header-date-time" role="status">Date and time loading…</span>

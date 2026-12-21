@@ -38,7 +38,7 @@ export default function AdminDashboard() {
   const [activeSessions, setActiveSessions] = useState<ActiveSession[]>([]);
   const [sessionsUnavailable, setSessionsUnavailable] = useState(false);
   const [cashShifts, setCashShifts] = useState<CashShift[]>([]);
-  const [cashShiftsUnavailable, setCashShiftsUnavailable] = useState(false);
+  const [cashShiftsUnavailable, setCashShiftsUnavailable] = useState(false);\n  const [shopTown, setShopTown] = useState("");\n  const [townDraft, setTownDraft] = useState("");\n  const [editingTown, setEditingTown] = useState(false);\n  const [savingTown, setSavingTown] = useState(false);\n  const [townMessage, setTownMessage] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -95,7 +95,7 @@ export default function AdminDashboard() {
   const bills = Number(report?.sales?.bills || 0);
   const totalSales = Number(report?.sales?.sales || 0);
   const totalExpenses = Number(report?.expenses?.total || 0);
-  const activeStaff = staff.filter(item => item.active).length;
+  const activeStaff = staff.filter(item => item.active).length;\n\n  async function saveShopTown() {\n    setSavingTown(true); setTownMessage("");\n    try {\n      const response = await fetch("/api/business/registered-town", { method: "PATCH", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ town: townDraft }) });\n      const data = await response.json().catch(() => ({}));\n      if (!response.ok) throw new Error(data.error || "Could not update shop town.");\n      setShopTown(data.city || townDraft.trim()); setTownDraft(data.city || townDraft.trim()); setEditingTown(false);\n      window.location.reload();\n    } catch (err) { setTownMessage(err instanceof Error ? err.message : "Could not update shop town."); }\n    finally { setSavingTown(false); }\n  }
 
   return <main className="shell">
     <header className="top">
@@ -114,6 +114,18 @@ export default function AdminDashboard() {
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
       {loading && <p className="muted">Loading dashboard…</p>}
+    </section>
+
+    <section className="card">
+      <div className="audit-toolbar">
+        <div><h2>Admin Details · Shop Location</h2><p className="muted small">Only Owner/Admin can change the registered shop town. The updated town appears in the ERP header.</p></div>
+        {!editingTown && <button className="secondary" type="button" onClick={() => { setTownDraft(shopTown); setEditingTown(true); setTownMessage(""); }}>Edit town</button>}
+      </div>
+      {editingTown ? <div className="form-grid">
+        <label>Shop town / city<input className="field" value={townDraft} maxLength={80} onChange={event => setTownDraft(event.target.value)} placeholder="Enter shop town or city" required /></label>
+        <div className="top-actions"><button className="action" type="button" disabled={savingTown || !townDraft.trim()} onClick={() => void saveShopTown()}>{savingTown ? "Saving…" : "Save town"}</button><button className="secondary" type="button" disabled={savingTown} onClick={() => { setTownDraft(shopTown); setEditingTown(false); setTownMessage(""); }}>Cancel</button></div>
+      </div> : <p><b>Registered shop town:</b> {shopTown || "Not set"}</p>}
+      {townMessage && <p className="alert" role="status">{townMessage}</p>}
     </section>
 
     {report && <section className="grid">
