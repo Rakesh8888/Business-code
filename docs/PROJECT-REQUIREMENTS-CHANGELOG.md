@@ -56,3 +56,8 @@ This file is the durable source of truth for requested behavior in this reposito
 ### 2026-12-21 — Sign-in URL compatibility
 - Added a /login route that safely redirects to the existing root sign-in screen.
 - The existing authentication UI and login handlers remain the single source of truth; no duplicate login flow was introduced.
+
+### 2026-12-21 — Distinct Back button colours
+- Added a dedicated blue Back button treatment for light theme and a brighter blue treatment for dark theme.
+- Added separate hover, pressed, and visible keyboard-focus states with high-contrast white text.
+- Kept the existing Back navigation behavior and fallback destination unchanged.
