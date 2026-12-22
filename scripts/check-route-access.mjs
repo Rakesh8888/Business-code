@@ -34,9 +34,18 @@ const policies = [
   ["platform admin release broadcast API", "src/app/api/platform-admin/releases/route.ts", ['requireSession({ platformAdmin: true })', "requireSameOrigin(request)", "INSERT INTO erp_releases"]],
   ["platform admin bug status API", "src/app/api/platform-admin/bug-reports/[id]/route.ts", ['requireSession({ platformAdmin: true })', "requireSameOrigin(request)", "bug_report_events"]],
   ["authenticated feature flags API", "src/app/api/features/route.ts", ["requireSession()", "tenant_id = ${session!.tenantId}", "Cache-Control"]],
+  ["Trace360 branch API", "src/app/api/branches/route.ts", ['requireFeature(session!.tenantId, "trace360")', 'roles: ["owner", "admin"]', "requireSameOrigin(request)"]],
+  ["Trace360 bill lookup API", "src/app/api/trace360/bills/[lookup]/route.ts", ['requireFeature(session!.tenantId, "trace360")', 'roles: ["owner", "admin", "manager"]', "session!.tenantId"]],
+  ["Trace360 ticket API", "src/app/api/trace360/tickets/route.ts", ['requireFeature(session!.tenantId, "trace360")', "requireSameOrigin(request)", "actor[0].branch_id"]],
+  ["Trace360 transfer API", "src/app/api/trace360/transfers/route.ts", ['requireFeature(session!.tenantId, "trace360")', "requireSameOrigin(request)", "branch_stock_transfer_items"]],
+  ["Trace360 terminal API", "src/app/api/trace360/terminals/route.ts", ['requireFeature(session!.tenantId, "trace360")', "requireSameOrigin(request)", "trace360.terminal.assigned"]],
+  ["Trace360 overview API", "src/app/api/trace360/overview/route.ts", ['requireFeature(session!.tenantId, "trace360")', 'roles: ["owner", "admin"]', "session!.tenantId"]],
+  ["Trace360 discount policy API", "src/app/api/trace360/policy/route.ts", ['requireFeature(session!.tenantId, "trace360")', 'roles: ["owner", "admin"]', "requireSameOrigin(request)"]],
+
 ];
 
 const publicPolicies = [
+  ["Trace360 bill verification is public-safe and token-scoped", "src/app/api/trace360/verify/[token]/route.ts", ["erp_bill_verification", "verified: false", "Cache-Control"]],
   ["health endpoint is intentionally public and generic", "src/app/api/health/route.ts", ["status: \"ok\"", "database: \"connected\""]],
   ["Turnstile site-key endpoint exposes only the public site key", "src/app/api/config/turnstile/route.ts", ["NEXT_PUBLIC_TURNSTILE_SITE_KEY", "Cache-Control"]],
   ["WhatsApp webhook authenticates provider signatures", "src/app/api/webhooks/whatsapp/route.ts", ["x-hub-signature-256", "maxWebhookBytes"]],
