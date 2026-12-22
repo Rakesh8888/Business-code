@@ -20,7 +20,7 @@ const subscriptions = readFileSync(new URL("../database/migrations/018_subscript
 const trialExpiry = readFileSync(new URL("../database/migrations/019_trial_expiry_required.sql", import.meta.url), "utf8");
 const trace360 = readFileSync(new URL("../database/migrations/020_erp_trace360_foundation.sql", import.meta.url), "utf8");
 const checks = [
-  ["Trace360 branch, stock, POS and incident schema", trace360, ["CREATE TABLE IF NOT EXISTS public.branches", "CREATE TABLE IF NOT EXISTS public.branch_inventory", "CREATE TABLE IF NOT EXISTS public.pos_terminals", "CREATE TABLE IF NOT EXISTS public.incident_tickets", "CREATE TABLE IF NOT EXISTS public.tenant_discount_policies", "erp_set_sale_provenance", "erp_protect_sale_provenance", "trace360"]],
+  ["Trace360 branch, stock, POS and incident schema", trace360, ["CREATE TABLE IF NOT EXISTS public.branches", "CREATE TABLE IF NOT EXISTS public.branch_inventory", "CREATE TABLE IF NOT EXISTS public.pos_terminals", "CREATE TABLE IF NOT EXISTS public.incident_tickets", "CREATE TABLE IF NOT EXISTS public.tenant_discount_policies", "CREATE TABLE IF NOT EXISTS public.branch_stock_transfers", "CREATE TABLE IF NOT EXISTS public.branch_stock_transfer_items", "erp_set_sale_provenance", "erp_protect_sale_provenance", "trace360"]],
   ["append-only audit logs", audit, [
     "CREATE TABLE IF NOT EXISTS audit_logs",
     "CREATE OR REPLACE FUNCTION prevent_audit_log_mutation()",
