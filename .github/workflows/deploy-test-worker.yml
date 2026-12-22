@@ -49,6 +49,9 @@ jobs:
       - name: TypeScript check
         run: npm run typecheck
 
+      - name: Verify standard Next.js production build (Vercel)
+        run: npm run build
+
       - name: Build Next.js for Cloudflare
         run: npm run cf:build
 
