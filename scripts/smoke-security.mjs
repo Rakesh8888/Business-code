@@ -17,7 +17,7 @@ const protectedRoutes = [
   "/api/purchases",
   "/api/reports/summary",
   "/api/sales",
-  "/api/staff",
+  "/api/staff",\n  "/api/staff/phone/otp/request",\n  "/api/staff/phone/otp/verify",
   "/api/branches",
   "/api/trace360/bills/INV-TEST",
   "/api/trace360/tickets",
