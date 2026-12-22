@@ -43,12 +43,12 @@ export async function GET(request: NextRequest) {
     SELECT * FROM (
       SELECT 'high_discount'::text AS alert_type, s.id AS sale_id, s.invoice_no, s.bill_tracking_id,
         b.branch_code,b.name AS branch_name,u.id AS employee_id,u.full_name AS employee_name,
-        s.created_at, 'Discount exceeded 20% of pre-discount bill value.'::text AS detail,
+        s.created_at, 'Discount exceeded the company-configured staff discount limit.'::text AS detail,
         s.discount::numeric(14,2) AS amount
       FROM sales s JOIN branches b ON b.id=s.branch_id AND b.tenant_id=s.tenant_id
       LEFT JOIN users u ON u.id=s.created_by AND u.tenant_id=s.tenant_id
       WHERE s.tenant_id=${session!.tenantId} AND s.status='completed'
-        AND s.discount > 0 AND s.discount > (s.subtotal+s.tax_total)*0.20
+        AND s.discount > 0 AND s.discount > (s.subtotal+s.tax_total)*COALESCE((SELECT dp.max_discount_percent/100 FROM tenant_discount_policies dp WHERE dp.tenant_id=s.tenant_id),0.20)
         AND s.created_at >= (${start}::date::timestamp AT TIME ZONE 'Asia/Kolkata')
         AND s.created_at < ((${end}::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')
       UNION ALL
