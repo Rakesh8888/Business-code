@@ -143,7 +143,7 @@ BEGIN
   END IF;
 
   NEW.branch_id := assigned_branch;
-  SELECT COALESCE((ts.feature_entitlements->>'trace360')::boolean,false)
+  SELECT COALESCE(ts.feature_entitlements->'trace360' = 'true'::jsonb,false)
     INTO trace_enabled FROM public.tenant_subscriptions ts
     WHERE ts.tenant_id=NEW.tenant_id AND ts.status IN ('active','trial')
       AND (ts.expires_at IS NULL OR ts.expires_at>now()) LIMIT 1;
@@ -208,6 +208,14 @@ CREATE TABLE IF NOT EXISTS public.incident_tickets (
 );
 CREATE INDEX IF NOT EXISTS incident_tickets_tenant_status_idx ON public.incident_tickets(tenant_id, status, priority, created_at DESC);
 CREATE INDEX IF NOT EXISTS incident_tickets_branch_created_idx ON public.incident_tickets(tenant_id, branch_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.tenant_discount_policies (
+  tenant_id uuid PRIMARY KEY REFERENCES public.tenants(id) ON DELETE CASCADE,
+  max_discount_percent numeric(5,2) NOT NULL DEFAULT 20 CHECK (max_discount_percent BETWEEN 0 AND 100),
+  updated_by uuid,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (updated_by, tenant_id) REFERENCES public.users(id, tenant_id)
+);
 
 -- Prevent changing the provenance of an existing invoice.
 CREATE OR REPLACE FUNCTION public.erp_protect_sale_provenance()
