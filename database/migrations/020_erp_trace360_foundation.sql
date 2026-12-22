@@ -144,6 +144,7 @@ BEGIN
 
   NEW.branch_id := assigned_branch;
   SELECT COALESCE(ts.feature_entitlements->'trace360' = 'true'::jsonb,false)
+      AND COALESCE((SELECT ff.enabled FROM public.tenant_feature_flags ff WHERE ff.tenant_id=NEW.tenant_id AND ff.feature_key='trace360'),true)
     INTO trace_enabled FROM public.tenant_subscriptions ts
     WHERE ts.tenant_id=NEW.tenant_id AND ts.status IN ('active','trial')
       AND (ts.expires_at IS NULL OR ts.expires_at>now()) LIMIT 1;
