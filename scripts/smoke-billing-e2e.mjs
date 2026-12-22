@@ -36,6 +36,16 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+const cashierSession = await request("/api/auth/me", cashierCookie);
+expect(cashierSession.status, 200, cashierSession.data, "Cashier session identity");
+assert(cashierSession.data.user?.role === "cashier" && cashierSession.data.user?.id, "The supplied test session is not a cashier session.");
+const cashierId = String(cashierSession.data.user.id);
+const baselineReport = await request("/api/admin/staff-performance?from=" + today + "&to=" + today, ownerCookie);
+expect(baselineReport.status, 200, baselineReport.data, "Baseline cashier activity report");
+const baselineCashier = (baselineReport.data.staffSummary || []).find(item => item.staffId === cashierId);
+assert(baselineCashier, "The authenticated test cashier is missing from the Admin cashier report.");
+const baselineLogins = Number(baselineCashier.loginCount || 0);
+const baselineLogouts = Number(baselineCashier.logoutCount || 0);
 let shiftOpen = false;
 let cashExpected = 0;
 let shiftId = "";
@@ -151,16 +161,24 @@ try {
   const restored = (stockAfter.data.products || []).find(item => item.sku === "TEST-E2E-001");
   assert(restored && Number(restored.stock) === stockBefore, "Stock was not fully restored after bill cancellation.");
 
+  const logout = await request("/api/auth/logout", cashierCookie, "POST");
+  expect(logout.status, 200, logout.data, "Cashier explicit logout");
+  assert(logout.data.success === true, "Cashier logout was not confirmed.");
+
   const staffPerformance = await request("/api/admin/staff-performance?from=" + today + "&to=" + today, ownerCookie);
   expect(staffPerformance.status, 200, staffPerformance.data, "Admin cashier activity report");
   assert(Array.isArray(staffPerformance.data.staffSummary) && Array.isArray(staffPerformance.data.dailyLogins), "Cashier activity report response is incomplete.");
+  const reportedCashier = (staffPerformance.data.staffSummary || []).find(item => item.staffId === cashierId);
+  assert(reportedCashier, "The test cashier is missing from the final Admin report.");
+  assert(Number(reportedCashier.loginCount || 0) >= baselineLogins, "Cashier login count unexpectedly decreased.");
+  assert(Number(reportedCashier.logoutCount || 0) >= baselineLogouts + 1, "Explicit cashier logout was not recorded in the Admin report.");
 
   const adminShifts = await request("/api/admin/cash-shifts?from=" + today + "&to=" + today, ownerCookie);
   expect(adminShifts.status, 200, adminShifts.data, "Admin cashier shift report");
   const recordedShift = (adminShifts.data.shifts || []).find(item => item.id === shiftId);
   assert(recordedShift && recordedShift.status === "closed" && Number(recordedShift.variance) === 0, "Admin shift report does not show the closed test shift correctly.");
 
-  console.log("PASS authenticated billing E2E: cashier shift, sale, payment ledger" + (duesEnabled ? ", partial-payment collection" : "") + ", owner cancellation, over-refund rejection, partial UPI refund record, stock restoration, Trace360 verification when enabled, cashier activity report and zero-variance shift close.");
+  console.log("PASS authenticated billing E2E: cashier identity, explicit logout audit, cashier shift, sale, payment ledger" + (duesEnabled ? ", partial-payment collection" : "") + ", owner cancellation, over-refund rejection, partial UPI refund record, stock restoration, Trace360 verification when enabled, cashier activity report and zero-variance shift close.");
   console.log("NOTE: the UPI refund is only a test ledger record; this does not verify an external UPI/bank settlement.");
 } finally {
   if (shiftOpen) {
