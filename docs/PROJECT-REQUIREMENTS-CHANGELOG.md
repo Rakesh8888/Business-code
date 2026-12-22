@@ -192,3 +192,8 @@ This file is the durable source of truth for requested behavior in this reposito
 ### 2026-12-22 — Avoid deployments for non-application-only commits
 - Test Worker deployment workflow now ignores docs, scripts and workflow-only changes on push. Application source, migrations, dependency and runtime configuration changes still trigger the full Test Worker validation/deployment.
 - Manual workflow dispatch remains available when a test-only change needs the full browser/deployment smoke suite.
+
+
+### 2026-12-22 — Diagnose and harden the /login compatibility redirect
+- Marked the legacy `/login` redirect as dynamic to avoid serving a cached redirect response.
+- Extended the browser smoke test to include captured JavaScript and console errors when the redirect flow fails, so the next failure identifies the underlying client exception rather than only the generic Next.js error page.

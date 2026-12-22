@@ -11,7 +11,9 @@ const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext();
 const page = await context.newPage();
 const pageErrors = [];
-page.on("pageerror", error => pageErrors.push(error.message));
+const consoleErrors = [];
+page.on("pageerror", error => pageErrors.push(error.stack || error.message));
+page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
 
 try {
   const response = await page.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
@@ -71,7 +73,7 @@ try {
   if (await loginLanguageContinue.isVisible().catch(() => false)) await loginLanguageContinue.click();
   await page.getByRole("button", { name: "Owner / Admin", exact: true }).waitFor({ state: "visible", timeout: 15000 }).catch(async () => {
     const bodyText = await page.locator("body").innerText().catch(() => "");
-    throw new Error("/login did not restore the sign-in controls at " + page.url() + ": " + bodyText.slice(0, 1000));
+    throw new Error("/login did not restore the sign-in controls at " + page.url() + ": " + bodyText.slice(0, 1000) + "\\nPage errors: " + pageErrors.join(" | ").slice(0, 3000) + "\\nConsole errors: " + consoleErrors.join(" | ").slice(0, 3000));
   });
 
   // Admin pages must not expose dashboard data to a fresh, unauthenticated browser.
