@@ -58,7 +58,7 @@ const checks = [
   ["duplicate product lines are combined before stock checks", sales, "const aggregatedLines = new Map<string, number>()"],
   ["combined quantities are bounded before stock checks", sales, "Combined product quantity is too large."],
   ["products are tenant-scoped and locked before stock validation", sales, "AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE"],
-  ["sale rejects insufficient stock", sales, "Insufficient stock for "],
+  ["sale rejects insufficient branch stock", sales, "Insufficient stock at your assigned branch for "],
   ["cash receipts require an open cashier shift", sales, "Open your cashier shift before accepting cash payments."],
   ["sale payments are stored in the payment ledger", sales, "INSERT INTO sale_payments"],
   ["inventory is decremented in the sale transaction", sales, "stock=stock-${item.qty}"],

@@ -111,8 +111,8 @@ jobs:
         if: steps.current.outputs.is_current == 'true' && steps.retry.outputs.passed != 'true'
         run: |
           python -m pip install --user pipx
+          python -m pipx install aider-chat
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          "$HOME/.local/bin/pipx" install aider-chat
 
       - name: Ask local AI to repair safe build issues
         if: steps.current.outputs.is_current == 'true' && steps.retry.outputs.passed != 'true'
