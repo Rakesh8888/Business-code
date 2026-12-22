@@ -197,3 +197,13 @@ This file is the durable source of truth for requested behavior in this reposito
 ### 2026-12-22 — Diagnose and harden the /login compatibility redirect
 - Marked the legacy `/login` redirect as dynamic to avoid serving a cached redirect response.
 - Extended the browser smoke test to include captured JavaScript and console errors when the redirect flow fails, so the next failure identifies the underlying client exception rather than only the generic Next.js error page.
+
+
+### 2026-12-22 — Test Branch validation completed after /login redirect hardening
+- Commit `f9d68c806fd2a704083cbc3343766cd14ff536be` passed GitHub Actions run `51049582216`.
+- Passed dependency audit, database schema, security, API route access, billing regression (108 assertions), TypeScript, Next.js production build, OpenNext/Cloudflare build, Test Worker deployment, PostgreSQL health, unauthenticated API checks, and real-browser smoke tests.
+- Real-browser smoke verified HTTP 200, Owner/Admin SMS OTP UI, Cashier email/password UI, the `/login` compatibility redirect, unauthenticated Admin protection, Owner setup town field, and no uncaught browser JavaScript errors.
+- Test Worker deployed version: `de8d0292-8920-4853-ac6f-44169ca9c0cb`.
+- Authenticated role matrix and cashier billing E2E were skipped because isolated test session secrets are not configured. This run did not create sales, payments, refunds or cashier shifts in the test database.
+- SMS delivery, external UPI settlement and backup/restore remain unverified. No SMS was sent and no paid service was used.
+- Main branch and Production Worker were not changed. Test Branch remains isolated.
