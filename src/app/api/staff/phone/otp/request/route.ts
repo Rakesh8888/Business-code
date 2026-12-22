@@ -6,7 +6,7 @@ import { getServerEnv } from "@/lib/server-env";
 import { requireFeature, featurePlanEntitled } from "@/lib/features";
 
 export const runtime = "nodejs";
-const phonePattern = /^\\+[1-9]\\d{7,14}$/;
+const phonePattern = /^\+[1-9]\d{7,14}$/;
 const phoneHash = (phone: string) => createHash("sha256").update(phone).digest("hex");
 const otpHash = (tenantId: string, userId: string, phone: string, code: string, pepper: string) =>
   createHmac("sha256", pepper).update([tenantId, userId, phone, code].join(":")).digest("hex");
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
       [session!.tenantId, session!.userId, phone, hash]
     );
 
-    const base = (getServerEnv("TEXTBEE_BASE_URL") || "https://api.textbee.dev/api/v1").replace(/\\/$/, "");
+    const base = (getServerEnv("TEXTBEE_BASE_URL") || "https://api.textbee.dev/api/v1").replace(/\/$/, "");
     const payload: Record<string, unknown> = {
       recipients: [phone],
       message: "Your Siva Billing ERP staff mobile verification OTP is " + code + ". It expires in 5 minutes. Do not share it."
