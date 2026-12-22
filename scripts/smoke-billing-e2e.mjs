@@ -46,6 +46,7 @@ const baselineCashier = (baselineReport.data.staffSummary || []).find(item => it
 assert(baselineCashier, "The authenticated test cashier is missing from the Admin cashier report.");
 const baselineLogins = Number(baselineCashier.loginCount || 0);
 const baselineLogouts = Number(baselineCashier.logoutCount || 0);
+assert(baselineLogins >= 1, "No successful cashier login is recorded for the authenticated test session.");
 let shiftOpen = false;
 let cashExpected = 0;
 let shiftId = "";
