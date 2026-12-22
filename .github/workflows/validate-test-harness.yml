@@ -5,8 +5,7 @@ on:
     branches:
       - cloudflare-migration-test
     paths:
-      - "scripts/*.mjs"
-      - "scripts/**/*.mjs"
+      - "scripts/**"
       - ".github/workflows/validate-test-harness.yml"
   pull_request:
     paths:
