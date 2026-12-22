@@ -108,8 +108,8 @@ export async function PATCH(request: NextRequest) {
         }else{
           await tx`INSERT INTO branch_inventory(tenant_id,branch_id,product_id,quantity) VALUES(${session!.tenantId},${transfer.source_branch_id},${item.product_id},${item.quantity})
             ON CONFLICT(tenant_id,branch_id,product_id) DO UPDATE SET quantity=branch_inventory.quantity+EXCLUDED.quantity,updated_at=now()`;
-          await tx`UPDATE products SET stock=stock+${item.quantity},updated_at=now() WHERE id=${item.product_id} AND tenant_id=${session!.tenantId}`;
         }
+        await tx`UPDATE products SET stock=stock+${item.quantity},updated_at=now() WHERE id=${item.product_id} AND tenant_id=${session!.tenantId}`;
       }
       const updated=await tx`UPDATE branch_stock_transfers SET status=${decision},received_by=${session!.userId},completed_at=now() WHERE id=${transferId} AND tenant_id=${session!.tenantId} RETURNING id,transfer_no,status,completed_at`;
       await writeAudit(tx,{tenantId:session!.tenantId,actorUserId:session!.userId,actorRole:session!.role,action:"trace360.stock_transfer."+decision,entityType:"branch_stock_transfer",entityId:transferId,summary:decision+" "+String(transfer.transfer_no),beforeData:{status:"pending"},afterData:{status:decision,items}});
