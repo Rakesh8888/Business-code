@@ -126,7 +126,15 @@ export async function PATCH(request: NextRequest) {
       if (session!.role === "admin" && String(target.role) === "admin") return { kind: "protected" as const };
       const nextRole = requestedRole ?? String(target.role);
       if (nextRole === "admin" && !target.phone) return { kind: "phone_required" as const };
-      if (nextRole === "admin" && !target.phone_verified_at) return { kind: "phone_unverified" as const };
+      if (nextRole === "admin" && !target.phone_verified_at) {
+        const verification = await tx.unsafe(
+          "SELECT id FROM staff_phone_verifications WHERE tenant_id=$1 AND created_by=$2 AND phone=$3 AND verified_at IS NOT NULL AND consumed_at IS NULL AND expires_at>now() AND (locked_until IS NULL OR locked_until<=now()) FOR UPDATE",
+          [session!.tenantId, session!.userId, String(target.phone)]
+        );
+        if (!verification[0]) return { kind: "phone_unverified" as const };
+        await tx.unsafe("UPDATE staff_phone_verifications SET consumed_at=now() WHERE id=$1 AND consumed_at IS NULL", [verification[0].id]);
+        await tx.unsafe("UPDATE users SET phone_verified_at=now() WHERE id=$1 AND tenant_id=$2", [userId, session!.tenantId]);
+      }
       const nextActive = active ?? (target.active === true);
       let nextBranchId = target.branch_id ? String(target.branch_id) : null;
       if (requestedBranchId !== undefined) {
