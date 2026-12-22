@@ -91,6 +91,10 @@ export async function POST(request:NextRequest){
     prepared.push({id,name:String(p.name),qty,price:Number(p.selling_price),rate:Number(p.tax_rate),tax,total:money(base+tax)});
    }
    if(discount>subtotal+taxTotal)throw new Error("Discount cannot exceed bill total.");
+   const policy=await tx`SELECT max_discount_percent FROM tenant_discount_policies WHERE tenant_id=${session!.tenantId} LIMIT 1`;
+   const maxDiscountPercent=Number(policy[0]?.max_discount_percent??20);
+   const discountPercent=subtotal+taxTotal>0?discount/(subtotal+taxTotal)*100:0;
+   if(discountPercent>maxDiscountPercent&& !["owner","admin"].includes(session!.role))throw new Error("This discount exceeds the company limit of "+maxDiscountPercent+"%. Owner/Admin approval is required.");
    const grand=money(subtotal+taxTotal-discount);
    const paidAmount=paymentStatus==="paid"?grand:paymentStatus==="partial"?Number(b.amountPaid||0):0;
    const normalizedBreakdown=paymentMethod==="split"?paymentBreakdown.map((x:any)=>({method:String(x.method),amount:money(Number(x.amount))})):[];
@@ -125,7 +129,7 @@ export async function POST(request:NextRequest){
     if(!inventoryUpdate.length)throw new Error("Branch stock changed during checkout. Refresh inventory and try again.");
     await tx`INSERT INTO sale_items(tenant_id,sale_id,product_id,product_name,quantity,unit_price,tax_rate,tax_amount,line_total) VALUES(${session!.tenantId},${sale.id},${item.id},${item.name},${item.qty},${item.price},${item.rate},${item.tax},${item.total})`;
    }
-   await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "sale.created", entityType: "sale", entityId: String(sale.id), summary: `Created invoice ${sale.invoice_no} for ₹${grand.toFixed(2)}`, afterData: { invoiceNo: sale.invoice_no, items: prepared, subtotal, taxTotal, discount, grandTotal: grand, paidAmount, balanceDue: money(grand-paidAmount), paymentMethod, paymentBreakdown:paymentMethod==="split"?normalizedBreakdown:[{method:paymentMethod,amount:paidAmount}], paymentStatus, orderChannel, marketplace, marketplaceOrderId } });
+   await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "sale.created", entityType: "sale", entityId: String(sale.id), summary: `Created invoice ${sale.invoice_no} for ₹${grand.toFixed(2)}`, afterData: { invoiceNo: sale.invoice_no, items: prepared, subtotal, taxTotal, discount, discountPercent, allowedDiscountPercent:maxDiscountPercent, grandTotal: grand, paidAmount, balanceDue: money(grand-paidAmount), paymentMethod, paymentBreakdown:paymentMethod==="split"?normalizedBreakdown:[{method:paymentMethod,amount:paidAmount}], paymentStatus, orderChannel, marketplace, marketplaceOrderId } });
    return {sale:{id:sale.id,invoice_no:sale.invoice_no,grand_total:sale.grand_total,created_at:sale.created_at},items:prepared,subtotal,taxTotal,discount,grandTotal:grand,paidAmount,balanceDue:money(grand-paidAmount),...(traceEnabled?{trace:{trackingId:sale.bill_tracking_id,branchId:sale.branch_id,terminalCode:sale.pos_terminal_code,verificationToken:sale.bill_verification_token}}:{})};
   });
   return NextResponse.json(result,{status:201});
