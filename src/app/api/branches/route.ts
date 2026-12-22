@@ -41,8 +41,13 @@ export async function POST(request: NextRequest) {
     }
     const created = await db().begin(async tx => {
       await tx`SELECT pg_advisory_xact_lock(hashtext(${session!.tenantId}::text))`;
-      const count = await tx`SELECT count(*)::int AS total FROM branches WHERE tenant_id=${session!.tenantId}`;
-      if (Number(count[0].total) >= 100) throw new Error("The current Trace360 branch limit is 100. Contact the platform administrator to upgrade the limit.");
+      const [count, subscription] = await Promise.all([
+        tx`SELECT count(*)::int AS total FROM branches WHERE tenant_id=${session!.tenantId}`,
+        tx`SELECT plan_key FROM tenant_subscriptions WHERE tenant_id=${session!.tenantId} AND status IN ('active','trial') AND (expires_at IS NULL OR expires_at > now()) LIMIT 1`,
+      ]);
+      const planKey = String(subscription[0]?.plan_key || "basic");
+      const branchLimit = planKey === "premium" ? 100 : planKey === "standard" ? 25 : 5;
+      if (Number(count[0].total) >= branchLimit) throw new Error("Your " + planKey + " plan allows up to " + branchLimit + " branches. Upgrade the subscription to add more.");
       const next = Number(count[0].total) + 1;
       const code = "BR-" + String(next).padStart(3, "0");
       const rows = await tx`INSERT INTO branches(tenant_id,branch_code,name,town,address,phone)
