@@ -188,3 +188,7 @@ This file is the durable source of truth for requested behavior in this reposito
 ### 2026-12-22 — Stabilize /login browser smoke after language picker remount
 - The /login compatibility route can remount the root page and briefly show the language picker again. Browser smoke now handles the translated Continue control on that second mount before asserting Owner/Admin sign-in controls.
 - Failure diagnostics include the visible page text so future UI failures are distinguishable from selector timing issues.
+
+### 2026-12-22 — Avoid deployments for non-application-only commits
+- Test Worker deployment workflow now ignores docs, scripts and workflow-only changes on push. Application source, migrations, dependency and runtime configuration changes still trigger the full Test Worker validation/deployment.
+- Manual workflow dispatch remains available when a test-only change needs the full browser/deployment smoke suite.

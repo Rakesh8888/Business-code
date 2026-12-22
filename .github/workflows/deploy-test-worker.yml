@@ -5,6 +5,12 @@ on:
     branches:
       - cloudflare-migration-test
       - free-auto-repair-upgrade
+    # Test harness, documentation and workflow-only edits do not need a Worker redeploy.
+    # Run a manual workflow_dispatch when those changes need a full deployment smoke test.
+    paths-ignore:
+      - "docs/**"
+      - "scripts/**"
+      - ".github/workflows/**"
   workflow_dispatch:
 
 concurrency:
