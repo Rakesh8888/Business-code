@@ -11,6 +11,19 @@ function validateTown(value: unknown) {
   return town;
 }
 
+export async function GET() {
+  const { session, response } = await requireSession();
+  if (response) return response;
+  const rows = await db().unsafe(
+    "SELECT address FROM tenants WHERE id = $1 LIMIT 1",
+    [session!.tenantId]
+  );
+  const city = typeof rows[0]?.address === "string" ? rows[0].address.trim() : "";
+  return NextResponse.json({ city: city || null }, {
+    headers: { "Cache-Control": "no-store, max-age=0" },
+  });
+}
+
 export async function PATCH(request: NextRequest) {
   const originError = requireSameOrigin(request);
   if (originError) return originError;
