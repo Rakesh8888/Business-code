@@ -42,6 +42,39 @@ UPDATE public.sales s SET branch_id = b.id
 FROM public.branches b
 WHERE b.tenant_id = s.tenant_id AND b.branch_code = 'BR-001' AND s.branch_id IS NULL;
 
+ALTER TABLE public.purchases ADD COLUMN IF NOT EXISTS branch_id uuid;
+UPDATE public.purchases p SET branch_id=b.id
+FROM public.branches b
+WHERE b.tenant_id=p.tenant_id AND b.branch_code='BR-001' AND p.branch_id IS NULL;
+ALTER TABLE public.purchases
+  ADD CONSTRAINT purchases_branch_tenant_fk FOREIGN KEY (branch_id, tenant_id)
+  REFERENCES public.branches(id, tenant_id);
+ALTER TABLE public.purchases ALTER COLUMN branch_id SET NOT NULL;
+
+-- Inventory is tracked per branch for Pro tenants. The legacy products.stock remains
+-- the tenant-wide aggregate for backward compatibility and cross-checking.
+CREATE TABLE IF NOT EXISTS public.branch_inventory (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+  branch_id uuid NOT NULL,
+  product_id uuid NOT NULL,
+  quantity numeric(14,3) NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, branch_id, product_id),
+  FOREIGN KEY (branch_id, tenant_id) REFERENCES public.branches(id, tenant_id),
+  FOREIGN KEY (product_id, tenant_id) REFERENCES public.products(id, tenant_id)
+);
+CREATE INDEX IF NOT EXISTS branch_inventory_tenant_branch_idx
+  ON public.branch_inventory(tenant_id, branch_id, product_id);
+
+-- Existing stock belongs to the existing default branch; new branches start at zero.
+INSERT INTO public.branch_inventory(tenant_id,branch_id,product_id,quantity)
+SELECT p.tenant_id,b.id,p.id,p.stock
+FROM public.products p
+JOIN public.branches b ON b.tenant_id=p.tenant_id AND b.branch_code='BR-001'
+ON CONFLICT(tenant_id,branch_id,product_id) DO NOTHING;
+
+
 UPDATE public.sales
 SET bill_tracking_id = 'TXN-' || to_char(created_at AT TIME ZONE 'UTC', 'YYYYMMDD') || '-' || upper(substr(replace(id::text, '-', ''), 1, 12))
 WHERE bill_tracking_id IS NULL;
