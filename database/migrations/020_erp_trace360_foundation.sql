@@ -16,6 +16,11 @@ CREATE TABLE IF NOT EXISTS public.branches (
 );
 CREATE INDEX IF NOT EXISTS branches_tenant_active_idx ON public.branches(tenant_id, active, branch_code);
 
+-- Trace360 is an optional subscription-controlled module.
+ALTER TABLE public.tenant_feature_flags DROP CONSTRAINT IF EXISTS tenant_feature_flags_feature_key_check;
+ALTER TABLE public.tenant_feature_flags ADD CONSTRAINT tenant_feature_flags_feature_key_check
+  CHECK (feature_key IN ('purchases','expenses','reports','dues','staff','restaurant','online_orders','trace360'));
+
 -- Stable default branch for every existing tenant.
 INSERT INTO public.branches(tenant_id, branch_code, name, town, address)
 SELECT t.id, 'BR-001', COALESCE(NULLIF(t.name, ''), 'Main Branch'),
@@ -47,6 +52,10 @@ ALTER TABLE public.users
 ALTER TABLE public.sales
   ADD CONSTRAINT sales_branch_tenant_fk FOREIGN KEY (branch_id, tenant_id)
   REFERENCES public.branches(id, tenant_id);
+ALTER TABLE public.users ALTER COLUMN branch_id SET NOT NULL;
+ALTER TABLE public.sales ALTER COLUMN branch_id SET NOT NULL;
+ALTER TABLE public.sales ALTER COLUMN bill_tracking_id SET NOT NULL;
+ALTER TABLE public.sales ALTER COLUMN bill_verification_token SET NOT NULL;
 
 CREATE UNIQUE INDEX IF NOT EXISTS sales_bill_tracking_id_unique_idx ON public.sales(bill_tracking_id);
 CREATE UNIQUE INDEX IF NOT EXISTS sales_bill_verification_token_unique_idx ON public.sales(bill_verification_token);
