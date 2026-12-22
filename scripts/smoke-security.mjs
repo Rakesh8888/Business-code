@@ -56,11 +56,7 @@ for (const path of protectedRoutes) {
   }
 }
 if (failures.length) {
-  console.error("
-Unauthenticated access smoke test failed:
-" + failures.join("
-"));
+  console.error("\nUnauthenticated access smoke test failed:\n" + failures.join("\n"));
   process.exit(1);
 }
-console.log("
-Unauthenticated access smoke test passed for " + protectedRoutes.length + " protected GET routes.");
+console.log("\nUnauthenticated access smoke test passed for " + protectedRoutes.length + " protected GET routes.");
