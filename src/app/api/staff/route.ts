@@ -16,7 +16,7 @@ export async function GET() {
   if (disabled && !(await featurePlanEntitled(session!.tenantId, "trace360"))) return disabled;
   if (!["owner", "admin"].includes(session!.role)) return NextResponse.json({ error: "Permission denied." }, { status: 403 });
   const rows = await db().unsafe(
-    'SELECT u.id, u.email, u.full_name AS "fullName", u.phone, u.role, u.active, u.branch_id AS "branchId", b.branch_code AS "branchCode", b.name AS "branchName", u.pos_terminal_id AS "posTerminalId", pt.terminal_code AS "terminalCode", u.created_at AS "createdAt" FROM users u LEFT JOIN branches b ON b.id=u.branch_id AND b.tenant_id=u.tenant_id LEFT JOIN pos_terminals pt ON pt.id=u.pos_terminal_id AND pt.tenant_id=u.tenant_id WHERE u.tenant_id=$1 ORDER BY u.created_at DESC LIMIT 200',
+    'SELECT u.id, u.employee_code AS "employeeCode", u.email, u.full_name AS "fullName", u.phone, u.role, u.active, u.branch_id AS "branchId", b.branch_code AS "branchCode", b.name AS "branchName", u.pos_terminal_id AS "posTerminalId", pt.terminal_code AS "terminalCode", u.created_at AS "createdAt" FROM users u LEFT JOIN branches b ON b.id=u.branch_id AND b.tenant_id=u.tenant_id LEFT JOIN pos_terminals pt ON pt.id=u.pos_terminal_id AND pt.tenant_id=u.tenant_id WHERE u.tenant_id=$1 ORDER BY u.created_at DESC LIMIT 200',
     [session!.tenantId]
   );
   return NextResponse.json({ staff: rows });
