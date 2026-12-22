@@ -118,3 +118,11 @@ This file is the durable source of truth for requested behavior in this reposito
 - Added the same Vercel build to the automatic recovery retry and post-repair verification steps, so safe UI/source syntax failures are detected before a repair is committed.
 - Automatic recovery remains restricted to `cloudflare-migration-test`, one attempt per source revision, and protected authentication, payment, database, migration, secret and deployment configuration files remain excluded from AI edits.
 - Vercel deployment verification for the repaired latest commit is pending; no Production deployment or project environment secrets were changed.
+
+### 2026-12-22 — Staff mobile verification and Admin account provisioning
+- Added an authenticated, same-origin SMS OTP request and verification flow for assigning a mobile number to a new Admin account. OTPs are HMAC-hashed, expire after five minutes, are bound to the requesting Owner/Admin and phone number, permit at most three verification attempts, and are rate-limited by both network and phone.
+- Admin account creation now consumes a successful, unexpired mobile verification in the same database transaction as account creation. Promoting an existing staff member to Admin also requires a previously verified mobile number.
+- Added the Admin Staff Management page and corrected the Admin Dashboard link that previously pointed to the ERP home instead of a staff management screen.
+- Cashier/Manager accounts continue to use email + password; optional empty mobile values are stored as SQL NULL to avoid collisions in the tenant-unique phone index.
+- Added migration 021 and regression checks for the new routes and schema. Migration 021 was applied only to the isolated Neon test branch; Production was not changed.
+- Build, CI and Test Worker deployment verification are pending. No production Worker or production database was modified.
