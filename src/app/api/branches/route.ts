@@ -87,7 +87,7 @@ export async function PATCH(request: NextRequest) {
         WHERE id=${branchId} AND tenant_id=${session!.tenantId}
         RETURNING id,branch_code,name,town`;
       if (String(before[0].branch_code)==="BR-001") {
-        await tx`UPDATE tenants SET name=${name},address=${town} WHERE id=${session!.tenantId}`;
+        await tx`UPDATE tenants SET address=${town} WHERE id=${session!.tenantId}`;
       }
       await writeAudit(tx,{tenantId:session!.tenantId,actorUserId:session!.userId,actorRole:session!.role,action:"branch.updated",entityType:"branch",entityId:branchId,summary:"Updated branch "+String(rows[0].branch_code),beforeData:before[0],afterData:rows[0]});
       return rows[0];
