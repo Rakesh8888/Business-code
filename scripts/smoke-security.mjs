@@ -17,7 +17,9 @@ const protectedRoutes = [
   "/api/purchases",
   "/api/reports/summary",
   "/api/sales",
-  "/api/staff",\n  "/api/staff/phone/otp/request",\n  "/api/staff/phone/otp/verify",
+  "/api/staff",
+  "/api/staff/phone/otp/request",
+  "/api/staff/phone/otp/verify",
   "/api/branches",
   "/api/trace360/bills/INV-TEST",
   "/api/trace360/tickets",
@@ -56,7 +58,11 @@ for (const path of protectedRoutes) {
   }
 }
 if (failures.length) {
-  console.error("\nUnauthenticated access smoke test failed:\n" + failures.join("\n"));
+  console.error("
+Unauthenticated access smoke test failed:
+" + failures.join("
+"));
   process.exit(1);
 }
-console.log("\nUnauthenticated access smoke test passed for " + protectedRoutes.length + " protected GET routes.");
+console.log("
+Unauthenticated access smoke test passed for " + protectedRoutes.length + " protected GET routes.");
