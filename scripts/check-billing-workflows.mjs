@@ -30,6 +30,18 @@ const paymentReview = read("src/app/api/platform-admin/subscription-payments/rou
 const subscriptionApi = read("src/app/api/platform-admin/subscriptions/route.ts");
 
 const checks = [
+  ["Trace360 bill trace API is Pro-gated", read("src/app/api/trace360/bills/[lookup]/route.ts"), 'requireFeature(session!.tenantId, "trace360")'],
+  ["Trace360 public bill verification excludes customer PII", read("src/app/api/trace360/verify/[token]/route.ts"), "erp_bill_verification"],
+  ["Trace360 branch stock is shown per assigned employee", read("src/app/api/products/route.ts"), "LEFT JOIN branch_inventory"],
+  ["Trace360 sales deduct branch inventory", sales, "UPDATE branch_inventory SET quantity=quantity-"],
+  ["Trace360 purchases add branch inventory", read("src/app/api/purchases/route.ts"), "branch_inventory.quantity+EXCLUDED.quantity"],
+  ["Trace360 cancellation restores inventory to source branch", cancel, "sale.branch_id"],
+  ["Trace360 POS terminal assignment is audited", read("src/app/api/trace360/terminals/route.ts"), 'action:"trace360.terminal.assigned"'],
+  ["Trace360 tickets are branch-scoped", read("src/app/api/trace360/tickets/route.ts"), "actor[0].branch_id"],
+  ["Trace360 ticket updates are audited", read("src/app/api/trace360/tickets/route.ts"), 'action:"trace360.ticket.updated"'],
+  ["Trace360 company discount ceiling is enforced", sales, "Owner/Admin approval is required."],
+  ["Trace360 branch overview checks stock aggregate mismatch", read("src/app/api/trace360/overview/route.ts"), "stock_aggregate_mismatch"],
+
   ["sale creation requires same-origin requests", sales, "requireSameOrigin(request)"],
   ["sale creation requires an authenticated session", sales, "requireSession()"],
   ["sale lines are validated and capped", sales, "lines.length>100"],
