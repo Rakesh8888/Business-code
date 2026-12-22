@@ -29,8 +29,8 @@ export async function GET(request: NextRequest) {
         AND s.created_at < ((${end}::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')) AS sales_total,
       (SELECT COALESCE(sum(sp.amount),0)::numeric(14,2) FROM sale_payments sp JOIN sales s ON s.id=sp.sale_id AND s.tenant_id=sp.tenant_id
         WHERE s.tenant_id=b.tenant_id AND s.branch_id=b.id AND s.status='completed'
-        AND sp.created_at >= (${start}::date::timestamp AT TIME ZONE 'Asia/Kolkata')
-        AND sp.created_at < ((${end}::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')) AS recorded_collections,
+        AND sp.received_at >= (${start}::date::timestamp AT TIME ZONE 'Asia/Kolkata')
+        AND sp.received_at < ((${end}::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')) AS recorded_collections,
       (SELECT COALESCE(sum(s.discount),0)::numeric(14,2) FROM sales s WHERE s.tenant_id=b.tenant_id AND s.branch_id=b.id AND s.status='completed'
         AND s.created_at >= (${start}::date::timestamp AT TIME ZONE 'Asia/Kolkata')
         AND s.created_at < ((${end}::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')) AS discounts,
