@@ -74,9 +74,7 @@ for (const [label, path, markers] of checked) {
   }
 }
 if (failures.length) {
-  console.error("Route access guard failed:
-" + failures.join("
-"));
+  console.error("Route access guard failed:\n" + failures.join("\n"));
   process.exit(1);
 }
 console.log("Route access guard passed: " + checked.length + " API route policies have expected authentication, authorization or explicit-public controls.");
