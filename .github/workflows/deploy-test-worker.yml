@@ -84,6 +84,17 @@ jobs:
             echo "::notice::SKIPPED authenticated role matrix; one or more isolated TEST_*_COOKIE sessions are not configured."
           fi
 
+      - name: Run authenticated cashier billing E2E when test sessions are configured
+        env:
+          TEST_OWNER_COOKIE: ${{ secrets.TEST_OWNER_COOKIE }}
+          TEST_CASHIER_COOKIE: ${{ secrets.TEST_CASHIER_COOKIE }}
+        run: |
+          if [ -n "$TEST_OWNER_COOKIE" ] && [ -n "$TEST_CASHIER_COOKIE" ]; then
+            npm run smoke:billing
+          else
+            echo "::notice::SKIPPED authenticated billing E2E; TEST_OWNER_COOKIE and TEST_CASHIER_COOKIE are not both configured."
+          fi
+
       - name: Install Playwright for browser smoke test
         run: |
           npm install --no-save --package-lock=false playwright

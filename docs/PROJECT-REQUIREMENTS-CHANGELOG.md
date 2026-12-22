@@ -173,3 +173,10 @@ This file is the durable source of truth for requested behavior in this reposito
 - Aider's pipx install uses runner-local directories rather than the shared /opt/pipx path, avoiding the hosted-runner permission failure.
 - Recovery dispatches only the Test Worker deployment workflow, which already runs the full validation/build/deploy/smoke sequence. It no longer dispatches a duplicate Cloudflare build workflow.
 - Test Branch only; no production data, secrets, main branch, or live deployments are modified.
+
+### 2026-12-22 — Add authenticated billing end-to-end test
+- Added a Test Worker-only E2E script that uses dedicated TEST tenant fixture SKU `TEST-E2E-001` and isolated Owner/Cashier session cookies.
+- When the two GitHub Actions secrets are configured, the test opens and closes a cashier shift, creates a sale, collects any partial balance when Customer Dues is enabled, cancels the bill, rejects an over-refund, records a partial UPI refund, verifies stock restoration, checks the cashier activity/admin shift reports and validates Trace360 bill verification when enabled.
+- The UPI refund is explicitly a ledger-only test and does not claim external settlement.
+- The script refuses to reuse a pre-existing open cashier shift and attempts to close its own test shift if interrupted.
+- If isolated Owner/Cashier cookies are absent, the workflow reports the E2E test as skipped; it never prints cookie values.
