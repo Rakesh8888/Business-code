@@ -25,6 +25,7 @@ export async function PATCH(request: NextRequest) {
       if (!rows.length) return null;
       const previous = typeof rows[0].address === "string" ? rows[0].address.trim() : "";
       await tx.unsafe("UPDATE tenants SET address = $1 WHERE id = $2", [town, session!.tenantId]);
+      await tx.unsafe("UPDATE branches SET town=$1,address=$1,updated_at=now() WHERE tenant_id=$2 AND branch_code='BR-001'", [town, session!.tenantId]);
       if (previous !== town) await writeAudit(tx, {
         tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role,
         action: "business.town.updated", entityType: "tenant", entityId: session!.tenantId,
