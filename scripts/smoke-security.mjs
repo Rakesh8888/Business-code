@@ -29,6 +29,7 @@ const protectedRoutes = [
   "/api/auth/security/events",
   "/api/auth/security/sessions",
   "/api/auth/me",
+  "/api/business/registered-town",
   "/api/admin/audit?limit=1",
   "/api/admin/sessions",
   "/api/admin/staff-performance",
