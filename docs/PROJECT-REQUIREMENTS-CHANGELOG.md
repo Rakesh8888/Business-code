@@ -142,3 +142,8 @@ This file is the durable source of truth for requested behavior in this reposito
 - Added the missing GET handler used by the signed-in header clock to read the tenant's registered shop town.
 - The lookup requires a valid session, scopes the query to the session tenant, returns only the town value, and disables caching.
 - Added regression checks for authentication and tenant scoping. Test Branch only; no Production or business data was changed.
+
+### 2026-12-22 — Protect registered-town endpoint in deployment smoke tests
+- Added the authenticated registered-town lookup to the unauthenticated API smoke-test list.
+- Deployment validation now confirms this endpoint returns HTTP 401 without a valid session, in addition to source-level tenant-scoping checks.
+- Test Branch only; no Production, main branch, database records, or customer data was changed.
