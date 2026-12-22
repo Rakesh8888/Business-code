@@ -100,7 +100,7 @@ export default function AdminDashboard() {
   return <main className="shell">
     <header className="top">
       <div><div className="brand">Siva Billing ERP</div><div className="muted">Owner / Admin Dashboard</div></div>
-      <div className="top-actions"><HeaderLocationClock /><ThemeToggle /><BackButton fallbackHref="/" /><Link className="secondary" href="/">ERP</Link><Link className="secondary" href="/audit">Activity History</Link><Link className="secondary" href="/admin/staff-reports">Cashier Reports</Link><Link className="secondary" href="/bug-reports">Bug Reports</Link><Link className="secondary" href="/releases">Releases</Link><Link className="secondary" href="/admin/features">Module Controls</Link><Link className="secondary" href="/admin/trace360">ERP Trace360 Pro</Link><Link className="secondary" href="/subscription">Subscription</Link><Link className="secondary" href="/security">Security</Link></div>
+      <div className="top-actions"><HeaderLocationClock /><ThemeToggle /><BackButton fallbackHref="/" /><Link className="secondary" href="/">ERP</Link><Link className="secondary" href="/audit">Activity History</Link><Link className="secondary" href="/admin/staff">Staff Management</Link><Link className="secondary" href="/admin/staff-reports">Cashier Reports</Link><Link className="secondary" href="/bug-reports">Bug Reports</Link><Link className="secondary" href="/releases">Releases</Link><Link className="secondary" href="/admin/features">Module Controls</Link><Link className="secondary" href="/admin/trace360">ERP Trace360 Pro</Link><Link className="secondary" href="/subscription">Subscription</Link><Link className="secondary" href="/security">Security</Link></div>
     </header>
 
     <section className="card">
@@ -148,7 +148,7 @@ export default function AdminDashboard() {
       <article className="card">
         <h2>Staff Snapshot</h2>
         {staffUnavailable ? <p className="muted">Staff list could not be loaded. Check the Staff module and permissions.</p> : <><div className="metric">{activeStaff}</div><p className="muted small">Active staff accounts · {staff.length} total accounts</p></>}
-        <Link className="action" href="/">Open Staff Management</Link>
+        <Link className="action" href="/admin/staff">Open Staff Management</Link>
       </article>
       <article className="card">
         <h2>Optional Modules</h2>
