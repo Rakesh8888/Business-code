@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
     }
 
     const existing = await db().unsafe(
-      "SELECT id FROM users WHERE tenant_id=$1 AND phone=$2 AND active=true LIMIT 1",
+      "SELECT id FROM users WHERE tenant_id=$1 AND phone=$2 LIMIT 1",
       [session!.tenantId, phone]
     );
     if (existing.length) return NextResponse.json({ error: "This mobile number is already assigned to an active account." }, { status: 409 });
