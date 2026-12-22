@@ -9,7 +9,7 @@ const policies = [
   ["purchase API", "src/app/api/purchases/route.ts", ["requireSession()", "owner","admin","manager", "session!.tenantId"]],
   ["reports API", "src/app/api/reports/summary/route.ts", ["requireSession()", "owner","admin","manager", "session!.tenantId"]],
   ["sales API", "src/app/api/sales/route.ts", ["requireSession()", "session!.tenantId", "Only management can apply invoice discounts."]],
-  ["staff API", "src/app/api/staff/route.ts", ["requireSession()", "owner", "admin", "staff_role_changed"]],
+  ["staff API", "src/app/api/staff/route.ts", ["requireSession()", "owner", "admin", "staff_role_changed", "STAFF_PHONE_NOT_VERIFIED"]],\n  ["staff mobile OTP request API", "src/app/api/staff/phone/otp/request/route.ts", [\"requireSameOrigin(request)\", \"requireSession({ roles: [\\\"owner\\\", \\\"admin\\\"] })\", \"TEXTBEE_API_KEY\", \"staff_otp_ip:\"]],\n  ["staff mobile OTP verification API", "src/app/api/staff/phone/otp/verify/route.ts", [\"requireSameOrigin(request)\", \"requireSession({ roles: [\\\"owner\\\", \\\"admin\\\"] })\", \"timingSafeEqual\", \"verified_at=now()\"]],
   ["supplier API", "src/app/api/suppliers/route.ts", ["requireSession", "owner","admin","manager", "tenant_id="]],
   ["security event API", "src/app/api/auth/security/events/route.ts", ["requireSession", "allowMfaSetup: true", "WHERE tenant_id = $1"]],
   ["session API", "src/app/api/auth/security/sessions/route.ts", ["requireSession", "session!.userId", "requireSameOrigin"]],
