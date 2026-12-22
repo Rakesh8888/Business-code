@@ -207,3 +207,12 @@ This file is the durable source of truth for requested behavior in this reposito
 - Authenticated role matrix and cashier billing E2E were skipped because isolated test session secrets are not configured. This run did not create sales, payments, refunds or cashier shifts in the test database.
 - SMS delivery, external UPI settlement and backup/restore remain unverified. No SMS was sent and no paid service was used.
 - Main branch and Production Worker were not changed. Test Branch remains isolated.
+
+
+### 2026-12-22 — Re-audit remaining Test Branch work and refresh test runbook
+- Rechecked the latest successful Test Worker validation, the isolated Neon test schema and the Admin/Cashier/Trace360 implementation.
+- Confirmed the test schema contains staff phone verification, sales cancellation fields, refund ledger, cashier shifts, branch inventory, POS terminal, Trace360 verification, incident ticket and audit-log structures.
+- Updated the test runbook to distinguish completed code/build checks from authenticated tests that still need Owner/Cashier sessions.
+- Documented that real SMS delivery, external UPI settlement, authenticated Trace360 sale-to-print, and backup/restore remain unverified. The Neon project currently has no manual snapshots or automatic snapshot schedule and reports six-hour history retention; no snapshot or restore action was taken.
+- Clarified that Admin active-session monitoring is read-only and that cashier cancellation is not permitted.
+- Documentation-only changes on Test Branch. No database data/schema, Worker deployment, secrets, main branch or Production resources were changed.
