@@ -166,3 +166,10 @@ This file is the durable source of truth for requested behavior in this reposito
 - Unspecified branches retain Vercel's default deployment behavior, including `main` Production deployments.
 - The Test Branch continues to build and deploy through the dedicated Cloudflare Test Worker GitHub Actions workflow.
 - This avoids a second hosting deployment for a branch whose test target is Cloudflare. Existing Vercel deployments are not deleted or changed.
+
+### 2026-12-22 — Fix Test Branch browser smoke and recovery workflow
+- Browser smoke now locates the language Continue control by its stable CSS class because the language translator changes its visible label (for Telugu, it is not the English word "Continue").
+- Automatic recovery uses `npm install --no-package-lock`, matching this repository's no-lockfile setup; it no longer fails immediately on `npm ci`.
+- Aider's pipx install uses runner-local directories rather than the shared /opt/pipx path, avoiding the hosted-runner permission failure.
+- Recovery dispatches only the Test Worker deployment workflow, which already runs the full validation/build/deploy/smoke sequence. It no longer dispatches a duplicate Cloudflare build workflow.
+- Test Branch only; no production data, secrets, main branch, or live deployments are modified.

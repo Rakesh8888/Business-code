@@ -23,7 +23,9 @@ try {
   if (!title.trim()) throw new Error("ERP page title is empty");
 
   // A fresh browser context must show the sign-in screen, not an authenticated session.
-  const languageContinue = page.getByRole("button", { name: "Continue", exact: true });
+  // The language translator replaces "Continue" with the selected language.
+  // Use the stable control class rather than its translated accessible name.
+  const languageContinue = page.locator("button.language-continue");
   const ownerTab = page.getByRole("button", { name: "Owner / Admin", exact: true });
   const cashierTab = page.getByRole("button", { name: "Cashier / Staff", exact: true });
   // Wait for React hydration to decide whether this is a first-visit language screen.
