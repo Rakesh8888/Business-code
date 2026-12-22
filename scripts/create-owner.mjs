@@ -27,9 +27,11 @@ const derived = pbkdf2Sync(password, salt, iterations, 32, "sha256");
 const passwordHash = `pbkdf2-sha256:${iterations}:${salt.toString("base64")}:${derived.toString("base64")}`;
 const sql = postgres(databaseUrl, { max: 1, prepare: false });
 try {
+  const branches = await sql`SELECT id FROM branches WHERE tenant_id=${tenant} AND branch_code='BR-001' AND active=true LIMIT 1`;
+  if (!branches.length) throw new Error("Default branch BR-001 is missing. Apply Trace360 migration 020 first.");
   const inserted = await sql`
-    INSERT INTO users(tenant_id, email, phone, full_name, password_hash, role, active)
-    VALUES(${tenant}, ${email}, ${phone}, ${name}, ${passwordHash}, 'owner', true)
+    INSERT INTO users(tenant_id, branch_id, email, phone, full_name, password_hash, role, active)
+    VALUES(${tenant}, ${branches[0].id}, ${email}, ${phone}, ${name}, ${passwordHash}, 'owner', true)
     ON CONFLICT DO NOTHING
     RETURNING id
   `;
