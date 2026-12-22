@@ -31,6 +31,8 @@ const subscriptionApi = read("src/app/api/platform-admin/subscriptions/route.ts"
 
 const checks = [
   ["Trace360 branch-specific stock is shown to employees", read("src/app/api/products/route.ts"), "COALESCE(bi.quantity,0) AS stock"],
+  ["Trace360 bill shows stable employee code", read("src/app/api/sales/route.ts"), "employee[0]?.employee_code"],
+  ["Trace360 bill lookup resolves employee code", read("src/app/api/trace360/bills/[lookup]/route.ts"), "u.employee_code AS employee_id"],
   ["Trace360 branch stock transfer is tenant-scoped", read("src/app/api/trace360/transfers/route.ts"), "branch_stock_transfer_items"],
   ["Trace360 transfer dispatch reserves source stock", read("src/app/api/trace360/transfers/route.ts"), "quantity-\u0024{quantity}"],
   ["Trace360 transfer receipt or rejection is audited", read("src/app/api/trace360/transfers/route.ts"), "trace360.stock_transfer."],
