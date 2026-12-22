@@ -128,7 +128,7 @@ export async function PATCH(request: NextRequest) {
         "UPDATE users SET role=$1, active=$2, branch_id=$3, pos_terminal_id=CASE WHEN branch_id IS DISTINCT FROM $3 THEN NULL ELSE pos_terminal_id END, disabled_at=CASE WHEN $2 THEN NULL ELSE now() END WHERE id=$4 AND tenant_id=$5",
         [nextRole, nextActive, nextBranchId, userId, session!.tenantId]
       );
-      if (!nextActive || nextRole !== String(target.role)) {
+      if (!nextActive || nextRole !== String(target.role) || nextBranchId !== (target.branch_id ? String(target.branch_id) : null)) {
         await tx.unsafe(
           "UPDATE auth_sessions SET revoked_at=now(), revoke_reason=$1 WHERE tenant_id=$2 AND user_id=$3 AND revoked_at IS NULL",
           [!nextActive ? "staff_deactivated" : "staff_role_changed", session!.tenantId, userId]
