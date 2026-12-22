@@ -18,7 +18,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sa
     if (!reason || reason.length < 4) return NextResponse.json({ error: "Enter a cancellation reason (at least 4 characters)." }, { status: 400 });
 
     const result = await db().begin(async (tx: TransactionSql) => {
-      const rows = await tx`SELECT id, invoice_no, status, grand_total, branch_id FROM sales WHERE id = ${saleId} AND tenant_id = ${session!.tenantId} FOR UPDATE`;
+      const rows = await tx`SELECT id, invoice_no, status, grand_total, branch_id FROM sales WHERE id = ${saleId} AND tenant_id = ${session!.tenantId} AND (${session!.role === "manager" ? session!.userId : null}::uuid IS NULL OR branch_id=(SELECT branch_id FROM users WHERE id=${session!.userId} AND tenant_id=${session!.tenantId})) FOR UPDATE`;
       const sale = rows[0];
       if (!sale) throw new Error("Bill not found.");
       if (sale.status === "cancelled") throw new Error("This bill is already cancelled.");
