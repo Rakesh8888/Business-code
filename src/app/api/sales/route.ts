@@ -55,6 +55,9 @@ export async function POST(request:NextRequest){
   if(paymentMethod==="split"&&(!paymentBreakdown.length||paymentBreakdown.some((x:any)=>!["cash","upi"].includes(String(x.method))||!Number.isFinite(Number(x.amount))||Number(x.amount)<=0)))return NextResponse.json({error:"Enter valid Cash and/or UPI amounts."},{status:400});
   const traceEnabled = await featurePlanEntitled(session!.tenantId, "trace360");
   const result=await db().begin(async tx=>{
+   const actor=await tx`SELECT branch_id FROM users WHERE id=${session!.userId} AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE`;
+   const branchId=actor[0]?.branch_id;
+   if(!branchId)throw new Error("Your employee account is not assigned to a branch.");
    let subtotal=0,taxTotal=0;const prepared=[];
    let resolvedCustomerId=b.customerId?String(b.customerId):null;
    let phoneInput=String(b.customerPhone||"").trim();
@@ -79,7 +82,9 @@ export async function POST(request:NextRequest){
    for(const [id, qty] of aggregatedLines){
     const found=await tx`SELECT id,name,selling_price,tax_rate,stock,expiry_date FROM products WHERE id=${id} AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE`;
     const p=found[0];if(!p)throw new Error("A product was not found.");
-    if(Number(p.stock)<qty)throw new Error("Insufficient stock for "+p.name+".");
+    const branchStock=await tx`SELECT quantity FROM branch_inventory WHERE tenant_id=${session!.tenantId} AND branch_id=${branchId} AND product_id=${id} FOR UPDATE`;
+    if(!branchStock.length||Number(branchStock[0].quantity)<qty)throw new Error("Insufficient stock at your assigned branch for "+p.name+".");
+    if(Number(p.stock)<qty)throw new Error("Insufficient total business stock for "+p.name+".");
     if(p.expiry_date && new Date(String(p.expiry_date))<new Date(new Date().toISOString().slice(0,10)))throw new Error("Expired product cannot be sold: "+p.name+".");
     const base=money(Number(p.selling_price)*qty),tax=money(base*Number(p.tax_rate)/100);
     subtotal=money(subtotal+base);taxTotal=money(taxTotal+tax);
@@ -116,6 +121,8 @@ export async function POST(request:NextRequest){
    }
    for(const item of prepared){
     await tx`UPDATE products SET stock=stock-${item.qty},updated_at=now() WHERE id=${item.id} AND tenant_id=${session!.tenantId}`;
+    const inventoryUpdate=await tx`UPDATE branch_inventory SET quantity=quantity-${item.qty},updated_at=now() WHERE tenant_id=${session!.tenantId} AND branch_id=${branchId} AND product_id=${item.id} AND quantity>=${item.qty} RETURNING id`;
+    if(!inventoryUpdate.length)throw new Error("Branch stock changed during checkout. Refresh inventory and try again.");
     await tx`INSERT INTO sale_items(tenant_id,sale_id,product_id,product_name,quantity,unit_price,tax_rate,tax_amount,line_total) VALUES(${session!.tenantId},${sale.id},${item.id},${item.name},${item.qty},${item.price},${item.rate},${item.tax},${item.total})`;
    }
    await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "sale.created", entityType: "sale", entityId: String(sale.id), summary: `Created invoice ${sale.invoice_no} for ₹${grand.toFixed(2)}`, afterData: { invoiceNo: sale.invoice_no, items: prepared, subtotal, taxTotal, discount, grandTotal: grand, paidAmount, balanceDue: money(grand-paidAmount), paymentMethod, paymentBreakdown:paymentMethod==="split"?normalizedBreakdown:[{method:paymentMethod,amount:paidAmount}], paymentStatus, orderChannel, marketplace, marketplaceOrderId } });
