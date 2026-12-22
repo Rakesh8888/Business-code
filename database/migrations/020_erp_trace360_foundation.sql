@@ -226,7 +226,8 @@ BEGIN
      OR NEW.created_by IS DISTINCT FROM OLD.created_by
      OR NEW.bill_tracking_id IS DISTINCT FROM OLD.bill_tracking_id
      OR NEW.bill_verification_token IS DISTINCT FROM OLD.bill_verification_token
-     OR NEW.pos_terminal_code IS DISTINCT FROM OLD.pos_terminal_code\n     OR NEW.pos_terminal_id IS DISTINCT FROM OLD.pos_terminal_id THEN
+     OR NEW.pos_terminal_code IS DISTINCT FROM OLD.pos_terminal_code
+     OR NEW.pos_terminal_id IS DISTINCT FROM OLD.pos_terminal_id THEN
     RAISE EXCEPTION 'Invoice provenance is immutable.';
   END IF;
   RETURN NEW;
