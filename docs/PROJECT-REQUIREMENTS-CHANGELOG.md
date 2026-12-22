@@ -216,3 +216,11 @@ This file is the durable source of truth for requested behavior in this reposito
 - Documented that real SMS delivery, external UPI settlement, authenticated Trace360 sale-to-print, and backup/restore remain unverified. The Neon project currently has no manual snapshots or automatic snapshot schedule and reports six-hour history retention; no snapshot or restore action was taken.
 - Clarified that Admin active-session monitoring is read-only and that cashier cancellation is not permitted.
 - Documentation-only changes on Test Branch. No database data/schema, Worker deployment, secrets, main branch or Production resources were changed.
+
+
+### 2026-12-22 — Verify explicit cashier logout and correct project status documentation
+- Extended the authenticated cashier billing E2E to confirm the supplied session belongs to a Cashier, capture baseline activity, explicitly log out the test cashier, and verify the Admin report records the logout.
+- Added a lightweight GitHub Actions workflow that parse-checks all JavaScript test scripts without deploying a Worker.
+- Corrected README feature documentation: bill cancellation/refunds, cashier daily closing, staff activity reports and read-only session monitoring are implemented as separate pages/workflows; the Admin Dashboard itself remains an overview.
+- Authenticated runtime E2E still requires isolated Owner and Cashier test-session secrets. No session cookies were added to the repository or chat.
+- Test Branch only. No production deployment, main-branch change, live SMS, UPI settlement, or database mutation was performed.
