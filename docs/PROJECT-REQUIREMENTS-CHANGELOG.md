@@ -184,3 +184,7 @@ This file is the durable source of truth for requested behavior in this reposito
 ### 2026-12-22 — Harden E2E workflow invocation
 - Set the dedicated Test Worker URL explicitly for the authenticated billing E2E step.
 - Always parse-check the E2E Node.js script during validation, even when test session secrets are not configured.
+
+### 2026-12-22 — Stabilize /login browser smoke after language picker remount
+- The /login compatibility route can remount the root page and briefly show the language picker again. Browser smoke now handles the translated Continue control on that second mount before asserting Owner/Admin sign-in controls.
+- Failure diagnostics include the visible page text so future UI failures are distinguishable from selector timing issues.

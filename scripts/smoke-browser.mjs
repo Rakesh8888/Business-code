@@ -64,7 +64,15 @@ try {
   if (!loginResponse || loginResponse.status() >= 500 || !page.url().startsWith(baseUrl)) {
     throw new Error("The /login compatibility route did not return to the ERP sign-in page.");
   }
-  await page.getByRole("button", { name: "Owner / Admin", exact: true }).waitFor({ state: "visible", timeout: 15000 });
+  // A redirect to / may re-enter the language picker in a fresh React mount.
+  // Re-apply the saved language choice if that screen appears again.
+  const loginLanguageContinue = page.locator("button.language-continue");
+  await loginLanguageContinue.waitFor({ state: "visible", timeout: 4000 }).catch(() => {});
+  if (await loginLanguageContinue.isVisible().catch(() => false)) await loginLanguageContinue.click();
+  await page.getByRole("button", { name: "Owner / Admin", exact: true }).waitFor({ state: "visible", timeout: 15000 }).catch(async () => {
+    const bodyText = await page.locator("body").innerText().catch(() => "");
+    throw new Error("/login did not restore the sign-in controls at " + page.url() + ": " + bodyText.slice(0, 1000));
+  });
 
   // Admin pages must not expose dashboard data to a fresh, unauthenticated browser.
   const adminResponse = await page.goto(new URL("/admin", parsed).toString(), {
