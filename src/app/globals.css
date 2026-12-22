@@ -745,3 +745,23 @@ label,
 :root[data-theme="dark"] .back-button:focus-visible{
   outline-color:#FDE68A;
 }
+
+
+/* Trace360 receipt: on-device QR generation and receipt-only printing. */
+.trace360-receipt-card { display:grid; gap:12px; }
+.trace360-receipt-heading { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.trace360-receipt-total { display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border); border-bottom:1px solid var(--border); padding:10px 0; }
+.trace360-qr-wrap { display:flex; justify-content:center; align-items:center; min-height:184px; }
+.trace360-qr-wrap img { display:block; max-width:100%; height:auto; image-rendering:pixelated; }
+.trace360-scan-caption { text-align:center; }
+.trace360-receipt-actions { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
+@media print {
+  @page { size: 80mm auto; margin: 5mm; }
+  body * { visibility:hidden !important; }
+  .trace360-print-area, .trace360-print-area * { visibility:visible !important; }
+  .trace360-print-area { position:absolute; left:0; top:0; width:70mm; margin:0; padding:0; color:#111 !important; background:#fff !important; font:10pt Arial,sans-serif; }
+  .trace360-receipt-card { border:0 !important; box-shadow:none !important; padding:0 !important; margin:0 !important; }
+  .trace360-receipt-actions { display:none !important; }
+  .trace360-qr-wrap img { width:42mm !important; height:42mm !important; }
+  .trace360-receipt-card .muted { color:#333 !important; }
+}
