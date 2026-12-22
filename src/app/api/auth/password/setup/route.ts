@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
     failureStage = "database_transaction_start";
     const outcome = await db().begin(async tx => {
       failureStage = "database_tenant_lock";
-      const tenant = await tx`SELECT id FROM tenants WHERE id = ${tenantId} FOR UPDATE`;
+      const tenant = await tx`SELECT id,name FROM tenants WHERE id = ${tenantId} FOR UPDATE`;
       if (!tenant[0]) return { kind: "tenant_missing" as const };
       failureStage = "database_existing_owner_check";
       const existing = await tx`SELECT id FROM users WHERE tenant_id = ${tenantId} LIMIT 1`;
@@ -104,6 +104,14 @@ export async function POST(request: NextRequest) {
 
       failureStage = "database_town_update";
       await tx`UPDATE tenants SET address = ${town} WHERE id = ${tenantId}`;
+      const branchRows = await tx`SELECT id FROM branches WHERE tenant_id=${tenantId} AND branch_code='BR-001' FOR UPDATE`;
+      let defaultBranchId = branchRows[0]?.id;
+      if (!defaultBranchId) {
+        const createdBranch = await tx`INSERT INTO branches(tenant_id,branch_code,name,town,address) VALUES(${tenantId},'BR-001',${tenant[0].name},${town},${town}) RETURNING id`;
+        defaultBranchId = createdBranch[0].id;
+      } else {
+        await tx`UPDATE branches SET town=${town},address=${town},updated_at=now() WHERE id=${defaultBranchId} AND tenant_id=${tenantId}`;
+      }
 
       failureStage = "database_invitation_insert";
       const invitations = await tx`
@@ -121,8 +129,8 @@ export async function POST(request: NextRequest) {
 
       failureStage = "database_owner_insert";
       const rows = await tx`
-        INSERT INTO users (tenant_id, email, full_name, phone, password_hash, password_changed_at, role, active)
-        VALUES (${tenantId}, ${email}, ${fullName}, ${phone}, ${passwordHash}, now(), 'owner', true)
+        INSERT INTO users (tenant_id, branch_id, email, full_name, phone, password_hash, password_changed_at, role, active)
+        VALUES (${tenantId}, ${defaultBranchId}, ${email}, ${fullName}, ${phone}, ${passwordHash}, now(), 'owner', true)
         RETURNING id, tenant_id, role
       `;
       const user = { id: String(rows[0].id), tenantId: String(rows[0].tenant_id), role: String(rows[0].role) };
