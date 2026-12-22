@@ -100,7 +100,7 @@ export default function AdminDashboard() {
   return <main className="shell">
     <header className="top">
       <div><div className="brand">Siva Billing ERP</div><div className="muted">Owner / Admin Dashboard</div></div>
-      <div className="top-actions"><HeaderLocationClock /><ThemeToggle /><BackButton fallbackHref="/" /><Link className="secondary" href="/">ERP</Link><Link className="secondary" href="/audit">Activity History</Link><Link className="secondary" href="/admin/staff">Staff Management</Link><Link className="secondary" href="/admin/staff-reports">Cashier Reports</Link><Link className="secondary" href="/bug-reports">Bug Reports</Link><Link className="secondary" href="/releases">Releases</Link><Link className="secondary" href="/admin/features">Module Controls</Link><Link className="secondary" href="/admin/trace360">ERP Trace360 Pro</Link><Link className="secondary" href="/subscription">Subscription</Link><Link className="secondary" href="/security">Security</Link></div>
+      <div className="top-actions"><HeaderLocationClock /><ThemeToggle /><BackButton fallbackHref="/" /><Link className="secondary" href="/">ERP</Link><Link className="secondary" href="/audit">Activity History</Link><Link className="secondary" href="/sales-history">Bill History & Refunds</Link><Link className="secondary" href="/admin/staff">Staff Management</Link><Link className="secondary" href="/admin/staff-reports">Cashier Reports</Link><Link className="secondary" href="/bug-reports">Bug Reports</Link><Link className="secondary" href="/releases">Releases</Link><Link className="secondary" href="/admin/features">Module Controls</Link><Link className="secondary" href="/admin/trace360">ERP Trace360 Pro</Link><Link className="secondary" href="/subscription">Subscription</Link><Link className="secondary" href="/security">Security</Link></div>
     </header>
 
     <section className="card">
@@ -191,6 +191,6 @@ export default function AdminDashboard() {
       {!events.length ? <p className="muted">No audit events available yet.</p> : <div className="audit-list">{events.map(event => <article className="audit-entry" key={event.id}><div className="audit-entry-main"><b>{event.summary}</b><div className="muted small">{event.actorName || event.actorEmail || event.actorRole} · {event.action}</div></div><time className="muted small">{new Date(event.createdAt).toLocaleString("en-IN")}</time></article>)}</div>}
     </section>
 
-    <p className="muted small">Admin dashboard is read-only. Bill cancellation/refund and cashier cash closing are implemented in the Test branch; migration 012 and live workflow tests are still required. Session monitoring is read-only and approximate.</p>
+    <p className="muted small">Admin dashboard is a read-only overview. Use Bill History & Refunds for authorized bill cancellation and actual refund records, and Cashier Daily Closing for cashier shift reconciliation. Cashier login/logout counts and cancellation actors are available in Cashier Reports. Authenticated end-to-end billing workflows still require isolated test sessions; public smoke tests do not verify real sales or cash movement.</p>
   </main>;
 }
