@@ -16,7 +16,7 @@ export async function GET() {
   if (disabled) return disabled;
   if (!["owner", "admin"].includes(session!.role)) return NextResponse.json({ error: "Permission denied." }, { status: 403 });
   const rows = await db().unsafe(
-    'SELECT id, email, full_name AS "fullName", phone, role, active, created_at AS "createdAt" FROM users WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 200',
+    'SELECT u.id, u.email, u.full_name AS "fullName", u.phone, u.role, u.active, u.branch_id AS "branchId", b.branch_code AS "branchCode", b.name AS "branchName", u.created_at AS "createdAt" FROM users u LEFT JOIN branches b ON b.id=u.branch_id AND b.tenant_id=u.tenant_id WHERE u.tenant_id=$1 ORDER BY u.created_at DESC LIMIT 200',
     [session!.tenantId]
   );
   return NextResponse.json({ staff: rows });
@@ -53,16 +53,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "An admin cannot create another admin account." }, { status: 403 });
     }
     const passwordHash = await hashPassword(password);
+    const requestedBranchId = typeof body.branchId === "string" ? body.branchId : null;
     const created = await db().begin(async tx => {
+      const branchRows = requestedBranchId
+        ? await tx.unsafe("SELECT id,branch_code FROM branches WHERE id=$1 AND tenant_id=$2 AND active=true", [requestedBranchId, session!.tenantId])
+        : await tx.unsafe("SELECT id,branch_code FROM branches WHERE tenant_id=$1 AND branch_code='BR-001' AND active=true LIMIT 1", [session!.tenantId]);
+      if (!branchRows[0]) throw new Error("Choose an active branch for this employee.");
       const rows = await tx.unsafe(
-        'INSERT INTO users(tenant_id, email, full_name, phone, password_hash, password_changed_at, role, active) VALUES($1,$2,$3,$4,$5,now(),$6,true) RETURNING id, email, full_name AS "fullName", phone, role, active, created_at AS "createdAt"',
-        [session!.tenantId, email, fullName, phone, passwordHash, role]
+        'INSERT INTO users(tenant_id, branch_id, email, full_name, phone, password_hash, password_changed_at, role, active) VALUES($1,$2,$3,$4,$5,$6,now(),$7,true) RETURNING id, email, full_name AS "fullName", phone, role, active, branch_id AS "branchId", created_at AS "createdAt"',
+        [session!.tenantId, branchRows[0].id, email, fullName, phone, passwordHash, role]
       );
       await tx.unsafe(
         "INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome,details) VALUES ($1,$2,'staff.created','success',$3::jsonb)",
         [session!.tenantId, session!.userId, JSON.stringify({ staffUserId: rows[0].id, assignedRole: role })]
       );
-      await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "staff.created", entityType: "user", entityId: String(rows[0].id), summary: `Created ${role} account for ${fullName}`, afterData: { email, fullName, role, active: true } });
+      await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "staff.created", entityType: "user", entityId: String(rows[0].id), summary: `Created ${role} account for ${fullName}`, afterData: { email, fullName, role, active: true, branchId: branchRows[0].id, branchCode: branchRows[0].branch_code } });
       return rows[0];
     });
     return NextResponse.json({ staff: created }, { status: 201 });
@@ -87,7 +92,8 @@ export async function PATCH(request: NextRequest) {
     const userId = typeof body.userId === "string" ? body.userId : "";
     const active = typeof body.active === "boolean" ? body.active : undefined;
     const requestedRole = typeof body.role === "string" ? body.role : undefined;
-    if (!userId || (active === undefined && requestedRole === undefined)) {
+    const requestedBranchId = typeof body.branchId === "string" ? body.branchId : undefined;
+    if (!userId || (active === undefined && requestedRole === undefined && requestedBranchId === undefined)) {
       return NextResponse.json({ error: "Provide a staff userId and an active or role change." }, { status: 400 });
     }
     if (userId === session!.userId && active === false) {
@@ -102,7 +108,7 @@ export async function PATCH(request: NextRequest) {
 
     const result = await db().begin(async tx => {
       const targetRows = await tx.unsafe(
-        "SELECT id, role, active, phone FROM users WHERE id=$1 AND tenant_id=$2 FOR UPDATE",
+        "SELECT id, role, active, phone, branch_id FROM users WHERE id=$1 AND tenant_id=$2 FOR UPDATE",
         [userId, session!.tenantId]
       );
       const target = targetRows[0];
@@ -112,9 +118,15 @@ export async function PATCH(request: NextRequest) {
       const nextRole = requestedRole ?? String(target.role);
       if (nextRole === "admin" && !target.phone) return { kind: "phone_required" as const };
       const nextActive = active ?? (target.active === true);
+      let nextBranchId = target.branch_id ? String(target.branch_id) : null;
+      if (requestedBranchId !== undefined) {
+        const branchRows = await tx.unsafe("SELECT id FROM branches WHERE id=$1 AND tenant_id=$2 AND active=true", [requestedBranchId, session!.tenantId]);
+        if (!branchRows[0]) return { kind: "branch_missing" as const };
+        nextBranchId = String(branchRows[0].id);
+      }
       await tx.unsafe(
-        "UPDATE users SET role=$1, active=$2, disabled_at=CASE WHEN $2 THEN NULL ELSE now() END WHERE id=$3 AND tenant_id=$4",
-        [nextRole, nextActive, userId, session!.tenantId]
+        "UPDATE users SET role=$1, active=$2, branch_id=$3, disabled_at=CASE WHEN $2 THEN NULL ELSE now() END WHERE id=$4 AND tenant_id=$5",
+        [nextRole, nextActive, nextBranchId, userId, session!.tenantId]
       );
       if (!nextActive || nextRole !== String(target.role)) {
         await tx.unsafe(
@@ -126,13 +138,14 @@ export async function PATCH(request: NextRequest) {
         "INSERT INTO auth_security_events (tenant_id,user_id,event_type,outcome,details) VALUES ($1,$2,'staff.updated','success',$3::jsonb)",
         [session!.tenantId, session!.userId, JSON.stringify({ staffUserId: userId, oldRole: String(target.role), newRole: nextRole, active: nextActive })]
       );
-      await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "staff.updated", entityType: "user", entityId: userId, summary: `Updated staff access: ${String(target.role)} → ${nextRole}; active: ${nextActive}`, beforeData: { role: String(target.role), active: target.active === true }, afterData: { role: nextRole, active: nextActive } });
-      return { kind: "updated" as const, role: nextRole, active: nextActive };
+      await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "staff.updated", entityType: "user", entityId: userId, summary: `Updated staff access: ${String(target.role)} → ${nextRole}; active: ${nextActive}`, beforeData: { role: String(target.role), active: target.active === true }, afterData: { role: nextRole, active: nextActive, branchId: nextBranchId } });
+      return { kind: "updated" as const, role: nextRole, active: nextActive, branchId: nextBranchId };
     });
     if (result.kind === "missing") return NextResponse.json({ error: "Staff account not found." }, { status: 404 });
     if (result.kind === "protected") return NextResponse.json({ error: "This account cannot be changed by your role." }, { status: 403 });
     if (result.kind === "phone_required") return NextResponse.json({ error: "Add and verify a mobile number before assigning the Admin role." }, { status: 400 });
-    return NextResponse.json({ success: true, staff: { id: userId, role: result.role, active: result.active } });
+    if (result.kind === "branch_missing") return NextResponse.json({ error: "Selected branch was not found or is inactive." }, { status: 404 });
+    return NextResponse.json({ success: true, staff: { id: userId, role: result.role, active: result.active, branchId: result.branchId } });
   } catch {
     return NextResponse.json({ error: "Could not update staff account." }, { status: 400 });
   }
