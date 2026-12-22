@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession, requireSameOrigin } from "@/lib/http";
 import { writeAudit } from "@/lib/audit";
-import { requireFeature, featurePlanEntitled } from "@/lib/features";
+import { requireFeature, featureEnabled } from "@/lib/features";
 export const runtime = "nodejs";
 const money=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 export async function GET(request:NextRequest){
@@ -53,7 +53,7 @@ export async function POST(request:NextRequest){
   if(!["cash","upi","card","bank","other","split"].includes(paymentMethod))return NextResponse.json({error:"Invalid payment method."},{status:400});
   const paymentBreakdown=Array.isArray(b.paymentBreakdown)?b.paymentBreakdown:[];
   if(paymentMethod==="split"&&(!paymentBreakdown.length||paymentBreakdown.some((x:any)=>!["cash","upi"].includes(String(x.method))||!Number.isFinite(Number(x.amount))||Number(x.amount)<=0)))return NextResponse.json({error:"Enter valid Cash and/or UPI amounts."},{status:400});
-  const traceEnabled = await featurePlanEntitled(session!.tenantId, "trace360");
+  const traceEnabled = await featureEnabled(session!.tenantId, "trace360");
   const result=await db().begin(async tx=>{
    const actor=await tx`SELECT branch_id FROM users WHERE id=${session!.userId} AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE`;
    const branchId=actor[0]?.branch_id;
