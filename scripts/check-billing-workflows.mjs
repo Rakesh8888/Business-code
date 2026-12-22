@@ -106,6 +106,8 @@ const checks = [
   ["header uses device timezone without GPS", headerClock, "Intl.DateTimeFormat().resolvedOptions().timeZone"],
   ["header displays the registered shop town", headerClock, "data.city?.trim() || null"],
   ["header does not request browser geolocation", headerClock, "navigator.geolocation", true],
+  ["main ERP page does not request browser geolocation", home, "navigator.geolocation", true],
+  ["main ERP page does not retain GPS-derived town storage", home, "siva-erp-detected-city", true],
   ["Owner setup requires a shop town", read("src/app/owner-setup/page.tsx"), "Shop town / city"],
   ["Owner setup saves the town in tenant registration", read("src/app/api/auth/password/setup/route.ts"), "UPDATE tenants SET address = ${town}"],
   ["cashier reports are restricted to Owner/Admin", staff, 'roles: ["owner", "admin"]'],
