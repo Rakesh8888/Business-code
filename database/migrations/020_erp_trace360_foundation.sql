@@ -69,6 +69,40 @@ CREATE TABLE IF NOT EXISTS public.branch_inventory (
 CREATE INDEX IF NOT EXISTS branch_inventory_tenant_branch_idx
   ON public.branch_inventory(tenant_id, branch_id, product_id);
 
+CREATE TABLE IF NOT EXISTS public.branch_stock_transfers (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+  source_branch_id uuid NOT NULL,
+  destination_branch_id uuid NOT NULL,
+  transfer_no text NOT NULL,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','received','rejected')),
+  notes text,
+  created_by uuid NOT NULL,
+  received_by uuid,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  completed_at timestamptz,
+  UNIQUE (tenant_id,transfer_no),
+  UNIQUE (id,tenant_id),
+  CHECK (source_branch_id <> destination_branch_id),
+  FOREIGN KEY (source_branch_id,tenant_id) REFERENCES public.branches(id,tenant_id),
+  FOREIGN KEY (destination_branch_id,tenant_id) REFERENCES public.branches(id,tenant_id),
+  FOREIGN KEY (created_by,tenant_id) REFERENCES public.users(id,tenant_id),
+  FOREIGN KEY (received_by,tenant_id) REFERENCES public.users(id,tenant_id)
+);
+CREATE TABLE IF NOT EXISTS public.branch_stock_transfer_items (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+  transfer_id uuid NOT NULL,
+  product_id uuid NOT NULL,
+  product_name text NOT NULL,
+  quantity numeric(14,3) NOT NULL CHECK (quantity > 0),
+  FOREIGN KEY (transfer_id,tenant_id) REFERENCES public.branch_stock_transfers(id,tenant_id) ON DELETE CASCADE,
+  FOREIGN KEY (product_id,tenant_id) REFERENCES public.products(id,tenant_id)
+);
+CREATE INDEX IF NOT EXISTS branch_stock_transfers_tenant_status_idx
+  ON public.branch_stock_transfers(tenant_id,status,created_at DESC);
+
+
 -- Registered POS terminals make the bill's checkout device traceable.
 CREATE TABLE IF NOT EXISTS public.pos_terminals (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
