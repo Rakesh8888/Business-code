@@ -128,6 +128,7 @@ WITH numbered AS (
 )
 UPDATE public.users u SET employee_code=n.code
 FROM numbered n WHERE n.id=u.id AND u.employee_code IS NULL;
+ALTER TABLE public.users ALTER COLUMN employee_code SET NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS users_tenant_employee_code_unique_idx
   ON public.users(tenant_id,employee_code);
 
