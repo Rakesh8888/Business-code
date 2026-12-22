@@ -30,6 +30,13 @@ const paymentReview = read("src/app/api/platform-admin/subscription-payments/rou
 const subscriptionApi = read("src/app/api/platform-admin/subscriptions/route.ts");
 
 const checks = [
+  ["Trace360 branch-specific stock is shown to employees", read("src/app/api/products/route.ts"), "COALESCE(bi.quantity,0) AS stock"],
+  ["Trace360 branch stock transfer is tenant-scoped", read("src/app/api/trace360/transfers/route.ts"), "branch_stock_transfer_items"],
+  ["Trace360 transfer dispatch reserves source stock", read("src/app/api/trace360/transfers/route.ts"), "quantity-\u0024{quantity}"],
+  ["Trace360 transfer receipt or rejection is audited", read("src/app/api/trace360/transfers/route.ts"), "trace360.stock_transfer."],
+  ["Trace360 Pro POS terminals are assigned to employees", read("src/app/api/trace360/terminals/route.ts"), "pos_terminal_id=\u0024{terminalId}"],
+  ["Trace360 local module switch is respected by billing", sales, 'featureEnabled(session!.tenantId, "trace360")'],
+
   ["Trace360 bill trace API is Pro-gated", read("src/app/api/trace360/bills/[lookup]/route.ts"), 'requireFeature(session!.tenantId, "trace360")'],
   ["Trace360 public bill verification excludes customer PII", read("src/app/api/trace360/verify/[token]/route.ts"), "erp_bill_verification"],
   ["Trace360 branch stock is shown per assigned employee", read("src/app/api/products/route.ts"), "LEFT JOIN branch_inventory"],
