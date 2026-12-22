@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const fullName = String(body.fullName || "").trim().slice(0, 120);
     const email = String(body.email || "").trim().toLowerCase();
-    const phone = String(body.phone || "").trim();
+    const phone = String(body.phone || "").trim() || null;
     const password = typeof body.password === "string" ? body.password : "";
     const role = String(body.role || "cashier");
     if (!fullName || !emailPattern.test(email) || email.length > 254 || password.length < 12 || password.length > 128 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
