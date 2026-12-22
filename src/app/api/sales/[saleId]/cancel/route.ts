@@ -18,7 +18,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sa
     if (!reason || reason.length < 4) return NextResponse.json({ error: "Enter a cancellation reason (at least 4 characters)." }, { status: 400 });
 
     const result = await db().begin(async (tx: TransactionSql) => {
-      const rows = await tx`SELECT id, invoice_no, status, grand_total FROM sales WHERE id = ${saleId} AND tenant_id = ${session!.tenantId} FOR UPDATE`;
+      const rows = await tx`SELECT id, invoice_no, status, grand_total, branch_id FROM sales WHERE id = ${saleId} AND tenant_id = ${session!.tenantId} FOR UPDATE`;
       const sale = rows[0];
       if (!sale) throw new Error("Bill not found.");
       if (sale.status === "cancelled") throw new Error("This bill is already cancelled.");
@@ -26,6 +26,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sa
       const items = await tx`SELECT product_id, quantity, product_name FROM sale_items WHERE sale_id = ${saleId} AND tenant_id = ${session!.tenantId} FOR UPDATE`;
       for (const item of items) {
         await tx`UPDATE products SET stock = stock + ${item.quantity}, updated_at = now() WHERE id = ${item.product_id} AND tenant_id = ${session!.tenantId}`;
+        await tx`INSERT INTO branch_inventory(tenant_id,branch_id,product_id,quantity) VALUES(${session!.tenantId},${sale.branch_id},${item.product_id},${item.quantity}) ON CONFLICT(tenant_id,branch_id,product_id) DO UPDATE SET quantity=branch_inventory.quantity+EXCLUDED.quantity,updated_at=now()`;
       }
       const paidRows = await tx`SELECT COALESCE(SUM(amount),0)::numeric(14,2) AS paid FROM sale_payments WHERE sale_id = ${saleId} AND tenant_id = ${session!.tenantId}`;
       const refundRows = await tx`SELECT COALESCE(SUM(amount),0)::numeric(14,2) AS refunded FROM sale_refunds WHERE sale_id = ${saleId} AND tenant_id = ${session!.tenantId}`;
