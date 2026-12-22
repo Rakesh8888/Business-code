@@ -88,3 +88,14 @@ This file is the durable source of truth for requested behavior in this reposito
 - Saved the registered town to the tenant's existing shop address field and display it in the signed-in ERP header.
 - Kept the header clock and its browser/device time-zone behavior; no GPS permission is required.
 - Updated billing workflow regression checks to assert the registration-town behavior and absence of geolocation requests.
+
+
+### 2026-12-22 — Trace360 branch stock, POS and reconciliation expansion
+- Added branch-specific inventory balances. Existing stock is assigned to the default branch; new branches start with zero stock instead of inheriting company-wide stock.
+- Sales, purchases, product stock adjustments and bill cancellations now update the assigned branch inventory and the tenant-wide aggregate together.
+- Added audited stock transfers: source branch dispatch reserves stock; destination branch manager or Owner/Admin receives or rejects; rejection restores source stock.
+- Added registered POS terminal records and employee terminal assignment. Pro-entitled Trace360 billing requires an active assigned terminal; the invoice trigger snapshots terminal, branch and employee provenance.
+- Added company-level discount ceilings. Cashier/Manager discounts above the configured limit require Owner/Admin approval; overrides remain visible to reconciliation.
+- Added branch-level sales, recorded collection, discounts, employee and low-stock summaries, plus high-discount, paid-bill payment-ledger and stock-aggregate mismatch alerts.
+- Added regression assertions for branch stock, transfers, terminal assignment, discount controls and Trace360 API gates.
+- QR image rendering on printed invoices, external UPI settlement verification, and a complete runtime migration/test pass remain to be verified; a payment method recorded as UPI is not proof of bank settlement.
