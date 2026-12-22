@@ -55,6 +55,8 @@ jobs:
         run: npm run check:billing
       - name: TypeScript check
         run: npm run typecheck
+      - name: Build Next.js for Vercel compatibility
+        run: npm run build
       - name: Build Next.js for Cloudflare
         run: npm run cf:build
 
