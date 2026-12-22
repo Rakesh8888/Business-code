@@ -21,6 +21,7 @@ const staffReportsPage = read("src/app/admin/staff-reports/page.tsx");
 const sessionLib = read("src/lib/session.ts");
 const backButtonStyles = read("src/app/globals.css");
 const headerClock = read("src/components/HeaderLocationClock.tsx");
+const registeredTown = read("src/app/api/business/registered-town/route.ts");
 const migration = read("database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql");
 const adminShiftApi = read("src/app/api/admin/cash-shifts/route.ts");
 const entitlements = read("src/lib/features.ts");
@@ -105,6 +106,8 @@ const checks = [
   ["header clock uses the device timezone", headerClock, 'Intl.DateTimeFormat().resolvedOptions().timeZone'],
   ["header uses device timezone without GPS", headerClock, "Intl.DateTimeFormat().resolvedOptions().timeZone"],
   ["header displays the registered shop town", headerClock, "data.city?.trim() || null"],
+  ["registered town API requires an authenticated session", registeredTown, "requireSession()"],
+  ["registered town API reads only the current tenant", registeredTown, "WHERE id = $1 LIMIT 1"],
   ["header does not request browser geolocation", headerClock, "navigator.geolocation", true],
   ["main ERP page does not request browser geolocation", home, "navigator.geolocation", true],
   ["main ERP page does not retain GPS-derived town storage", home, "siva-erp-detected-city", true],
