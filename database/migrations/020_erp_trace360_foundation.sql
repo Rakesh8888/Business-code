@@ -29,7 +29,9 @@ FROM public.tenants t
 WHERE NOT EXISTS (SELECT 1 FROM public.branches b WHERE b.tenant_id = t.id);
 
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS branch_id uuid;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS pos_terminal_id uuid;
 ALTER TABLE public.sales ADD COLUMN IF NOT EXISTS branch_id uuid;
+ALTER TABLE public.sales ADD COLUMN IF NOT EXISTS pos_terminal_id uuid;
 ALTER TABLE public.sales ADD COLUMN IF NOT EXISTS pos_terminal_code text;
 ALTER TABLE public.sales ADD COLUMN IF NOT EXISTS bill_tracking_id text;
 ALTER TABLE public.sales ADD COLUMN IF NOT EXISTS bill_verification_token uuid DEFAULT gen_random_uuid();
@@ -67,6 +69,33 @@ CREATE TABLE IF NOT EXISTS public.branch_inventory (
 CREATE INDEX IF NOT EXISTS branch_inventory_tenant_branch_idx
   ON public.branch_inventory(tenant_id, branch_id, product_id);
 
+-- Registered POS terminals make the bill's checkout device traceable.
+CREATE TABLE IF NOT EXISTS public.pos_terminals (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+  branch_id uuid NOT NULL,
+  terminal_code text NOT NULL,
+  label text NOT NULL,
+  active boolean NOT NULL DEFAULT true,
+  created_by uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, branch_id, terminal_code),
+  UNIQUE (id, tenant_id, branch_id),
+  FOREIGN KEY (branch_id, tenant_id) REFERENCES public.branches(id, tenant_id),
+  FOREIGN KEY (created_by, tenant_id) REFERENCES public.users(id, tenant_id)
+);
+CREATE INDEX IF NOT EXISTS pos_terminals_tenant_branch_idx
+  ON public.pos_terminals(tenant_id, branch_id, active);
+ALTER TABLE public.users
+  ADD CONSTRAINT users_pos_terminal_branch_fk
+  FOREIGN KEY (pos_terminal_id, tenant_id, branch_id)
+  REFERENCES public.pos_terminals(id, tenant_id, branch_id);
+ALTER TABLE public.sales
+  ADD CONSTRAINT sales_pos_terminal_branch_fk
+  FOREIGN KEY (pos_terminal_id, tenant_id, branch_id)
+  REFERENCES public.pos_terminals(id, tenant_id, branch_id);
+
+
 -- Existing stock belongs to the existing default branch; new branches start at zero.
 INSERT INTO public.branch_inventory(tenant_id,branch_id,product_id,quantity)
 SELECT p.tenant_id,b.id,p.id,p.stock
@@ -100,9 +129,12 @@ CREATE OR REPLACE FUNCTION public.erp_set_sale_provenance()
 RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   assigned_branch uuid;
+  assigned_terminal uuid;
+  terminal_code_value text;
   branch_code_value text;
+  trace_enabled boolean;
 BEGIN
-  SELECT u.branch_id INTO assigned_branch
+  SELECT u.branch_id,u.pos_terminal_id INTO assigned_branch,assigned_terminal
   FROM public.users u
   WHERE u.id = NEW.created_by AND u.tenant_id = NEW.tenant_id AND u.active = true;
 
@@ -111,7 +143,24 @@ BEGIN
   END IF;
 
   NEW.branch_id := assigned_branch;
-  IF NEW.pos_terminal_code IS NULL OR length(trim(NEW.pos_terminal_code)) = 0 THEN
+  SELECT COALESCE((ts.feature_entitlements->>'trace360')::boolean,false)
+    INTO trace_enabled FROM public.tenant_subscriptions ts
+    WHERE ts.tenant_id=NEW.tenant_id AND ts.status IN ('active','trial')
+      AND (ts.expires_at IS NULL OR ts.expires_at>now()) LIMIT 1;
+  IF trace_enabled AND assigned_terminal IS NULL THEN
+    RAISE EXCEPTION 'Assign an active POS terminal to this employee before billing.';
+  END IF;
+  IF assigned_terminal IS NOT NULL THEN
+    SELECT pt.terminal_code INTO terminal_code_value FROM public.pos_terminals pt
+    WHERE pt.id=assigned_terminal AND pt.tenant_id=NEW.tenant_id
+      AND pt.branch_id=assigned_branch AND pt.active=true;
+    IF terminal_code_value IS NULL THEN
+      RAISE EXCEPTION 'The assigned POS terminal is inactive or belongs to another branch.';
+    END IF;
+    NEW.pos_terminal_id := assigned_terminal;
+    NEW.pos_terminal_code := terminal_code_value;
+  ELSE
+    NEW.pos_terminal_id := NULL;
     NEW.pos_terminal_code := 'POS-DEFAULT';
   END IF;
   IF NEW.bill_verification_token IS NULL THEN
@@ -169,7 +218,7 @@ BEGIN
      OR NEW.created_by IS DISTINCT FROM OLD.created_by
      OR NEW.bill_tracking_id IS DISTINCT FROM OLD.bill_tracking_id
      OR NEW.bill_verification_token IS DISTINCT FROM OLD.bill_verification_token
-     OR NEW.pos_terminal_code IS DISTINCT FROM OLD.pos_terminal_code THEN
+     OR NEW.pos_terminal_code IS DISTINCT FROM OLD.pos_terminal_code\n     OR NEW.pos_terminal_id IS DISTINCT FROM OLD.pos_terminal_id THEN
     RAISE EXCEPTION 'Invoice provenance is immutable.';
   END IF;
   RETURN NEW;
