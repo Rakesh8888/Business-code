@@ -8,6 +8,7 @@ export const OPTIONAL_FEATURES = {
   dues: { label: "Customer Dues & Payments", description: "Outstanding balances and payment collection history." },
   staff: { label: "Staff Management", description: "Create staff accounts and manage staff access." },
   online_orders: { label: "Online Orders", description: "Orders from marketplaces and local delivery apps. Optional for shops that sell online." },
+  trace360: { label: "ERP Trace360 · Multi-Branch Control", description: "Branch and employee invoice provenance, verification, incident tickets and centralized audit monitoring. Pro/Enterprise entitlement required." },
 } as const;
 
 export type OptionalFeatureKey = keyof typeof OPTIONAL_FEATURES;
