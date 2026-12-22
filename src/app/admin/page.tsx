@@ -8,7 +8,7 @@ import HeaderLocationClock from "@/components/HeaderLocationClock";
 
 type User = { role: string } | null;
 type AuditEvent = { id: string; actorName: string | null; actorEmail: string | null; actorRole: string; action: string; entityType: string; summary: string; createdAt: string };
-type Report = { from: string; to: string; sales: { bills: number; sales: number; tax: number; discounts: number }; topProducts: Array<{ product_name: string; quantity: number; amount: number }>; lowStock: Array<{ id: string; name: string; sku: string; stock: number; reorder_level: number }>; expenses: { total: number } };
+type Report = { from: string; to: string; sales: { bills: number; sales: number; tax: number; discounts: number }; cancellations: { cancelled_bills: number; cancelled_bill_value: number; cancelling_users: number }; refunds: { refund_transactions: number; refunded_total: number; bills_refunded: number; refund_actors: number; first_refund_at: string | null; last_refund_at: string | null }; refundReasons: Array<{ reason: string; transactions: number; total: number }>; topProducts: Array<{ product_name: string; quantity: number; amount: number }>; lowStock: Array<{ id: string; name: string; sku: string; stock: number; reorder_level: number }>; expenses: { total: number } };
 type Feature = { key: string; label: string; enabled: boolean };
 type Staff = { id: string; role: string; active: boolean };
 type ActiveSession = { userName: string | null; userEmail: string | null; role: string; userAgent: string | null; createdAt: string; lastSeenAt: string; expiresAt: string };
@@ -123,7 +123,15 @@ export default function AdminDashboard() {
       <article className="card"><div className="muted">Sales less expenses</div><div className="metric">{money(totalSales - totalExpenses)}</div><div className="muted small">Not net profit: purchases, cost of goods and other costs are excluded.</div></article>
       <article className="card"><div className="muted">Tax collected on sales</div><div className="metric">{money(report.sales?.tax)}</div></article>
       <article className="card"><div className="muted">Discounts</div><div className="metric">{money(report.sales?.discounts)}</div></article>
+      <article className="card"><div className="muted">Cancelled bills</div><div className="metric">{Number(report.cancellations?.cancelled_bills || 0)}</div><div className="muted small">Bill value: {money(report.cancellations?.cancelled_bill_value)}</div></article>
+      <article className="card"><div className="muted">Refunds recorded</div><div className="metric">{money(report.refunds?.refunded_total)}</div><div className="muted small">{Number(report.refunds?.refund_transactions || 0)} refund transactions · {Number(report.refunds?.bills_refunded || 0)} bills</div></article>
     </section>}
+
+    <section className="card">
+      <h2>Refund reasons</h2>
+      {!report?.refundReasons?.length ? <p className="muted">No refunds recorded in this date range.</p> : <div className="table-wrap"><table className="table"><thead><tr><th>Reason</th><th>Transactions</th><th>Refund total</th></tr></thead><tbody>{report.refundReasons.map((item,index)=><tr key={item.reason+index}><td>{item.reason}</td><td>{item.transactions}</td><td>{money(item.total)}</td></tr>)}</tbody></table></div>}
+      <p className="muted small">Cancellation and refund totals are separate. A cancelled bill is not counted as a refund until an actual payout is recorded.</p>
+    </section>
 
     <section className="work-grid">
       <article className="card">
