@@ -99,3 +99,8 @@ This file is the durable source of truth for requested behavior in this reposito
 - Added branch-level sales, recorded collection, discounts, employee and low-stock summaries, plus high-discount, paid-bill payment-ledger and stock-aggregate mismatch alerts.
 - Added regression assertions for branch stock, transfers, terminal assignment, discount controls and Trace360 API gates.
 - QR image rendering on printed invoices, external UPI settlement verification, and a complete runtime migration/test pass remain to be verified; a payment method recorded as UPI is not proof of bank settlement.
+
+
+### 2026-12-22 — Stable employee IDs in Trace360
+- Added immutable, tenant-unique human-readable employee codes (EMP-0001, EMP-0002, …), including backfill for existing users.
+- Bill trace and staff assignment screens show the employee code rather than relying on an opaque user UUID.
