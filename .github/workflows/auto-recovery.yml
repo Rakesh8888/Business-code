@@ -107,6 +107,12 @@ jobs:
           done
           ollama pull qwen2.5-coder:3b
 
+      - name: Set up Python for Aider
+        if: steps.current.outputs.is_current == 'true' && steps.retry.outputs.passed != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
       - name: Install Aider
         if: steps.current.outputs.is_current == 'true' && steps.retry.outputs.passed != 'true'
         run: |
