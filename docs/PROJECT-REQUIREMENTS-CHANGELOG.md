@@ -126,3 +126,8 @@ This file is the durable source of truth for requested behavior in this reposito
 - Cashier/Manager accounts continue to use email + password; optional empty mobile values are stored as SQL NULL to avoid collisions in the tenant-unique phone index.
 - Added migration 021 and regression checks for the new routes and schema. Migration 021 was applied only to the isolated Neon test branch; Production was not changed.
 - Build, CI and Test Worker deployment verification are pending. No production Worker or production database was modified.
+
+### 2026-12-22 — Admin Dashboard navigation and test-coverage clarity
+- Added a direct Admin Dashboard link to Bill History & Refunds so authorized users can reach cancellation and refund records without returning to the ERP home screen.
+- Clarified that cashier login/logout counts and cancellation attribution are available in Cashier Reports, and that authenticated end-to-end billing workflows remain unverified until isolated test sessions are available.
+- Test Branch only; no Production, main branch, or database data was changed.
