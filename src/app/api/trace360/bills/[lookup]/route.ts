@@ -18,7 +18,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ lo
       s.discount, s.grand_total, s.payment_method, s.payment_status, s.status,
       s.cancellation_reason, s.created_at, s.cancelled_at,
       b.id AS branch_id, b.branch_code, b.name AS branch_name, b.town AS branch_town,
-      u.id AS employee_id, u.full_name AS employee_name, u.role AS employee_role,
+      u.employee_code AS employee_id, u.id AS employee_user_id, u.full_name AS employee_name, u.role AS employee_role,
       COALESCE(p.paid,0)::numeric(14,2) AS paid_amount,
       COALESCE(r.refunded,0)::numeric(14,2) AS refunded_amount
     FROM sales s
