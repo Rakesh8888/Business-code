@@ -13,6 +13,7 @@ const closeShift = read("src/app/api/cash-shifts/close/route.ts");
 const staff = read("src/app/api/admin/staff-performance/route.ts");
 const payments = read("src/app/api/payments/route.ts");
 const reports = read("src/app/api/reports/summary/route.ts");
+const salesHistory = read("src/app/sales-history/page.tsx");
 const home = read("src/app/page.tsx");
 const adminShifts = read("src/app/api/admin/cash-shifts/route.ts");
 const adminPage = read("src/app/admin/page.tsx");
@@ -73,6 +74,17 @@ const checks = [
   ["refund amount cannot exceed net collected amount", refund, "amount > remaining"],
   ["refunds require a reason", refund, "refund reason (at least 4 characters)"],
   ["refund writes an audit event", refund, 'action: "sale.refund_paid"'],
+  ["sales API exposes cancellation timestamp and actor", sales, "s.cancelled_at,s.cancelled_by"],
+  ["sales API returns individual refund records with actor and timestamp", sales, "refund_history"],
+  ["bill history has a dedicated cancellation history column", salesHistory, "Cancelled history"],
+  ["bill history has a dedicated refund history column", salesHistory, "Refund history"],
+  ["bill history shows refund status and outstanding amount", salesHistory, "Partially refunded"],
+  ["bill history shows refund reason, method, reference and actor", salesHistory, "item.created_by_name"],
+  ["refund API restricts refunds to actual collected balance", refund, "amount > remaining"],
+  ["annual sales report returns cancellation metrics", reports, "cancelled_bill_value"],
+  ["annual sales report returns refund metrics", reports, "refunded_total"],
+  ["annual sales report groups refunds by reason", reports, "GROUP BY r.reason"],
+  ["Admin dashboard displays cancellation and refund totals", read("src/app/admin/page.tsx"), "Refunds recorded"],
   ["cash shift opening requires same-origin requests", shifts, "requireSameOrigin(request)"],
   ["cash shift opening is tenant/user scoped", shifts, "tenant_id=${session!.tenantId} AND user_id=${session!.userId}"],
   ["cash shift opening is audited", shifts, 'action: "cash_shift.opened"'],
