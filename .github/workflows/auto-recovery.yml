@@ -81,6 +81,7 @@ jobs:
             npm run check:routes &&
             npm run check:billing &&
             npm run typecheck &&
+            npm run build &&
             npm run cf:build
           }
           run_checks > recovery-validation.log 2>&1
