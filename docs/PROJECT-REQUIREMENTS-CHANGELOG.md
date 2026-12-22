@@ -147,3 +147,11 @@ This file is the durable source of truth for requested behavior in this reposito
 - Added the authenticated registered-town lookup to the unauthenticated API smoke-test list.
 - Deployment validation now confirms this endpoint returns HTTP 401 without a valid session, in addition to source-level tenant-scoping checks.
 - Test Branch only; no Production, main branch, database records, or customer data was changed.
+
+
+### 2026-12-22 — Local Trace360 QR receipt and printing
+- Added on-device QR generation for the public Trace360 verification URL; the bill verification token is not sent to an external QR image service.
+- A successful sale now shows its invoice number, total, timestamp, tracking ID, branch details, QR code and a direct verification link.
+- Added receipt-only 80mm print styling and regression assertions for local QR generation, encoded verification URL and print action.
+- The public verification endpoint remains limited to bill/branch/payment status data and does not expose customer personal details.
+- Test Branch only. Authenticated sale-to-print runtime verification remains pending until an isolated authenticated test session is available; no Production, main branch, production secrets, or production database was changed.
