@@ -18,7 +18,10 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json", ...(init?.headers || {}) }
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "Request failed.");
+  if (!response.ok) {
+    if (response.status === 401) throw new Error("Your Owner/Admin session is missing or expired. Sign in again, then reopen Staff Management.");
+    throw new Error(data.error || "Request failed.");
+  }
   return data as T;
 }
 
@@ -29,6 +32,7 @@ export default function StaffManagementPage() {
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState("cashier");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [phoneVerified, setPhoneVerified] = useState(false);
@@ -114,7 +118,7 @@ export default function StaffManagementPage() {
             <option value="cashier">Cashier</option><option value="manager">Manager</option><option value="admin">Admin</option>
           </select></label>
           <label>Mobile number (country code)<input className="field" type="tel" placeholder="+919876543210" value={phone} onChange={e => changePhone(e.target.value)} /></label>
-          <label>Password<input className="field" type="password" required minLength={12} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" /></label>
+          <label>Password<div style={{ position: "relative" }}><input className="field" type={showPassword ? "text" : "password"} required minLength={12} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" style={{ paddingRight: "3.25rem" }} /><button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? "Hide password" : "Show password"} title={showPassword ? "Hide password" : "Show password"} style={{ position: "absolute", right: "0.75rem", top: "50%", transform: "translateY(-50%)", border: 0, background: "transparent", color: "var(--muted, #9ca3af)", padding: "0.35rem", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{showPassword ? <><path d="M3 3l18 18" /><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" /><path d="M9.9 5.2A11.4 11.4 0 0 1 12 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.1-2.2 3.1" /><path d="M6.2 6.2C3.9 7.6 2.7 9.6 2.5 12c.5 1.2 2.1 3.7 5.1 5.2A10.5 10.5 0 0 0 12 18c.8 0 1.6-.1 2.3-.3" /></> : <><path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z" /><circle cx="12" cy="12" r="3" /></>}</svg></button></div></label>
         </div>
 
         {role === "admin" && <div className="card">
@@ -130,7 +134,7 @@ export default function StaffManagementPage() {
           {phoneVerified && <p className="success" role="status">Mobile verified for this account creation.</p>}
         </div>}
 
-        {error && <p className="alert" role="alert">{error}</p>}
+        {error && <p className="alert" role="alert">{error}{error.includes("session is missing or expired") && <> <Link href="/login" style={{ textDecoration: "underline", fontWeight: 700 }}>Sign in</Link></>}</p>}
         {message && <p className="success" role="status">{message}</p>}
         <button className="action" type="submit" disabled={busy || (role === "admin" && !phoneVerified)}>{busy ? "Please wait…" : "Create staff account"}</button>
       </form>
