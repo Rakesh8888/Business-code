@@ -16,7 +16,7 @@ export async function GET() {
   if (disabled && !(await featurePlanEntitled(session!.tenantId, "trace360"))) return disabled;
   if (!["owner", "admin"].includes(session!.role)) return NextResponse.json({ error: "Permission denied." }, { status: 403 });
   const rows = await db().unsafe(
-    'SELECT u.id, u.employee_code AS "employeeCode", u.email, u.full_name AS "fullName", u.phone, u.role, u.active, u.branch_id AS "branchId", b.branch_code AS "branchCode", b.name AS "branchName", u.pos_terminal_id AS "posTerminalId", pt.terminal_code AS "terminalCode", u.created_at AS "createdAt" FROM users u LEFT JOIN branches b ON b.id=u.branch_id AND b.tenant_id=u.tenant_id LEFT JOIN pos_terminals pt ON pt.id=u.pos_terminal_id AND pt.tenant_id=u.tenant_id WHERE u.tenant_id=$1 ORDER BY u.created_at DESC LIMIT 200',
+    'SELECT u.id, u.employee_code AS "employeeCode", u.email, u.full_name AS "fullName", u.phone, u.phone_verified_at AS "phoneVerifiedAt", u.role, u.active, u.branch_id AS "branchId", b.branch_code AS "branchCode", b.name AS "branchName", u.pos_terminal_id AS "posTerminalId", pt.terminal_code AS "terminalCode", u.created_at AS "createdAt" FROM users u LEFT JOIN branches b ON b.id=u.branch_id AND b.tenant_id=u.tenant_id LEFT JOIN pos_terminals pt ON pt.id=u.pos_terminal_id AND pt.tenant_id=u.tenant_id WHERE u.tenant_id=$1 ORDER BY u.created_at DESC LIMIT 200',
     [session!.tenantId]
   );
   return NextResponse.json({ staff: rows });
@@ -59,8 +59,16 @@ export async function POST(request: NextRequest) {
         ? await tx.unsafe("SELECT id,branch_code FROM branches WHERE id=$1 AND tenant_id=$2 AND active=true", [requestedBranchId, session!.tenantId])
         : await tx.unsafe("SELECT id,branch_code FROM branches WHERE tenant_id=$1 AND branch_code='BR-001' AND active=true LIMIT 1", [session!.tenantId]);
       if (!branchRows[0]) throw new Error("Choose an active branch for this employee.");
+      if (role === "admin") {
+        const verification = await tx.unsafe(
+          "SELECT id FROM staff_phone_verifications WHERE tenant_id=$1 AND created_by=$2 AND phone=$3 AND verified_at IS NOT NULL AND consumed_at IS NULL AND expires_at>now() AND (locked_until IS NULL OR locked_until<=now()) FOR UPDATE",
+          [session!.tenantId, session!.userId, phone]
+        );
+        if (!verification[0]) throw new Error("STAFF_PHONE_NOT_VERIFIED");
+        await tx.unsafe("UPDATE staff_phone_verifications SET consumed_at=now() WHERE id=$1 AND consumed_at IS NULL", [verification[0].id]);
+      }
       const rows = await tx.unsafe(
-        'INSERT INTO users(tenant_id, branch_id, email, full_name, phone, password_hash, password_changed_at, role, active) VALUES($1,$2,$3,$4,$5,$6,now(),$7,true) RETURNING id, email, full_name AS "fullName", phone, role, active, branch_id AS "branchId", created_at AS "createdAt"',
+        'INSERT INTO users(tenant_id, branch_id, email, full_name, phone, phone_verified_at, password_hash, password_changed_at, role, active) VALUES($1,$2,$3,$4,$5,CASE WHEN $7=\'admin\' THEN now() ELSE NULL END,$6,now(),$7,true) RETURNING id, email, full_name AS "fullName", phone, phone_verified_at AS "phoneVerifiedAt", role, active, branch_id AS "branchId", created_at AS "createdAt"',
         [session!.tenantId, branchRows[0].id, email, fullName, phone, passwordHash, role]
       );
       await tx.unsafe(
@@ -108,7 +116,7 @@ export async function PATCH(request: NextRequest) {
 
     const result = await db().begin(async tx => {
       const targetRows = await tx.unsafe(
-        "SELECT id, role, active, phone, branch_id FROM users WHERE id=$1 AND tenant_id=$2 FOR UPDATE",
+        "SELECT id, role, active, phone, phone_verified_at, branch_id FROM users WHERE id=$1 AND tenant_id=$2 FOR UPDATE",
         [userId, session!.tenantId]
       );
       const target = targetRows[0];
@@ -116,7 +124,7 @@ export async function PATCH(request: NextRequest) {
       if (String(target.role) === "owner") return { kind: "protected" as const };
       if (session!.role === "admin" && String(target.role) === "admin") return { kind: "protected" as const };
       const nextRole = requestedRole ?? String(target.role);
-      if (nextRole === "admin" && !target.phone) return { kind: "phone_required" as const };
+      if (nextRole === "admin" && !target.phone) return { kind: "phone_required" as const };\n      if (nextRole === "admin" && !target.phone_verified_at) return { kind: "phone_unverified" as const };
       const nextActive = active ?? (target.active === true);
       let nextBranchId = target.branch_id ? String(target.branch_id) : null;
       if (requestedBranchId !== undefined) {
@@ -143,7 +151,7 @@ export async function PATCH(request: NextRequest) {
     });
     if (result.kind === "missing") return NextResponse.json({ error: "Staff account not found." }, { status: 404 });
     if (result.kind === "protected") return NextResponse.json({ error: "This account cannot be changed by your role." }, { status: 403 });
-    if (result.kind === "phone_required") return NextResponse.json({ error: "Add and verify a mobile number before assigning the Admin role." }, { status: 400 });
+    if (result.kind === "phone_required") return NextResponse.json({ error: "Add and verify a mobile number before assigning the Admin role." }, { status: 400 });\n    if (result.kind === "phone_unverified") return NextResponse.json({ error: "Verify this staff member’s mobile number by SMS before assigning the Admin role." }, { status: 400 });
     if (result.kind === "branch_missing") return NextResponse.json({ error: "Selected branch was not found or is inactive." }, { status: 404 });
     return NextResponse.json({ success: true, staff: { id: userId, role: result.role, active: result.active, branchId: result.branchId } });
   } catch {
