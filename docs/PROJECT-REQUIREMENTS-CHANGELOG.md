@@ -111,3 +111,10 @@ This file is the durable source of truth for requested behavior in this reposito
 - Admin reports now return cancellation totals, refund totals, refund transaction counts and refund-reason breakdowns for the selected date range; the dashboard displays these separately.
 - Added billing regression assertions for the new history columns, audit fields and report metrics.
 - Refund entries continue to mean an actual payout recorded as paid; UPI/bank/card records do not independently prove settlement by an external provider. Database migration/runtime checks and Test Worker verification are still pending.
+
+### 2026-12-22 — Vercel build failure repair and CI parity
+- Fixed literal escaped newline sequences in the Trace360 Admin page that caused Next.js compilation to fail with “Expected unicode escape”.
+- Added the standard `npm run build` (Vercel/Next.js production build) to Test Branch CI and Test Worker validation, in addition to the Cloudflare build.
+- Added the same Vercel build to the automatic recovery retry and post-repair verification steps, so safe UI/source syntax failures are detected before a repair is committed.
+- Automatic recovery remains restricted to `cloudflare-migration-test`, one attempt per source revision, and protected authentication, payment, database, migration, secret and deployment configuration files remain excluded from AI edits.
+- Vercel deployment verification for the repaired latest commit is pending; no Production deployment or project environment secrets were changed.
