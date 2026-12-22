@@ -34,7 +34,7 @@ Required Test Worker bindings:
 - `NEXT_PUBLIC_TURNSTILE_SITE_KEY`: public Turnstile site key for the Test hostname.
 
 ## Verified code/build/deployment status
-Latest application validation: GitHub Actions run [51049582216](https://github.com/Rakesh8888/Business-code/actions/runs/51049582216), commit `f9d68c806fd2a704083cbc3343766cd14ff536be` (success).
+Latest full Test Worker pipeline: GitHub Actions run [51055675007](https://github.com/Rakesh8888/Business-code/actions/runs/51055675007), commit `a4aabbec7e1113825a1edeafe76cff113372f1c4` (success). Application source remains unchanged since `f9d68c806fd2a704083cbc3343766cd14ff536be`; the later pipeline commit contained documentation changes only. The updated authenticated E2E script's JavaScript syntax was separately verified by [test-harness run 51056188667](https://github.com/Rakesh8888/Business-code/actions/runs/51056188667).
 
 Passed:
 1. Production dependency audit.
@@ -65,7 +65,7 @@ Add secrets only in GitHub Settings → Environments → `test`:
 
 Use dedicated Test Worker sessions only. Never send cookie values in chat. If only Owner and Cashier sessions are configured, billing E2E can run while the four-role matrix remains skipped.
 
-The authenticated E2E test uses the isolated fixture SKU `TEST-E2E-001`; it must not use real customer or production data. It opens and closes its own test shift, creates and cancels a test bill, checks refund validation and stock restoration, verifies audit/report records, and may add a ledger-only UPI refund. A ledger entry is not external UPI settlement proof.
+The authenticated E2E test uses the isolated fixture SKU `TEST-E2E-001`; it must not use real customer or production data. It confirms the supplied session is a Cashier and that a successful login is already present in the audit report, opens and closes its own test shift, creates and cancels a test bill, checks refund validation and stock restoration, records a ledger-only UPI refund, explicitly logs out the test cashier, and verifies that the Admin report's logout count increases. A ledger entry is not external UPI settlement proof.
 
 ## External actions and backup/restore limitations
 These are intentionally not marked complete:
