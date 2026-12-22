@@ -81,6 +81,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ staff: created }, { status: 201 });
   } catch (error) {
     const message = String(error);
+    if (message.includes("STAFF_PHONE_NOT_VERIFIED")) return NextResponse.json({ error: "Verify the mobile number by SMS before creating an Admin account." }, { status: 400 });
     return NextResponse.json({ error: message.includes("unique") ? "This email address or mobile number is already registered." : "Could not create staff account." }, { status: 400 });
   }
 }
@@ -124,7 +125,8 @@ export async function PATCH(request: NextRequest) {
       if (String(target.role) === "owner") return { kind: "protected" as const };
       if (session!.role === "admin" && String(target.role) === "admin") return { kind: "protected" as const };
       const nextRole = requestedRole ?? String(target.role);
-      if (nextRole === "admin" && !target.phone) return { kind: "phone_required" as const };\n      if (nextRole === "admin" && !target.phone_verified_at) return { kind: "phone_unverified" as const };
+      if (nextRole === "admin" && !target.phone) return { kind: "phone_required" as const };
+      if (nextRole === "admin" && !target.phone_verified_at) return { kind: "phone_unverified" as const };
       const nextActive = active ?? (target.active === true);
       let nextBranchId = target.branch_id ? String(target.branch_id) : null;
       if (requestedBranchId !== undefined) {
@@ -151,7 +153,8 @@ export async function PATCH(request: NextRequest) {
     });
     if (result.kind === "missing") return NextResponse.json({ error: "Staff account not found." }, { status: 404 });
     if (result.kind === "protected") return NextResponse.json({ error: "This account cannot be changed by your role." }, { status: 403 });
-    if (result.kind === "phone_required") return NextResponse.json({ error: "Add and verify a mobile number before assigning the Admin role." }, { status: 400 });\n    if (result.kind === "phone_unverified") return NextResponse.json({ error: "Verify this staff member’s mobile number by SMS before assigning the Admin role." }, { status: 400 });
+    if (result.kind === "phone_required") return NextResponse.json({ error: "Add and verify a mobile number before assigning the Admin role." }, { status: 400 });
+    if (result.kind === "phone_unverified") return NextResponse.json({ error: "Verify this staff member’s mobile number by SMS before assigning the Admin role." }, { status: 400 });
     if (result.kind === "branch_missing") return NextResponse.json({ error: "Selected branch was not found or is inactive." }, { status: 404 });
     return NextResponse.json({ success: true, staff: { id: userId, role: result.role, active: result.active, branchId: result.branchId } });
   } catch {
