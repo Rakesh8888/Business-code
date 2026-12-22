@@ -5,6 +5,8 @@ import Link from "next/link";
 import BackButton from "@/components/BackButton";
 import { ThemeToggle } from "@/components/ThemeProvider";
 
+type BranchSummary = { branch_code:string; name:string; town:string; employee_count:number; bills:number; sales_total:string|number; recorded_collections:string|number; discounts:string|number; low_stock_items:number };
+type Alert = { alert_type:string; invoice_no:string|null; bill_tracking_id:string|null; branch_code:string; branch_name:string; employee_id:string|null; employee_name:string|null; detail:string; amount:string|number };
 type Branch = { id:string; branch_code:string; name:string; town:string; active:boolean; employee_count:number };
 type Staff = { id:string; fullName:string; role:string; active:boolean; branchId:string; branchCode?:string };
 type Ticket = { id:string; ticket_no:string; category:string; priority:string; status:string; title:string; branch_code:string; branch_name:string; branch_town:string; created_at:string };
@@ -13,12 +15,12 @@ async function api<T>(url:string,init?:RequestInit):Promise<T>{const r=await fet
 const money=(v:unknown)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(v)||0);
 
 export default function Trace360Page(){
- const [branches,setBranches]=useState<Branch[]>([]),[tickets,setTickets]=useState<Ticket[]>([]),[staff,setStaff]=useState<Staff[]>([]);
+ const [branches,setBranches]=useState<Branch[]>([]),[tickets,setTickets]=useState<Ticket[]>([]),[staff,setStaff]=useState<Staff[]>([]),[branchSummary,setBranchSummary]=useState<BranchSummary[]>([]),[alerts,setAlerts]=useState<Alert[]>([]);
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [name,setName]=useState(""),[town,setTown]=useState("");
  const [title,setTitle]=useState(""),[description,setDescription]=useState(""),[category,setCategory]=useState("billing_mismatch"),[priority,setPriority]=useState("normal");
  const [lookup,setLookup]=useState(""),[bill,setBill]=useState<Bill|null>(null),[busy,setBusy]=useState("");
- const refresh=useCallback(async()=>{setLoading(true);setError("");try{const [b,t,s]=await Promise.all([api<{branches:Branch[]}>("/api/branches"),api<{tickets:Ticket[]}>("/api/trace360/tickets"),api<{staff:Staff[]}>("/api/staff")]);setBranches(b.branches);setTickets(t.tickets);setStaff(s.staff);}catch(e){setError(e instanceof Error?e.message:"Could not load Trace360.");}finally{setLoading(false);}},[]);
+ const refresh=useCallback(async()=>{setLoading(true);setError("");try{const [b,t,s,o]=await Promise.all([api<{branches:Branch[]}>("/api/branches"),api<{tickets:Ticket[]}>("/api/trace360/tickets"),api<{staff:Staff[]}>("/api/staff"),api<{branches:BranchSummary[];alerts:Alert[]}>("/api/trace360/overview")]);setBranches(b.branches);setTickets(t.tickets);setStaff(s.staff);setBranchSummary(o.branches);setAlerts(o.alerts);}catch(e){setError(e instanceof Error?e.message:"Could not load Trace360.");}finally{setLoading(false);}},[]);
  useEffect(()=>{void refresh();},[refresh]);
  async function assignStaff(userId:string,branchId:string){setBusy("assign-"+userId);setError("");setNotice("");try{await api("/api/staff",{method:"PATCH",body:JSON.stringify({userId,branchId})});setNotice("Employee branch assignment updated.");await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not assign employee.");}finally{setBusy("");}}\n async function createBranch(e:FormEvent){e.preventDefault();setBusy("branch");setError("");setNotice("");try{await api("/api/branches",{method:"POST",body:JSON.stringify({name,town})});setName("");setTown("");setNotice("Branch created. Assign employees to this branch before they start billing.");await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not create branch.");}finally{setBusy("");}}
  async function createTicket(e:FormEvent){e.preventDefault();setBusy("ticket");setError("");setNotice("");try{const r=await api<{ticket:{ticket_no:string}}>("/api/trace360/tickets",{method:"POST",body:JSON.stringify({title,description,category,priority})});setTitle("");setDescription("");setNotice("Ticket created: "+r.ticket.ticket_no);await refresh();}catch(e){setError(e instanceof Error?e.message:"Could not create ticket.");}finally{setBusy("");}}
