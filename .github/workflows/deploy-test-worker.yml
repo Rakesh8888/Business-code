@@ -49,6 +49,9 @@ jobs:
       - name: TypeScript check
         run: npm run typecheck
 
+      - name: Validate authenticated billing E2E script syntax
+        run: node --check scripts/smoke-billing-e2e.mjs
+
       - name: Verify standard Next.js production build (Vercel)
         run: npm run build
 
@@ -86,6 +89,7 @@ jobs:
 
       - name: Run authenticated cashier billing E2E when test sessions are configured
         env:
+          TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
           TEST_OWNER_COOKIE: ${{ secrets.TEST_OWNER_COOKIE }}
           TEST_CASHIER_COOKIE: ${{ secrets.TEST_CASHIER_COOKIE }}
         run: |

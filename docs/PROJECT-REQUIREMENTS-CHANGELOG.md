@@ -180,3 +180,7 @@ This file is the durable source of truth for requested behavior in this reposito
 - The UPI refund is explicitly a ledger-only test and does not claim external settlement.
 - The script refuses to reuse a pre-existing open cashier shift and attempts to close its own test shift if interrupted.
 - If isolated Owner/Cashier cookies are absent, the workflow reports the E2E test as skipped; it never prints cookie values.
+
+### 2026-12-22 — Harden E2E workflow invocation
+- Set the dedicated Test Worker URL explicitly for the authenticated billing E2E step.
+- Always parse-check the E2E Node.js script during validation, even when test session secrets are not configured.
