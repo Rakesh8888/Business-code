@@ -160,3 +160,9 @@ This file is the durable source of truth for requested behavior in this reposito
 - Removed the standalone Cloudflare build workflow's Test Branch push trigger. The Test Worker deployment workflow already performs the complete dependency audit, schema/security/route/billing checks, TypeScript validation, Next.js build, Cloudflare build, deployment and post-deploy smoke checks.
 - Kept the standalone Cloudflare build workflow for pull requests targeting main and manual runs, so pre-merge validation remains available without running the same full build twice for every Test Branch push.
 - Test Branch only. This is a workflow-efficiency change; it does not alter application behavior, secrets, database data, main, or Production.
+
+### 2026-12-22 — Suppress Vercel Preview deployments for the Cloudflare Test Branch
+- Added a branch-specific Vercel Git deployment rule that disables automatic Vercel deployments for `cloudflare-migration-test` only.
+- Unspecified branches retain Vercel's default deployment behavior, including `main` Production deployments.
+- The Test Branch continues to build and deploy through the dedicated Cloudflare Test Worker GitHub Actions workflow.
+- This avoids a second hosting deployment for a branch whose test target is Cloudflare. Existing Vercel deployments are not deleted or changed.
