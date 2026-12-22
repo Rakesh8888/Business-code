@@ -1,9 +1,6 @@
 name: Cloudflare migration build
 
 on:
-  push:
-    branches:
-      - cloudflare-migration-test
   pull_request:
     branches:
       - main

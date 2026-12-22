@@ -155,3 +155,8 @@ This file is the durable source of truth for requested behavior in this reposito
 - Added receipt-only 80mm print styling and regression assertions for local QR generation, encoded verification URL and print action.
 - The public verification endpoint remains limited to bill/branch/payment status data and does not expose customer personal details.
 - Test Branch only. Authenticated sale-to-print runtime verification remains pending until an isolated authenticated test session is available; no Production, main branch, production secrets, or production database was changed.
+
+### 2026-12-22 — Reduce duplicate Test Branch CI runs
+- Removed the standalone Cloudflare build workflow's Test Branch push trigger. The Test Worker deployment workflow already performs the complete dependency audit, schema/security/route/billing checks, TypeScript validation, Next.js build, Cloudflare build, deployment and post-deploy smoke checks.
+- Kept the standalone Cloudflare build workflow for pull requests targeting main and manual runs, so pre-merge validation remains available without running the same full build twice for every Test Branch push.
+- Test Branch only. This is a workflow-efficiency change; it does not alter application behavior, secrets, database data, main, or Production.
