@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession, requireSameOrigin } from "@/lib/http";
 import { writeAudit } from "@/lib/audit";
-import { requireFeature } from "@/lib/features";
+import { requireFeature, featurePlanEntitled } from "@/lib/features";
 export const runtime = "nodejs";
 const money=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 export async function GET(request:NextRequest){
  const {session,response}=await requireSession();if(response)return response;
  const limit=Math.min(100,Math.max(1,Number(request.nextUrl.searchParams.get("limit")||50)));
- const rows=await db()`SELECT s.id,s.invoice_no,s.bill_tracking_id,s.branch_id,s.pos_terminal_code,s.subtotal,s.tax_total,s.discount,s.grand_total,s.payment_method,s.payment_status,s.status,s.order_channel,s.marketplace,s.marketplace_order_id,s.cancellation_reason,s.created_at, COALESCE(p.paid,0)::numeric(14,2) AS paid_amount, COALESCE(r.refunded,0)::numeric(14,2) AS refunded_amount FROM sales s LEFT JOIN (SELECT sale_id,tenant_id,SUM(amount) AS paid FROM sale_payments GROUP BY sale_id,tenant_id) p ON p.sale_id=s.id AND p.tenant_id=s.tenant_id LEFT JOIN (SELECT sale_id,tenant_id,SUM(amount) AS refunded FROM sale_refunds GROUP BY sale_id,tenant_id) r ON r.sale_id=s.id AND r.tenant_id=s.tenant_id WHERE s.tenant_id=${session!.tenantId} ORDER BY s.created_at DESC LIMIT ${limit}`;
+ const rows=await db()`SELECT s.id,s.invoice_no,s.subtotal,s.tax_total,s.discount,s.grand_total,s.payment_method,s.payment_status,s.status,s.order_channel,s.marketplace,s.marketplace_order_id,s.cancellation_reason,s.created_at, COALESCE(p.paid,0)::numeric(14,2) AS paid_amount, COALESCE(r.refunded,0)::numeric(14,2) AS refunded_amount FROM sales s LEFT JOIN (SELECT sale_id,tenant_id,SUM(amount) AS paid FROM sale_payments GROUP BY sale_id,tenant_id) p ON p.sale_id=s.id AND p.tenant_id=s.tenant_id LEFT JOIN (SELECT sale_id,tenant_id,SUM(amount) AS refunded FROM sale_refunds GROUP BY sale_id,tenant_id) r ON r.sale_id=s.id AND r.tenant_id=s.tenant_id WHERE s.tenant_id=${session!.tenantId} ORDER BY s.created_at DESC LIMIT ${limit}`;
  return NextResponse.json({sales:rows});
 }
 export async function POST(request:NextRequest){
@@ -53,6 +53,7 @@ export async function POST(request:NextRequest){
   if(!["cash","upi","card","bank","other","split"].includes(paymentMethod))return NextResponse.json({error:"Invalid payment method."},{status:400});
   const paymentBreakdown=Array.isArray(b.paymentBreakdown)?b.paymentBreakdown:[];
   if(paymentMethod==="split"&&(!paymentBreakdown.length||paymentBreakdown.some((x:any)=>!["cash","upi"].includes(String(x.method))||!Number.isFinite(Number(x.amount))||Number(x.amount)<=0)))return NextResponse.json({error:"Enter valid Cash and/or UPI amounts."},{status:400});
+  const traceEnabled = await featurePlanEntitled(session!.tenantId, "trace360");
   const result=await db().begin(async tx=>{
    let subtotal=0,taxTotal=0;const prepared=[];
    let resolvedCustomerId=b.customerId?String(b.customerId):null;
@@ -118,7 +119,7 @@ export async function POST(request:NextRequest){
     await tx`INSERT INTO sale_items(tenant_id,sale_id,product_id,product_name,quantity,unit_price,tax_rate,tax_amount,line_total) VALUES(${session!.tenantId},${sale.id},${item.id},${item.name},${item.qty},${item.price},${item.rate},${item.tax},${item.total})`;
    }
    await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "sale.created", entityType: "sale", entityId: String(sale.id), summary: `Created invoice ${sale.invoice_no} for ₹${grand.toFixed(2)}`, afterData: { invoiceNo: sale.invoice_no, items: prepared, subtotal, taxTotal, discount, grandTotal: grand, paidAmount, balanceDue: money(grand-paidAmount), paymentMethod, paymentBreakdown:paymentMethod==="split"?normalizedBreakdown:[{method:paymentMethod,amount:paidAmount}], paymentStatus, orderChannel, marketplace, marketplaceOrderId } });
-   return {sale,items:prepared,subtotal,taxTotal,discount,grandTotal:grand,paidAmount,balanceDue:money(grand-paidAmount),trace:{trackingId:sale.bill_tracking_id,branchId:sale.branch_id,terminalCode:sale.pos_terminal_code,verificationToken:sale.bill_verification_token}};
+   return {sale:{id:sale.id,invoice_no:sale.invoice_no,grand_total:sale.grand_total,created_at:sale.created_at},items:prepared,subtotal,taxTotal,discount,grandTotal:grand,paidAmount,balanceDue:money(grand-paidAmount),...(traceEnabled?{trace:{trackingId:sale.bill_tracking_id,branchId:sale.branch_id,terminalCode:sale.pos_terminal_code,verificationToken:sale.bill_verification_token}}:{})};
   });
   return NextResponse.json(result,{status:201});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Could not complete sale."},{status:400});}
