@@ -16,7 +16,7 @@ export async function GET() {
   if (disabled && !(await featurePlanEntitled(session!.tenantId, "trace360"))) return disabled;
   if (!["owner", "admin"].includes(session!.role)) return NextResponse.json({ error: "Permission denied." }, { status: 403 });
   const rows = await db().unsafe(
-    'SELECT u.id, u.email, u.full_name AS "fullName", u.phone, u.role, u.active, u.branch_id AS "branchId", b.branch_code AS "branchCode", b.name AS "branchName", u.created_at AS "createdAt" FROM users u LEFT JOIN branches b ON b.id=u.branch_id AND b.tenant_id=u.tenant_id WHERE u.tenant_id=$1 ORDER BY u.created_at DESC LIMIT 200',
+    'SELECT u.id, u.email, u.full_name AS "fullName", u.phone, u.role, u.active, u.branch_id AS "branchId", b.branch_code AS "branchCode", b.name AS "branchName", u.pos_terminal_id AS "posTerminalId", pt.terminal_code AS "terminalCode", u.created_at AS "createdAt" FROM users u LEFT JOIN branches b ON b.id=u.branch_id AND b.tenant_id=u.tenant_id LEFT JOIN pos_terminals pt ON pt.id=u.pos_terminal_id AND pt.tenant_id=u.tenant_id WHERE u.tenant_id=$1 ORDER BY u.created_at DESC LIMIT 200',
     [session!.tenantId]
   );
   return NextResponse.json({ staff: rows });
@@ -125,7 +125,7 @@ export async function PATCH(request: NextRequest) {
         nextBranchId = String(branchRows[0].id);
       }
       await tx.unsafe(
-        "UPDATE users SET role=$1, active=$2, branch_id=$3, disabled_at=CASE WHEN $2 THEN NULL ELSE now() END WHERE id=$4 AND tenant_id=$5",
+        "UPDATE users SET role=$1, active=$2, branch_id=$3, pos_terminal_id=CASE WHEN branch_id IS DISTINCT FROM $3 THEN NULL ELSE pos_terminal_id END, disabled_at=CASE WHEN $2 THEN NULL ELSE now() END WHERE id=$4 AND tenant_id=$5",
         [nextRole, nextActive, nextBranchId, userId, session!.tenantId]
       );
       if (!nextActive || nextRole !== String(target.role)) {
