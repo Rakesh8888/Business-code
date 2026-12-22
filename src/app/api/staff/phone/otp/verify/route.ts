@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const phone = String(body.phone ?? "").trim();
     const code = String(body.code ?? "").trim();
-    if (!/^\\+[1-9]\\d{7,14}$/.test(phone) || !/^\\d{6}$/.test(code)) {
+    if (!/^\+[1-9]\d{7,14}$/.test(phone) || !/^\d{6}$/.test(code)) {
       return NextResponse.json({ error: "Enter the mobile number and its 6-digit OTP." }, { status: 400 });
     }
 
