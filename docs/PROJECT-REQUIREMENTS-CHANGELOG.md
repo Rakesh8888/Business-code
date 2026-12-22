@@ -131,3 +131,9 @@ This file is the durable source of truth for requested behavior in this reposito
 - Added a direct Admin Dashboard link to Bill History & Refunds so authorized users can reach cancellation and refund records without returning to the ERP home screen.
 - Clarified that cashier login/logout counts and cancellation attribution are available in Cashier Reports, and that authenticated end-to-end billing workflows remain unverified until isolated test sessions are available.
 - Test Branch only; no Production, main branch, or database data was changed.
+
+### 2026-12-22 — Remove remaining GPS town-detection controls
+- Removed the obsolete Detect town once navigation control and its browser geolocation, reverse-geocoding, local-storage and cookie code from the main ERP page.
+- Kept the registered shop town displayed by the header from the business registration record and retained the device-timezone clock.
+- Added regression checks so browser geolocation and GPS-derived town storage cannot silently return to the main ERP page.
+- Test Branch only; no Production, main branch, database records, or customer data was changed.
