@@ -63,3 +63,38 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Could not create branch." }, { status: 400 });
   }
 }
+
+export async function PATCH(request: NextRequest) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
+  const { session, response } = await requireSession({ roles: ["owner", "admin"] });
+  if (response) return response;
+  const denied = await requireFeature(session!.tenantId, "trace360");
+  if (denied) return denied;
+  try {
+    const body = await request.json();
+    const branchId = String(body.branchId || "");
+    const name = String(body.name || "").trim().replace(/\s+/g," ");
+    const town = String(body.town || "").trim().replace(/\s+/g," ");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(branchId) ||
+        name.length<2 || name.length>100 || town.length<2 || town.length>80 || /[\r\n]/.test(town)) {
+      return NextResponse.json({error:"Enter a valid branch, name and town."},{status:400});
+    }
+    const updated = await db().begin(async tx => {
+      const before = await tx`SELECT id,branch_code,name,town FROM branches WHERE id=${branchId} AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE`;
+      if (!before.length) return null;
+      const rows = await tx`UPDATE branches SET name=${name},town=${town},updated_at=now()
+        WHERE id=${branchId} AND tenant_id=${session!.tenantId}
+        RETURNING id,branch_code,name,town`;
+      if (String(before[0].branch_code)==="BR-001") {
+        await tx`UPDATE tenants SET name=${name},address=${town} WHERE id=${session!.tenantId}`;
+      }
+      await writeAudit(tx,{tenantId:session!.tenantId,actorUserId:session!.userId,actorRole:session!.role,action:"branch.updated",entityType:"branch",entityId:branchId,summary:"Updated branch "+String(rows[0].branch_code),beforeData:before[0],afterData:rows[0]});
+      return rows[0];
+    });
+    if (!updated) return NextResponse.json({error:"Branch not found or inactive."},{status:404});
+    return NextResponse.json({success:true,branch:updated},{headers:{"Cache-Control":"no-store"}});
+  } catch (error) {
+    return NextResponse.json({error:error instanceof Error?error.message:"Could not update branch."},{status:400});
+  }
+}
