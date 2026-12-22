@@ -21,6 +21,7 @@ const staffReportsPage = read("src/app/admin/staff-reports/page.tsx");
 const sessionLib = read("src/lib/session.ts");
 const backButtonStyles = read("src/app/globals.css");
 const headerClock = read("src/components/HeaderLocationClock.tsx");
+const traceReceipt = read("src/components/Trace360Receipt.tsx");
 const registeredTown = read("src/app/api/business/registered-town/route.ts");
 const migration = read("database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql");
 const adminShiftApi = read("src/app/api/admin/cash-shifts/route.ts");
@@ -32,6 +33,9 @@ const paymentReview = read("src/app/api/platform-admin/subscription-payments/rou
 const subscriptionApi = read("src/app/api/platform-admin/subscriptions/route.ts");
 
 const checks = [
+  ["Trace360 receipt generates QR locally without a third-party QR API", traceReceipt, "QRCode.toDataURL"],
+  ["Trace360 receipt encodes the public verification token in the local URL", traceReceipt, "encodeURIComponent(props.verificationToken)"],
+  ["Trace360 receipt supports printing", traceReceipt, "window.print()"],
   ["Trace360 branch-specific stock is shown to employees", read("src/app/api/products/route.ts"), "COALESCE(bi.quantity,0) AS stock"],
   ["Trace360 bill shows stable employee code", read("src/app/api/sales/route.ts"), "employee[0]?.employee_code"],
   ["Trace360 bill lookup resolves employee code", read("src/app/api/trace360/bills/[lookup]/route.ts"), "u.employee_code AS employee_id"],
