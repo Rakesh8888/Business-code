@@ -71,6 +71,7 @@ export async function PATCH(request: NextRequest) {
       const user = await tx`SELECT id,role,branch_id FROM users WHERE id=${userId} AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE`;
       if (!user.length || user[0].role === "owner") return { kind: "user_missing" as const };
       await tx`UPDATE users SET branch_id=${terminal[0].branch_id},pos_terminal_id=${terminalId} WHERE id=${userId} AND tenant_id=${session!.tenantId}`;
+      await tx`UPDATE auth_sessions SET revoked_at=now(),revoke_reason='branch_terminal_assignment_changed' WHERE tenant_id=${session!.tenantId} AND user_id=${userId} AND revoked_at IS NULL`;
       await writeAudit(tx,{tenantId:session!.tenantId,actorUserId:session!.userId,actorRole:session!.role,action:"trace360.terminal.assigned",entityType:"user",entityId:userId,summary:"Assigned "+String(terminal[0].terminal_code)+" to employee",beforeData:{branchId:user[0].branch_id},afterData:{branchId:terminal[0].branch_id,posTerminalId:terminalId,terminalCode:terminal[0].terminal_code}});
       return { kind: "updated" as const, branchId: terminal[0].branch_id, terminalCode: terminal[0].terminal_code };
     });
