@@ -104,3 +104,10 @@ This file is the durable source of truth for requested behavior in this reposito
 ### 2026-12-22 — Stable employee IDs in Trace360
 - Added immutable, tenant-unique human-readable employee codes (EMP-0001, EMP-0002, …), including backfill for existing users.
 - Bill trace and staff assignment screens show the employee code rather than relying on an opaque user UUID.
+
+### 2026-12-22 — Separate bill cancellation and refund audit history
+- Sales history API now returns cancellation actor/time and individual refund records, including amount, method, reference, reason, status, actor and timestamp.
+- Bill History displays separate Cancellation History and Refund History columns, plus Not Refunded / Partially Refunded / Fully Refunded state and remaining refundable balance.
+- Admin reports now return cancellation totals, refund totals, refund transaction counts and refund-reason breakdowns for the selected date range; the dashboard displays these separately.
+- Added billing regression assertions for the new history columns, audit fields and report metrics.
+- Refund entries continue to mean an actual payout recorded as paid; UPI/bank/card records do not independently prove settlement by an external provider. Database migration/runtime checks and Test Worker verification are still pending.
