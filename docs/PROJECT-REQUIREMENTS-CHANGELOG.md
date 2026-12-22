@@ -137,3 +137,8 @@ This file is the durable source of truth for requested behavior in this reposito
 - Kept the registered shop town displayed by the header from the business registration record and retained the device-timezone clock.
 - Added regression checks so browser geolocation and GPS-derived town storage cannot silently return to the main ERP page.
 - Test Branch only; no Production, main branch, database records, or customer data was changed.
+
+### 2026-12-22 — Restore authenticated registered-town lookup
+- Added the missing GET handler used by the signed-in header clock to read the tenant's registered shop town.
+- The lookup requires a valid session, scopes the query to the session tenant, returns only the town value, and disables caching.
+- Added regression checks for authentication and tenant scoping. Test Branch only; no Production or business data was changed.
