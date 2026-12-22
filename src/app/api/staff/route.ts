@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession, requireSameOrigin } from "@/lib/http";
 import { hashPassword } from "@/lib/password";
-import { requireFeature } from "@/lib/features";
+import { requireFeature, featurePlanEntitled } from "@/lib/features";
 import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
@@ -13,7 +13,7 @@ export async function GET() {
   const { session, response } = await requireSession();
   if (response) return response;
   const disabled = await requireFeature(session!.tenantId, "staff");
-  if (disabled) return disabled;
+  if (disabled && !(await featurePlanEntitled(session!.tenantId, "trace360"))) return disabled;
   if (!["owner", "admin"].includes(session!.role)) return NextResponse.json({ error: "Permission denied." }, { status: 403 });
   const rows = await db().unsafe(
     'SELECT u.id, u.email, u.full_name AS "fullName", u.phone, u.role, u.active, u.branch_id AS "branchId", b.branch_code AS "branchCode", b.name AS "branchName", u.created_at AS "createdAt" FROM users u LEFT JOIN branches b ON b.id=u.branch_id AND b.tenant_id=u.tenant_id WHERE u.tenant_id=$1 ORDER BY u.created_at DESC LIMIT 200',
