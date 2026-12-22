@@ -49,3 +49,35 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Could not register POS terminal." }, { status: 400 });
   }
 }
+
+export async function PATCH(request: NextRequest) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
+  const { session, response } = await requireSession({ roles: ["owner", "admin"] });
+  if (response) return response;
+  const denied = await requireFeature(session!.tenantId, "trace360");
+  if (denied) return denied;
+  try {
+    const body = await request.json();
+    const userId = String(body.userId || "");
+    const terminalId = String(body.terminalId || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId) ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(terminalId)) {
+      return NextResponse.json({ error: "Choose a valid employee and POS terminal." }, { status: 400 });
+    }
+    const updated = await db().begin(async tx => {
+      const terminal = await tx`SELECT id,branch_id,terminal_code FROM pos_terminals WHERE id=${terminalId} AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE`;
+      if (!terminal.length) return { kind: "terminal_missing" as const };
+      const user = await tx`SELECT id,role,branch_id FROM users WHERE id=${userId} AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE`;
+      if (!user.length || user[0].role === "owner") return { kind: "user_missing" as const };
+      await tx`UPDATE users SET branch_id=${terminal[0].branch_id},pos_terminal_id=${terminalId} WHERE id=${userId} AND tenant_id=${session!.tenantId}`;
+      await writeAudit(tx,{tenantId:session!.tenantId,actorUserId:session!.userId,actorRole:session!.role,action:"trace360.terminal.assigned",entityType:"user",entityId:userId,summary:"Assigned "+String(terminal[0].terminal_code)+" to employee",beforeData:{branchId:user[0].branch_id},afterData:{branchId:terminal[0].branch_id,posTerminalId:terminalId,terminalCode:terminal[0].terminal_code}});
+      return { kind: "updated" as const, branchId: terminal[0].branch_id, terminalCode: terminal[0].terminal_code };
+    });
+    if (updated.kind === "terminal_missing") return NextResponse.json({ error: "POS terminal not found or inactive." }, { status: 404 });
+    if (updated.kind === "user_missing") return NextResponse.json({ error: "Employee not found or cannot be assigned." }, { status: 404 });
+    return NextResponse.json({ success: true, assignment: updated }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Could not assign POS terminal." }, { status: 400 });
+  }
+}
