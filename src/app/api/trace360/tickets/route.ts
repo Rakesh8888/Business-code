@@ -71,3 +71,44 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Could not create ticket." }, { status: 400 });
   }
 }
+
+export async function PATCH(request: NextRequest) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
+  const { session, response } = await requireSession({ roles: ["owner", "admin", "manager"] });
+  if (response) return response;
+  const denied = await requireFeature(session!.tenantId, "trace360");
+  if (denied) return denied;
+  try {
+    const body = await request.json();
+    const ticketId = typeof body.ticketId === "string" ? body.ticketId : "";
+    const nextStatus = String(body.status || "");
+    const resolutionNote = typeof body.resolutionNote === "string" ? body.resolutionNote.trim().slice(0, 2000) : "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ticketId) ||
+        !["open", "investigating", "resolved", "dismissed"].includes(nextStatus) ||
+        (nextStatus === "resolved" && resolutionNote.length < 4)) {
+      return NextResponse.json({ error: "Provide a valid ticket, status and resolution note." }, { status: 400 });
+    }
+    const result = await db().begin(async tx => {
+      const rows = await tx`SELECT id,branch_id,status FROM incident_tickets WHERE id=${ticketId} AND tenant_id=${session!.tenantId} FOR UPDATE`;
+      if (!rows.length) return { kind: "missing" as const };
+      if (session!.role === "manager") {
+        const actor = await tx`SELECT branch_id FROM users WHERE id=${session!.userId} AND tenant_id=${session!.tenantId}`;
+        if (!actor[0] || actor[0].branch_id !== rows[0].branch_id) return { kind: "forbidden" as const };
+      }
+      const updated = await tx`UPDATE incident_tickets
+        SET status=${nextStatus}, resolution_note=CASE WHEN ${nextStatus}='resolved' THEN ${resolutionNote} ELSE resolution_note END,
+            resolved_at=CASE WHEN ${nextStatus} IN ('resolved','dismissed') THEN now() ELSE NULL END,
+            updated_at=now()
+        WHERE id=${ticketId} AND tenant_id=${session!.tenantId}
+        RETURNING id,ticket_no,status,resolution_note,updated_at,resolved_at`;
+      await writeAudit(tx,{tenantId:session!.tenantId,actorUserId:session!.userId,actorRole:session!.role,action:"trace360.ticket.updated",entityType:"incident_ticket",entityId:ticketId,summary:"Updated ticket "+String(updated[0].ticket_no)+" to "+nextStatus,beforeData:{status:rows[0].status},afterData:updated[0]});
+      return { kind: "updated" as const, ticket: updated[0] };
+    });
+    if (result.kind === "missing") return NextResponse.json({ error: "Ticket not found." }, { status: 404 });
+    if (result.kind === "forbidden") return NextResponse.json({ error: "This ticket belongs to another branch." }, { status: 403 });
+    return NextResponse.json({ success: true, ticket: result.ticket }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Could not update ticket." }, { status: 400 });
+  }
+}
