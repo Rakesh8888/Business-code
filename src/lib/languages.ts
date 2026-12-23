@@ -74,3 +74,14 @@ const GUIDE_LABELS: Record<string, Record<string,string>> = {
 for (const [code, entries] of Object.entries(GUIDE_LABELS)) {
   CORE_TRANSLATIONS[code] = { ...(CORE_TRANSLATIONS[code] || {}), ...entries };
 }
+
+const LANGUAGE_LABELS: Record<string, string> = {
+  as:"ভাষা", bn:"ভাষা", brx:"राव", doi:"भाशा", en:"Language",
+  gu:"ભાષા", hi:"भाषा", kn:"ಭಾಷೆ", ks:"زبان", kok:"भास",
+  mai:"भाषा", ml:"ഭാഷ", mni:"লোল", mr:"भाषा", ne:"भाषा",
+  or:"ଭାଷା", pa:"ਭਾਸ਼ਾ", sa:"भाषा", sat:"ᱯᱟᱹᱨᱥᱤ",
+  sd:"ٻولي", ta:"மொழி", te:"భాష", ur:"زبان"
+};
+for (const [code, label] of Object.entries(LANGUAGE_LABELS)) {
+  CORE_TRANSLATIONS[code] = { ...(CORE_TRANSLATIONS[code] || {}), Language: label };
+}
