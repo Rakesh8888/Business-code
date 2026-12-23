@@ -23,7 +23,7 @@ function normalizeMobile(value:string):string{const compact=value.replace(/[\s()
 function validMobile(value:string):boolean{return /^\+[1-9]\d{7,14}$/.test(normalizeMobile(value));}
 const money=(n:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n||0);
 async function api<T>(url:string,init?:RequestInit):Promise<T>{const r=await fetch(url,{...init,headers:{"Content-Type":"application/json",...(init?.headers||{})},credentials:"same-origin"});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||"Request failed");return data as T;}
-// Keep deployment smoke-test diagnostics in sync with this application revision.\nexport default function Home(){
+export default function Home(){
  const [language,setLanguage]=useState("te"),[languageQuery,setLanguageQuery]=useState(""),[languageReady,setLanguageReady]=useState(false),[showLanguagePicker,setShowLanguagePicker]=useState(false);
  useEffect(()=>{try{const saved=localStorage.getItem("siva-erp-language");if(saved&&APP_LANGUAGES.some(item=>item.code===saved)){setLanguage(saved);document.documentElement.lang=saved;setShowLanguagePicker(false);}else{setShowLanguagePicker(true);}}catch{setShowLanguagePicker(true);}setLanguageReady(true);},[]);
  function saveLanguage(){try{localStorage.setItem("siva-erp-language",language);}catch{}document.documentElement.lang=language;setShowLanguagePicker(false);setLanguageQuery("");}
