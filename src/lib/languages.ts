@@ -23,6 +23,7 @@ export const APP_LANGUAGES: AppLanguage[] = [
   {code:"sd",name:"Sindhi",native:"سنڌي"},
   {code:"ta",name:"Tamil",native:"தமிழ்"},
   {code:"te",name:"Telugu",native:"తెలుగు"},
+  {code:"tcy",name:"Tulu",native:"ತುಳು (ಕನ್ನಡ ಲಿಪಿ)"},
   {code:"ur",name:"Urdu",native:"اردو"}
 ];
 
