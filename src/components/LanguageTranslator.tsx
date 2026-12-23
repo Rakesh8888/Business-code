@@ -109,7 +109,7 @@ export default function LanguageTranslator() {
   }, [selectedLanguage]);
   return (
     <label className="global-language-switch" aria-label="Change application language">
-      <span>Language</span>
+      <span>{catalogs[selectedLanguage]?.Language || "Language"}</span>
       <select value={selectedLanguage} onChange={event => setSelectedLanguage(event.target.value)}>
         {APP_LANGUAGES.map(item => <option key={item.code} value={item.code}>{item.native} · {item.name}</option>)}
       </select>
