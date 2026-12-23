@@ -21,6 +21,7 @@ const staffReportsPage = read("src/app/admin/staff-reports/page.tsx");
 const sessionLib = read("src/lib/session.ts");
 const backButtonStyles = read("src/app/globals.css");
 const headerClock = read("src/components/HeaderLocationClock.tsx");
+const globalStyles = read("src/app/globals.css");
 const traceReceipt = read("src/components/Trace360Receipt.tsx");
 const registeredTown = read("src/app/api/business/registered-town/route.ts");
 const migration = read("database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql");
@@ -120,6 +121,8 @@ const checks = [
   ["header uses device timezone without GPS", headerClock, "Intl.DateTimeFormat().resolvedOptions().timeZone"],
   ["header displays the registered shop town", headerClock, "data.city?.trim() || null"],
   ["header clock hides timezone abbreviation and identifier", headerClock, "header-timezone", true],
+  ["header accessibility label does not announce a hidden timezone", headerClock, "time zone", true],
+  ["obsolete timezone badge styles are removed", globalStyles, ".header-timezone", true],
   ["registered town API requires an authenticated session", registeredTown, "requireSession()"],
   ["registered town API reads only the current tenant", registeredTown, "WHERE id = $1 LIMIT 1"],
   ["header does not request browser geolocation", headerClock, "navigator.geolocation", true],
