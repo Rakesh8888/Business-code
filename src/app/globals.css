@@ -700,7 +700,6 @@ label,
 :root[data-theme="dark"] .back-button { background:#2563EB; border-color:#60A5FA; color:#FFFFFF; box-shadow:0 2px 7px rgba(37,99,235,.32); }
 :root[data-theme="dark"] .back-button:hover { background:#1D4ED8; border-color:#93C5FD; color:#FFFFFF; }
 .back-button:focus-visible { outline:3px solid var(--focus-ring); outline-offset:3px; }
-.header-timezone { display:inline-flex; align-items:center; padding:2px 7px; border:1px solid var(--border); border-radius:999px; background:var(--surface-2); color:var(--muted); font-size:11px; font-weight:700; line-height:1.5; }
 
 
 /* Cashier/Admin navigation contrast: Back is a distinct action in both themes. */
