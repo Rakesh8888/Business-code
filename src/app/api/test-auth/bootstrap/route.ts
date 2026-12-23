@@ -37,7 +37,10 @@ export async function POST(request: NextRequest) {
     }
 
     const tenantId = getServerEnv("DEFAULT_TENANT_ID");
-    if (!tenantId) return NextResponse.json({ error: "Test tenant is not configured." }, { status: 503 });
+    const testTenantId = getServerEnv("TEST_AUTH_TENANT_ID");
+    if (!tenantId || !testTenantId || testTenantId !== tenantId) {
+      return NextResponse.json({ error: "Dedicated isolated TEST tenant is not configured." }, { status: 503 });
+    }
 
     const users = await db().unsafe(
       `SELECT id, tenant_id, role
