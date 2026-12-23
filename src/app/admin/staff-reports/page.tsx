@@ -20,10 +20,14 @@ type CancellationActivity = {
   cancelledByRole: string | null;
   createdById: string | null; createdByName: string; createdByEmail: string;
 };
+type ProductSale = {
+  staffId: string; staffName: string; staffEmail: string;
+  productName: string; quantity: number | string; salesTotal: number | string; bills: number;
+};
 type Report = {
   from: string; to: string; timezone: string;
   staffSummary: StaffSummary[]; dailyLogins: DailyLogin[];
-  cancellationActivity: CancellationActivity[];
+  productSales: ProductSale[]; cancellationActivity: CancellationActivity[];
 };
 
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
@@ -70,6 +74,7 @@ export default function StaffReportsPage() {
   const summary = report?.staffSummary || [];
   const daily = report?.dailyLogins || [];
   const cancellations = report?.cancellationActivity || [];
+  const productSales = report?.productSales || [];
   const totals = summary.reduce((acc, item) => ({
     logins: acc.logins + Number(item.loginCount || 0),
     bills: acc.bills + Number(item.billsCreated || 0),
@@ -121,6 +126,20 @@ export default function StaffReportsPage() {
           </tr>)}</tbody>
         </table></div>}
       <p className="muted small">Every cashier account is listed, including zero-activity days. Sales exclude cancelled bills. “Their bills cancelled” means bills originally created by that cashier and later cancelled by an authorized user; it does not claim the cashier performed the cancellation. Use Activity History → Bill cancellations to identify who cancelled each bill. Cashiers currently do not have bill-cancellation permission.</p>
+    </section>
+
+    <section className="card">
+      <h2>Products sold by each cashier</h2>
+      <p className="muted small">Item-level sales for completed bills only. Cancelled bills are excluded. Quantities and totals are grouped by cashier and product.</p>
+      {loading ? <p className="muted">Loading…</p> : productSales.length === 0 ? <p className="muted">No completed cashier product sales in this date range.</p> :
+        <div className="table-wrap"><table className="table">
+          <thead><tr><th>Cashier</th><th>Product</th><th>Quantity sold</th><th>Bills</th><th>Sales total</th></tr></thead>
+          <tbody>{productSales.map((item, index) => <tr key={item.staffId + item.productName + index}>
+            <td>{item.staffName}<div className="muted small">{item.staffEmail || "No email"}</div></td>
+            <td>{item.productName}</td><td>{Number(item.quantity).toLocaleString("en-IN")}</td>
+            <td>{item.bills}</td><td>{money(item.salesTotal)}</td>
+          </tr>)}</tbody>
+        </table></div>}
     </section>
 
     <section className="card">
