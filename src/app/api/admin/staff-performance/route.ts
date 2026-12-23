@@ -86,7 +86,6 @@ export async function GET(request: NextRequest) {
        GROUP BY date, a.actor_user_id
        ORDER BY date DESC, "staffName" ASC`,
       [session!.tenantId, from, to]
-    )
     ),
     db().unsafe(
       `SELECT s.created_by AS "staffId",
