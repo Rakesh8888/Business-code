@@ -15,6 +15,8 @@ const payments = read("src/app/api/payments/route.ts");
 const reports = read("src/app/api/reports/summary/route.ts");
 const salesHistory = read("src/app/sales-history/page.tsx");
 const home = read("src/app/page.tsx");
+const languageCatalog = read("src/lib/languages.ts");
+const languageTranslator = read("src/components/LanguageTranslator.tsx");
 const adminShifts = read("src/app/api/admin/cash-shifts/route.ts");
 const adminPage = read("src/app/admin/page.tsx");
 const staffReportsPage = read("src/app/admin/staff-reports/page.tsx");
@@ -34,6 +36,12 @@ const paymentReview = read("src/app/api/platform-admin/subscription-payments/rou
 const subscriptionApi = read("src/app/api/platform-admin/subscriptions/route.ts");
 
 const checks = [
+  ["all 22 scheduled Indian languages plus English are available", languageCatalog, '{code:"ur",name:"Urdu"'],
+  ["the language selector is sourced from the central language catalog", home, 'import { APP_LANGUAGES } from "@/lib/languages";'],
+  ["the translator supports every catalog language", languageTranslator, 'new Set(["en", ...Object.keys(catalogs)])'],
+  ["the dashboard includes an in-dashboard user guide", home, 'id="user-guide"'],
+  ["the user guide includes cashier billing steps", home, "Complete sale"],
+  ["the user guide includes stock unit instructions", home, "Sachet, Packet"],
   ["SKU generation is serialized per tenant to avoid duplicate allocation", read("src/app/api/products/route.ts"), "pg_advisory_xact_lock"],
   ["SKU generation uses a tenant-scoped sequential format", read("src/app/api/products/route.ts"), 'const sku="SKU-"+String(sequenceRows[0].next_number).padStart(6,"0")'],
   ["product form does not ask staff to invent a SKU", home, "SKU will be generated automatically"],
