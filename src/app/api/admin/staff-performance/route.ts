@@ -132,7 +132,7 @@ export async function GET(request: NextRequest) {
     [session!.tenantId, from, to]
   );
 
-  return NextResponse.json({ from, to, timezone: "Asia/Kolkata", staffSummary, dailyLogins, cancellationActivity }, {
+  return NextResponse.json({ from, to, timezone: "Asia/Kolkata", staffSummary, dailyLogins, productSales, cancellationActivity }, {
     headers: { "Cache-Control": "no-store, max-age=0" }
   });
 }
