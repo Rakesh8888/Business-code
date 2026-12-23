@@ -1,9 +1,11 @@
 "use client";
 
+import { CORE_TRANSLATIONS } from "@/lib/languages";
+
 import { useEffect } from "react";
 
 type Catalog = Record<string, string>;
-const catalogs: Record<string, Catalog> = {
+const catalogs: Record<string, Catalog> = { ...CORE_TRANSLATIONS,
   te: {
     "Choose your language":"మీ భాషను ఎంచుకోండి","Select your preferred language to continue.":"కొనసాగడానికి మీకు నచ్చిన భాషను ఎంచుకోండి.","Search languages":"భాషలను వెతకండి","Search by language name…":"భాష పేరు ద్వారా వెతకండి…","No matching language found.":"సరిపోలే భాష కనబడలేదు.","Continue":"కొనసాగించండి","Save":"సేవ్ చేయండి","Cancel":"రద్దు చేయండి","Back":"వెనక్కి","Loading…":"లోడ్ అవుతోంది…","Loading...":"లోడ్ అవుతోంది…","Search":"వెతకండి","Submit":"సమర్పించండి","Update":"నవీకరించండి","Delete":"తొలగించండి","Edit":"మార్చండి","Close":"మూసివేయండి","Refresh":"రిఫ్రెష్ చేయండి","Yes":"అవును","No":"కాదు","Name":"పేరు","Email":"ఈమెయిల్","Phone":"ఫోన్","Mobile":"మొబైల్","Password":"పాస్‌వర్డ్","Date":"తేదీ","Status":"స్థితి","Actions":"చర్యలు","Details":"వివరాలు","Description":"వివరణ","Amount":"మొత్తం","Total":"మొత్తం","Customer":"కస్టమర్","Customers":"కస్టమర్లు","Product":"వస్తువు","Products":"వస్తువులు","Inventory":"స్టాక్","Billing":"బిల్లింగ్","New Bill":"కొత్త బిల్లు","Current Bill":"ప్రస్తుత బిల్లు","Walk-in Customer":"నేరుగా వచ్చిన కస్టమర్","No customer selected":"కస్టమర్ ఎంచుకోలేదు","Customer (optional)":"కస్టమర్ (ఐచ్ఛికం)","Customer mobile (optional)":"కస్టమర్ మొబైల్ (ఐచ్ఛికం)","Order type":"ఆర్డర్ రకం","Payment method":"చెల్లింపు విధానం","Cash":"నగదు","UPI":"యూపీఐ","Card":"కార్డు","Bank Transfer":"బ్యాంక్ బదిలీ","Other":"ఇతర","Quantity":"పరిమాణం","Price":"ధర","Subtotal":"ఉప మొత్తం","Tax":"పన్ను","Discount":"తగ్గింపు","Grand Total":"మొత్తం బిల్లు","Pay":"చెల్లించండి","Create Bill":"బిల్లు తయారు చేయండి","Print":"ప్రింట్","Download":"డౌన్‌లోడ్","Reports":"నివేదికలు","Purchases":"కొనుగోళ్లు","Expenses":"ఖర్చులు","Customer Dues":"కస్టమర్ బాకీలు","Bill History":"బిల్లుల చరిత్ర","Cash Closing":"క్యాష్ క్లోజింగ్","Staff":"సిబ్బంది","Admin Dashboard":"అడ్మిన్ డ్యాష్‌బోర్డ్","Activity History":"కార్యకలాపాల చరిత్ర","Security Center":"భద్రతా కేంద్రం","Module Settings · ON/OFF":"మాడ్యూల్ సెట్టింగ్స్ · ON/OFF","Add Product":"వస్తువును జోడించండి","Add Customer":"కస్టమర్‌ను జోడించండి","Add Staff":"సిబ్బందిని జోడించండి","Select":"ఎంచుకోండి","Select date":"తేదీ ఎంచుకోండి","From date":"ప్రారంభ తేదీ","To date":"ముగింపు తేదీ","No records found.":"రికార్డులు కనబడలేదు.","Something went wrong.":"ఏదో సమస్య వచ్చింది.","Try again":"మళ్లీ ప్రయత్నించండి","Success":"విజయవంతం","Error":"లోపం","Required":"తప్పనిసరి","Optional":"ఐచ్ఛికం","Are you sure?":"మీకు ఖచ్చితంగా తెలుసా?","Logout":"లాగ్ అవుట్","Log in":"లాగిన్","Sign in":"సైన్ ఇన్","Email or mobile number":"ఈమెయిల్ లేదా మొబైల్ నంబర్","Enter password":"పాస్‌వర్డ్ నమోదు చేయండి","Recent bills":"ఇటీవలి బిల్లులు","Inventory items":"స్టాక్ వస్తువులు","Sales shown":"చూపిన అమ్మకాలు","Search product or SKU":"వస్తువు లేదా SKU వెతకండి","Send this bill/receipt on WhatsApp":"ఈ బిల్లు/రసీదును WhatsApp‌లో పంపండి"
   },
@@ -23,7 +25,7 @@ const catalogs: Record<string, Catalog> = {
 
 export default function LanguageTranslator() {
   useEffect(() => {
-    const supported = new Set(["en", "te", "hi", "ta", "kn", "ml"]);
+    const supported = new Set(["en", ...Object.keys(catalogs)]);
     const originals = new WeakMap<Text, { source: string; translated: string }>();
     const originalAttributes = new WeakMap<Element, Map<string, { source: string; translated: string }>>();
     const translateText = (node: Text, language: string) => {
