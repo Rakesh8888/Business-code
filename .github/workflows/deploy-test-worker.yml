@@ -115,6 +115,12 @@ jobs:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
         run: npm run smoke:billing
 
+      - name: Revoke temporary TEST sessions
+        if: always()
+        env:
+          TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+        run: npm run smoke:cleanup
+
       - name: Install Playwright for browser smoke test
         run: |
           npm install --no-save --package-lock=false playwright
