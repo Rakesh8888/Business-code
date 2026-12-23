@@ -64,6 +64,22 @@ jobs:
       - name: Build Next.js for Cloudflare
         run: npm run cf:build
 
+      - name: Ensure Next.js client chunks are included in Cloudflare assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          STATIC_DIR=".next/static"
+          ASSET_STATIC_DIR=".open-next/assets/_next/static"
+          MAIN_APP_CHUNK="$(find "$STATIC_DIR/chunks" -maxdepth 1 -type f -name 'main-app-*.js' -print -quit)"
+          if [ -z "$MAIN_APP_CHUNK" ]; then
+            echo "Next.js main-app client chunk was not produced by the build."
+            exit 1
+          fi
+          mkdir -p ".open-next/assets/_next"
+          cp -a "$STATIC_DIR" ".open-next/assets/_next/"
+          test -f "$ASSET_STATIC_DIR/chunks/$(basename "$MAIN_APP_CHUNK")"
+          echo "Verified and copied Next.js static assets, including $(basename "$MAIN_APP_CHUNK")."
+
       - name: Deploy Test Worker only
         run: npx wrangler deploy --config wrangler.jsonc
         env:
