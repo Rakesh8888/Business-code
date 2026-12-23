@@ -42,6 +42,8 @@ const checks = [
   ["the dashboard includes an in-dashboard user guide", home, 'id="user-guide"'],
   ["the user guide includes cashier billing steps", home, "Complete sale"],
   ["the user guide includes stock unit instructions", home, "Sachet, Packet"],
+  ["Admin-only inventory guide is role-gated", home, `["owner","admin","manager"].includes(user.role)&&<details className="help-topic"><summary>Inventory`],
+  ["Admin-only purchase guide is role-gated", home, `["owner","admin","manager"].includes(user.role)&&<details className="help-topic"><summary>Purchases`],
   ["SKU generation is serialized per tenant to avoid duplicate allocation", read("src/app/api/products/route.ts"), "pg_advisory_xact_lock"],
   ["SKU generation uses a tenant-scoped sequential format", read("src/app/api/products/route.ts"), 'const sku="SKU-"+String(sequenceRows[0].next_number).padStart(6,"0")'],
   ["product form does not ask staff to invent a SKU", home, "SKU will be generated automatically"],
