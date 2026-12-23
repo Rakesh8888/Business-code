@@ -37,6 +37,8 @@ const subscriptionApi = read("src/app/api/platform-admin/subscriptions/route.ts"
 
 const checks = [
   ["all 22 scheduled Indian languages plus English are available", languageCatalog, '{code:"ur",name:"Urdu"'],
+  ["Tulu is an additional language, not a replacement for the 22 scheduled languages", languageCatalog, '{code:"tcy",name:"Tulu",native:"ತುಳು (ಕನ್ನಡ ಲಿಪಿ)"'],
+  ["Tulu is registered in the DOM translation language catalog", languageTranslator, "tcy: {}"],
   ["the language selector is sourced from the central language catalog", home, 'import { APP_LANGUAGES } from "@/lib/languages";'],
   ["the translator supports every catalog language", languageTranslator, 'new Set(["en", ...Object.keys(catalogs)])'],
   ["all 22 scheduled Indian language codes are present", languageCatalog, '{code:"mai",name:"Maithili"'],
