@@ -2,7 +2,8 @@
 
 import { CORE_TRANSLATIONS } from "@/lib/languages";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { APP_LANGUAGES } from "@/lib/languages";
 
 type Catalog = Record<string, string>;
 const catalogs: Record<string, Catalog> = { ...CORE_TRANSLATIONS,
@@ -28,7 +29,15 @@ for (const [language, entries] of Object.entries(CORE_TRANSLATIONS)) {
 }
 
 export default function LanguageTranslator() {
+  const [selectedLanguage, setSelectedLanguage] = useState("en");
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem("siva-erp-language");
+      const initial = saved && APP_LANGUAGES.some(item => item.code === saved) ? saved : document.documentElement.lang.split("-")[0];
+      if (APP_LANGUAGES.some(item => item.code === initial)) setSelectedLanguage(initial);
+      document.documentElement.lang = initial;
+      document.documentElement.dir = ["ur", "sd"].includes(initial) ? "rtl" : "ltr";
+    } catch { /* Keep the document default if storage is unavailable. */ }
     const supported = new Set(["en", ...Object.keys(catalogs)]);
     const originals = new WeakMap<Text, { source: string; translated: string }>();
     const originalAttributes = new WeakMap<Element, Map<string, { source: string; translated: string }>>();
@@ -93,5 +102,17 @@ export default function LanguageTranslator() {
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
     return () => observer.disconnect();
   }, []);
-  return null;
+  useEffect(() => {
+    document.documentElement.lang = selectedLanguage;
+    document.documentElement.dir = ["ur", "sd"].includes(selectedLanguage) ? "rtl" : "ltr";
+    try { localStorage.setItem("siva-erp-language", selectedLanguage); } catch { /* Language still applies for this page view. */ }
+  }, [selectedLanguage]);
+  return (
+    <label className="global-language-switch" aria-label="Change application language">
+      <span>Language</span>
+      <select value={selectedLanguage} onChange={event => setSelectedLanguage(event.target.value)}>
+        {APP_LANGUAGES.map(item => <option key={item.code} value={item.code}>{item.native} · {item.name}</option>)}
+      </select>
+    </label>
+  );
 }
