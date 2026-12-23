@@ -1,4 +1,5 @@
 "use client";
+// Test deploy: verify the complete Next.js static chunk bundle is shipped to Cloudflare.
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { business } from "@/config/business";
 import Turnstile from "@/components/Turnstile";
