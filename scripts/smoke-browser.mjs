@@ -55,11 +55,25 @@ try {
   const languageOptions = await languageSelect.locator("option").evaluateAll(options =>
     options.map(option => ({ value: option.value, label: option.textContent || "" }))
   );
-  if (languageOptions.length !== 24) {
-    throw new Error("Expected 24 application languages (22 scheduled languages, English, and Tulu); found " + languageOptions.length);
+  const expectedLanguageCodes = new Set([
+    "as", "bn", "brx", "doi", "en", "gu", "hi", "kn", "ks", "kok", "mai", "ml",
+    "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "tcy", "ur",
+  ]);
+  const actualLanguageCodes = languageOptions.map(option => option.value);
+  if (actualLanguageCodes.length !== 24 || new Set(actualLanguageCodes).size !== 24) {
+    throw new Error("Expected 24 unique application language options; found " + actualLanguageCodes.length);
+  }
+  const missingLanguageCodes = [...expectedLanguageCodes].filter(code => !actualLanguageCodes.includes(code));
+  const unexpectedLanguageCodes = actualLanguageCodes.filter(code => !expectedLanguageCodes.has(code));
+  if (missingLanguageCodes.length || unexpectedLanguageCodes.length) {
+    throw new Error("Application language catalog mismatch. Missing: " + missingLanguageCodes.join(", ") +
+      "; unexpected: " + unexpectedLanguageCodes.join(", "));
   }
   if (!languageOptions.some(option => option.value === "tcy" && /Tulu/.test(option.label))) {
     throw new Error("Tulu language option is missing from the application language selector.");
+  }
+  if (languageOptions.some(option => !option.label.trim())) {
+    throw new Error("One or more application language options have an empty label.");
   }
   for (const option of languageOptions) {
     await languageSelect.selectOption(option.value);
@@ -69,7 +83,19 @@ try {
       throw new Error("Language selection/direction failed for " + option.value + ": " + JSON.stringify(languageState));
     }
   }
-  await languageSelect.selectOption("en");
+  // Verify the selected language survives a page reload, then restore English.
+  await languageSelect.selectOption("te");
+  await page.waitForFunction(() => document.documentElement.lang === "te");
+  await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
+  await page.waitForFunction(() => document.documentElement.lang === "te", { timeout: 10000 });
+  const persistedLanguage = await page.locator("html").evaluate(element => element.lang);
+  if (persistedLanguage !== "te") {
+    throw new Error("Selected application language did not persist after reload.");
+  }
+  const reloadedLanguageSelect = page.getByLabel("Change application language");
+  await reloadedLanguageSelect.waitFor({ state: "visible", timeout: 10000 });
+  await reloadedLanguageSelect.selectOption("en");
+  await page.waitForFunction(() => document.documentElement.lang === "en");
 
   await cashierTab.click();
   if (!(await page.getByRole("textbox", { name: /Gmail \/ Email address/i }).isVisible())) {
