@@ -43,6 +43,7 @@ const policies = [
   ["Trace360 terminal API", "src/app/api/trace360/terminals/route.ts", ['requireFeature(session!.tenantId, "trace360")', "requireSameOrigin(request)", "trace360.terminal.assigned"]],
   ["Trace360 overview API", "src/app/api/trace360/overview/route.ts", ['requireFeature(session!.tenantId, "trace360")', 'roles: ["owner", "admin"]', "session!.tenantId"]],
   ["Trace360 discount policy API", "src/app/api/trace360/policy/route.ts", ['requireFeature(session!.tenantId, "trace360")', 'roles: ["owner", "admin"]', "requireSameOrigin(request)"]],
+  ["CI test session bootstrap is exact-host, secret and tenant restricted", "src/app/api/test-auth/bootstrap/route.ts", ["siva-billing-erp-test.sivaramtotti.workers.dev", "timingSafeEqual", "TEST_AUTH_TENANT_ID", "createSession("]],
 
 ];
 
