@@ -95,30 +95,25 @@ jobs:
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
 
-      - name: Verify authenticated role access when isolated test sessions are configured
-        env:
-          TEST_OWNER_COOKIE: ${{ secrets.TEST_OWNER_COOKIE }}
-          TEST_ADMIN_COOKIE: ${{ secrets.TEST_ADMIN_COOKIE }}
-          TEST_MANAGER_COOKIE: ${{ secrets.TEST_MANAGER_COOKIE }}
-          TEST_CASHIER_COOKIE: ${{ secrets.TEST_CASHIER_COOKIE }}
-        run: |
-          if [ -n "$TEST_OWNER_COOKIE" ] && [ -n "$TEST_ADMIN_COOKIE" ] && [ -n "$TEST_MANAGER_COOKIE" ] && [ -n "$TEST_CASHIER_COOKIE" ]; then
-            npm run smoke:roles
-          else
-            echo "::notice::SKIPPED authenticated role matrix; one or more isolated TEST_*_COOKIE sessions are not configured."
-          fi
-
-      - name: Run authenticated cashier billing E2E when test sessions are configured
+      - name: Create short-lived authenticated sessions for isolated TEST accounts
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
-          TEST_OWNER_COOKIE: ${{ secrets.TEST_OWNER_COOKIE }}
-          TEST_CASHIER_COOKIE: ${{ secrets.TEST_CASHIER_COOKIE }}
-        run: |
-          if [ -n "$TEST_OWNER_COOKIE" ] && [ -n "$TEST_CASHIER_COOKIE" ]; then
-            npm run smoke:billing
-          else
-            echo "::notice::SKIPPED authenticated billing E2E; TEST_OWNER_COOKIE and TEST_CASHIER_COOKIE are not both configured."
-          fi
+          TEST_AUTH_BOOTSTRAP_SECRET: ${{ secrets.TEST_AUTH_BOOTSTRAP_SECRET }}
+          TEST_OWNER_EMAIL: ${{ vars.TEST_OWNER_EMAIL }}
+          TEST_ADMIN_EMAIL: ${{ vars.TEST_ADMIN_EMAIL }}
+          TEST_MANAGER_EMAIL: ${{ vars.TEST_MANAGER_EMAIL }}
+          TEST_CASHIER_EMAIL: ${{ vars.TEST_CASHIER_EMAIL }}
+        run: npm run smoke:bootstrap
+
+      - name: Verify authenticated role access matrix
+        env:
+          TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+        run: npm run smoke:roles
+
+      - name: Run authenticated cashier billing E2E
+        env:
+          TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+        run: npm run smoke:billing
 
       - name: Install Playwright for browser smoke test
         run: |
