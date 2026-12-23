@@ -12,7 +12,6 @@ function formatTime(value: Date, locale: string, timeZone: string) {
   return new Intl.DateTimeFormat(locale, { timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(value);
 }
 
-
 export default function HeaderLocationClock() {
   const [city, setCity] = useState<string | null>(null);
   const [now, setNow] = useState<Date | null>(null);
@@ -50,7 +49,7 @@ export default function HeaderLocationClock() {
   }, []);
 
   return (
-    <div className="header-location-clock" aria-label="Registered shop town, local date, time and time zone">
+    <div className="header-location-clock" aria-label="Registered shop town, local date and time">
       <div className="header-location-line">
         {city && <span className="header-city">{city}</span>}
         {now ? (
