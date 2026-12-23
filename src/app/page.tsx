@@ -87,3 +87,5 @@ export default function Home(){
 }
 
 // Trigger Test Worker browser verification for static asset routing.
+
+// Trigger Test Worker validation for sachet and packet stock units.
