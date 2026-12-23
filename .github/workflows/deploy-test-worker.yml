@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: siva-billing-erp-test-deploy-v3
+  group: siva-billing-erp-test-deploy-v4
   cancel-in-progress: false
 
 permissions:
