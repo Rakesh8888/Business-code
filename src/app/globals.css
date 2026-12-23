@@ -764,3 +764,16 @@ label,
   .trace360-qr-wrap img { width:42mm !important; height:42mm !important; }
   .trace360-receipt-card .muted { color:#333 !important; }
 }
+
+
+/* In-dashboard help center: compact, accessible accordion layout. */
+.help-center { margin-top:18px; }
+.help-center-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+.help-center-heading h2 { margin:0 0 4px; }
+.help-mark { display:grid; place-items:center; flex:0 0 38px; height:38px; border-radius:50%; background:var(--gold-soft); color:var(--ink); font-size:22px; font-weight:800; }
+.help-guide-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.help-topic { min-width:0; border:1px solid var(--border); border-radius:9px; background:var(--surface-2); padding:11px 13px; }
+.help-topic summary { cursor:pointer; color:var(--ink); font-size:14px; font-weight:750; }
+.help-topic ol,.help-topic ul { margin:10px 0 2px; padding-left:22px; color:var(--muted); font-size:13px; }
+.help-topic li { margin:5px 0; }
+@media(max-width:650px) { .help-guide-grid { grid-template-columns:1fr; } .help-topic { padding:12px; } }
