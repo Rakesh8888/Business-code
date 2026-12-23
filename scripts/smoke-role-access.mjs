@@ -17,6 +17,31 @@ if (missing.length) {
   process.exit(2);
 }
 
+// Verify every supplied cookie is a live session for the role it claims to represent.
+// This prevents an Admin cookie accidentally being reused for the Cashier matrix (or vice versa).
+for (const role of roles) {
+  try {
+    const response = await fetch(new URL("/api/auth/me", parsed), {
+      method: "GET",
+      redirect: "manual",
+      headers: { "accept": "application/json", "cookie": cookies[role] },
+      signal: AbortSignal.timeout(10000),
+    });
+    const data = await response.json().catch(() => ({}));
+    const expectedRole = role.toLowerCase();
+    if (response.status !== 200 || data.user?.role !== expectedRole || !data.user?.id) {
+      console.error("Invalid " + role + " test session: expected a live " + expectedRole +
+        " identity from /api/auth/me, received HTTP " + response.status + ".");
+      process.exit(1);
+    }
+    console.log("PASS " + role + " session identity verified.");
+  } catch (error) {
+    console.error("Unable to verify " + role + " test session: " +
+      (error instanceof Error ? error.message : "unknown error"));
+    process.exit(1);
+  }
+}
+
 const checks = [
   { path: "/api/purchases", allowed: ["OWNER", "ADMIN", "MANAGER"] },
   { path: "/api/expenses", allowed: ["OWNER", "ADMIN", "MANAGER"] },
