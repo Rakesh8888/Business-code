@@ -23,16 +23,8 @@ export async function POST(request: NextRequest) {
       const branchId=actor[0]?.branch_id;
       if(!branchId)throw new Error("Your employee account is not assigned to a branch.");
       // Serialize SKU allocation per tenant so concurrent product creation cannot reuse a number.
-      await tx`SELECT pg_advisory_xact_lock(hashtext(${session!.tenantId}::text), 731204)`
-      const sequenceRows=await tx`SELECT COALESCE(MAX(substring(sku from 5)::bigint),0)+1 AS next_number FROM products WHERE tenant_id=${session!.tenantId} AND sku ~ '^SKU-[0-9]+(tenant_id,sku,barcode,name,category,unit,purchase_price,selling_price,tax_rate,stock,reorder_level,expiry_date) VALUES(${session!.tenantId},${sku},${b.barcode||null},${name},${b.category||null},${b.unit||"pcs"},${Number(b.purchasePrice||0)},${price},${tax},${stock},${Number(b.reorderLevel||0)},${b.expiryDate||null}) RETURNING id,sku,name,selling_price,stock`;
-      await tx`INSERT INTO branch_inventory(tenant_id,branch_id,product_id,quantity) VALUES(${session!.tenantId},${branchId},${created[0].id},${stock})`;
-      await writeAudit(tx,{tenantId:session!.tenantId,actorUserId:session!.userId,actorRole:session!.role,action:"product.created",entityType:"product",entityId:String(created[0].id),summary:`Created product ${name} (SKU ${sku})`,afterData:{...created[0],branchId,branchStock:stock}});
-      return created;
-    });
-    return NextResponse.json({product:rows[0]},{status:201});
-  } catch(e) { const msg=String(e); return NextResponse.json({error:msg.includes("products_tenant_sku")||msg.includes("unique")?"SKU already exists.":"Could not save product."},{status:400}); }
-}
-`
+      await tx`SELECT pg_advisory_xact_lock(hashtext(${session!.tenantId}::text), 731204)`;
+      const sequenceRows=await tx`SELECT COALESCE(MAX(substring(sku from 5)::bigint),0)+1 AS next_number FROM products WHERE tenant_id=${session!.tenantId} AND sku ~ '^SKU-[0-9]+$' `;
       const sku="SKU-"+String(sequenceRows[0].next_number).padStart(6,"0");
       const created=await tx`INSERT INTO products(tenant_id,sku,barcode,name,category,unit,purchase_price,selling_price,tax_rate,stock,reorder_level,expiry_date) VALUES(${session!.tenantId},${sku},${b.barcode||null},${name},${b.category||null},${b.unit||"pcs"},${Number(b.purchasePrice||0)},${price},${tax},${stock},${Number(b.reorderLevel||0)},${b.expiryDate||null}) RETURNING id,sku,name,selling_price,stock`;
       await tx`INSERT INTO branch_inventory(tenant_id,branch_id,product_id,quantity) VALUES(${session!.tenantId},${branchId},${created[0].id},${stock})`;
