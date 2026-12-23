@@ -35,7 +35,12 @@ try {
   if (await languageContinue.isVisible().catch(() => false)) await languageContinue.click();
   await ownerTab.waitFor({ state: "visible", timeout: 15000 }).catch(async () => {
     const bodyText = await page.locator("body").innerText().catch(() => "");
-    throw new Error("Sign-in controls missing at " + page.url() + ": " + bodyText.slice(0, 1000));
+    const html = await page.locator("body").innerHTML().catch(() => "");
+    throw new Error("Sign-in controls missing at " + page.url() +
+      ": " + bodyText.slice(0, 1000) +
+      "\\nPage errors: " + pageErrors.join(" | ").slice(0, 5000) +
+      "\\nConsole errors: " + consoleErrors.join(" | ").slice(0, 5000) +
+      "\\nBody HTML: " + html.slice(0, 5000));
   });
   if (!(await page.getByRole("textbox", { name: /Registered mobile number/i }).isVisible())) {
     throw new Error("Owner/Admin login does not show the registered mobile field.");
