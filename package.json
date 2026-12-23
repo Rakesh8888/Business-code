@@ -18,7 +18,8 @@
     "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "cf:typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
-    "smoke:billing": "node scripts/smoke-billing-e2e.mjs"
+    "smoke:billing": "node scripts/smoke-billing-e2e.mjs",
+    "smoke:bootstrap": "node scripts/bootstrap-test-sessions.mjs"
   },
   "dependencies": {
     "next": "^15.3.0",
