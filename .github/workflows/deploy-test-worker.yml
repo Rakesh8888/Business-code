@@ -79,6 +79,7 @@ jobs:
           echo "Verified and copied Next.js static assets, including $(basename "$MAIN_APP_CHUNK")."
 
       - name: Deploy Test Worker only
+        id: deploy_test_worker
         run: npx wrangler deploy --config wrangler.jsonc
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -95,6 +96,7 @@ jobs:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
 
       - name: Create short-lived authenticated sessions for isolated TEST accounts
+        id: auth_bootstrap
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
           TEST_AUTH_BOOTSTRAP_SECRET: ${{ secrets.TEST_AUTH_BOOTSTRAP_SECRET }}
@@ -121,11 +123,13 @@ jobs:
         run: npm run smoke:cleanup
 
       - name: Install Playwright for browser smoke test
+        if: always() && steps.deploy_test_worker.outcome == 'success'
         run: |
           npm install --no-save --package-lock=false playwright
           npx playwright install chromium
 
       - name: Verify Test Worker in a real browser
+        if: always() && steps.deploy_test_worker.outcome == 'success'
         run: node scripts/smoke-browser.mjs
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
@@ -144,6 +148,9 @@ jobs:
             fi
             echo "- Test app: https://siva-billing-erp-test.sivaramtotti.workers.dev"
             echo "- This workflow only deploys the test Worker."
+            if [ "${{ steps.auth_bootstrap.outcome }}" != "success" ]; then
+              echo "- Authenticated role and cashier billing tests were blocked by TEST-only bootstrap configuration; they were not treated as passed."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   auto-recovery:
