@@ -80,7 +80,7 @@ export async function POST(request:NextRequest){
     }
    }
    for(const [id, qty] of aggregatedLines){
-    const found=await tx`SELECT id,name,selling_price,tax_rate,stock,expiry_date FROM products WHERE id=${id} AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE`;
+    const found=await tx`SELECT id,name,unit,selling_price,tax_rate,stock,expiry_date FROM products WHERE id=${id} AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE`;
     const p=found[0];if(!p)throw new Error("A product was not found.");
     const branchStock=await tx`SELECT quantity FROM branch_inventory WHERE tenant_id=${session!.tenantId} AND branch_id=${branchId} AND product_id=${id} FOR UPDATE`;
     if(!branchStock.length||Number(branchStock[0].quantity)<qty)throw new Error("Insufficient stock at your assigned branch for "+p.name+".");
@@ -88,7 +88,7 @@ export async function POST(request:NextRequest){
     if(p.expiry_date && new Date(String(p.expiry_date))<new Date(new Date().toISOString().slice(0,10)))throw new Error("Expired product cannot be sold: "+p.name+".");
     const base=money(Number(p.selling_price)*qty),tax=money(base*Number(p.tax_rate)/100);
     subtotal=money(subtotal+base);taxTotal=money(taxTotal+tax);
-    prepared.push({id,name:String(p.name),qty,price:Number(p.selling_price),rate:Number(p.tax_rate),tax,total:money(base+tax)});
+    prepared.push({id,name:String(p.name),unit:String(p.unit||"pcs"),qty,price:Number(p.selling_price),rate:Number(p.tax_rate),tax,total:money(base+tax)});
    }
    if(discount>subtotal+taxTotal)throw new Error("Discount cannot exceed bill total.");
    const policy=await tx`SELECT max_discount_percent FROM tenant_discount_policies WHERE tenant_id=${session!.tenantId} LIMIT 1`;
