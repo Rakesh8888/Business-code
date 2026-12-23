@@ -16,7 +16,10 @@ export async function POST(request: NextRequest) {
   try {
     const b = await request.json();
     const name=String(b.name??"").trim();
+    const unit=String(b.unit??"pcs");
+    const allowedUnits=["kg","g","L","ml","pcs","pack","m"];
     const price=Number(b.sellingPrice), stock=Number(b.stock??0), tax=Number(b.taxRate??0);
+    if(!allowedUnits.includes(unit))return NextResponse.json({error:"Choose a valid stock unit."},{status:400});
     if(!name||name.length>180||!Number.isFinite(price)||price<0||!Number.isFinite(stock)||stock<0||!Number.isFinite(tax)||tax<0||tax>100) return NextResponse.json({error:"Enter a valid product name, price, stock and tax."},{status:400});
     const rows=await db().begin(async tx=>{
       const actor=await tx`SELECT branch_id FROM users WHERE id=${session!.userId} AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE`;
@@ -26,7 +29,7 @@ export async function POST(request: NextRequest) {
       await tx`SELECT pg_advisory_xact_lock(hashtext(${session!.tenantId}::text), 731204)`;
       const sequenceRows=await tx`SELECT COALESCE(MAX(substring(sku from 5)::bigint),0)+1 AS next_number FROM products WHERE tenant_id=${session!.tenantId} AND sku ~ '^SKU-[0-9]+$' `;
       const sku="SKU-"+String(sequenceRows[0].next_number).padStart(6,"0");
-      const created=await tx`INSERT INTO products(tenant_id,sku,barcode,name,category,unit,purchase_price,selling_price,tax_rate,stock,reorder_level,expiry_date) VALUES(${session!.tenantId},${sku},${b.barcode||null},${name},${b.category||null},${b.unit||"pcs"},${Number(b.purchasePrice||0)},${price},${tax},${stock},${Number(b.reorderLevel||0)},${b.expiryDate||null}) RETURNING id,sku,name,selling_price,stock`;
+      const created=await tx`INSERT INTO products(tenant_id,sku,barcode,name,category,unit,purchase_price,selling_price,tax_rate,stock,reorder_level,expiry_date) VALUES(${session!.tenantId},${sku},${b.barcode||null},${name},${b.category||null},${unit},${Number(b.purchasePrice||0)},${price},${tax},${stock},${Number(b.reorderLevel||0)},${b.expiryDate||null}) RETURNING id,sku,name,selling_price,stock`;
       await tx`INSERT INTO branch_inventory(tenant_id,branch_id,product_id,quantity) VALUES(${session!.tenantId},${branchId},${created[0].id},${stock})`;
       await writeAudit(tx,{tenantId:session!.tenantId,actorUserId:session!.userId,actorRole:session!.role,action:"product.created",entityType:"product",entityId:String(created[0].id),summary:`Created product ${name} (SKU ${sku})`,afterData:{...created[0],branchId,branchStock:stock}});
       return created;
