@@ -191,6 +191,19 @@ export default function AdminDashboard() {
       {!events.length ? <p className="muted">No audit events available yet.</p> : <div className="audit-list">{events.map(event => <article className="audit-entry" key={event.id}><div className="audit-entry-main"><b>{event.summary}</b><div className="muted small">{event.actorName || event.actorEmail || event.actorRole} · {event.action}</div></div><time className="muted small">{new Date(event.createdAt).toLocaleString("en-IN")}</time></article>)}</div>}
     </section>
 
+
+    <section className="card help-center" id="admin-user-guide">
+      <div className="help-center-heading"><div><p className="eyebrow">HELP CENTER</p><h2>Help & User Guide</h2><p className="muted small">Admin instructions for daily shop operations and controls.</p></div><span className="help-mark" aria-hidden="true">?</span></div>
+      <div className="help-guide-grid">
+        <details className="help-topic" open><summary>Quick Start</summary><ol><li>Check the Business Overview and selected date range.</li><li>Review low stock and top-selling products.</li><li>Open ERP to create a bill or manage inventory.</li></ol></details>
+        <details className="help-topic"><summary>Inventory and units</summary><ol><li>Create each product once and let the system generate its SKU.</li><li>Choose its stock unit carefully: Piece, Bottle, Sachet, Packet, Box, Carton, kg, g, L or ml.</li><li>Use the same unit consistently for purchases and sales until pack conversion is configured.</li></ol></details>
+        <details className="help-topic"><summary>Cashier accounts and permissions</summary><ol><li>Create a separate login for each cashier in Staff Management.</li><li>Never share accounts; each sale must record the actual operator.</li><li>Owner can bill using the Owner account. Do not sign in as a cashier to cover a shift.</li></ol></details>
+        <details className="help-topic"><summary>Cashier reports and audit</summary><ol><li>Review login and logout counts by staff member.</li><li>Compare cashier sales and products sold.</li><li>Check who cancelled a bill, who created it and the recorded reason.</li></ol></details>
+        <details className="help-topic"><summary>Cash closing and payment safety</summary><ol><li>Review each cashier shift and its cash variance.</li><li>Compare expected cash with the counted cash.</li><li>A recorded UPI payment method is not proof that the bank settled the payment.</li></ol></details>
+        <details className="help-topic"><summary>Security rules</summary><ul><li>Do not share passwords, OTPs or API keys.</li><li>Keep each staff member on an individual account.</li><li>Do not disable audit controls to bypass a workflow.</li></ul></details>
+      </div>
+    </section>
+
     <p className="muted small">Admin dashboard is a read-only overview. Use Bill History & Refunds for authorized bill cancellation and actual refund records, and Cashier Daily Closing for cashier shift reconciliation. Cashier login/logout counts and cancellation actors are available in Cashier Reports. Authenticated end-to-end billing workflows still require isolated test sessions; public smoke tests do not verify real sales or cash movement.</p>
   </main>;
 }
