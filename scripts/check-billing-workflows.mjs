@@ -33,6 +33,10 @@ const paymentReview = read("src/app/api/platform-admin/subscription-payments/rou
 const subscriptionApi = read("src/app/api/platform-admin/subscriptions/route.ts");
 
 const checks = [
+  ["SKU generation is serialized per tenant to avoid duplicate allocation", read("src/app/api/products/route.ts"), "pg_advisory_xact_lock"],
+  ["SKU generation uses a tenant-scoped sequential format", read("src/app/api/products/route.ts"), 'const sku="SKU-"+String(sequenceRows[0].next_number).padStart(6,"0")'],
+  ["product form does not ask staff to invent a SKU", home, "SKU will be generated automatically"],
+  ["product creation does not require a client-supplied SKU", read("src/app/api/products/route.ts"), 'const name=String(b.name??"").trim()'],
   ["Trace360 receipt generates QR locally without a third-party QR API", traceReceipt, "QRCode.toDataURL"],
   ["Trace360 receipt encodes the public verification token in the local URL", traceReceipt, "encodeURIComponent(props.verificationToken)"],
   ["Trace360 receipt supports printing", traceReceipt, "window.print()"],
