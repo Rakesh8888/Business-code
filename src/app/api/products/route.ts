@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     const b = await request.json();
     const name=String(b.name??"").trim();
     const unit=String(b.unit??"pcs");
-    const allowedUnits=["kg","g","L","ml","pcs","pack","m"];
+    const allowedUnits=["kg","g","L","ml","pcs","sachet","packet","bottle","box","carton","pack","m"];
     const price=Number(b.sellingPrice), stock=Number(b.stock??0), tax=Number(b.taxRate??0);
     if(!allowedUnits.includes(unit))return NextResponse.json({error:"Choose a valid stock unit."},{status:400});
     if(!name||name.length>180||!Number.isFinite(price)||price<0||!Number.isFinite(stock)||stock<0||!Number.isFinite(tax)||tax<0||tax>100) return NextResponse.json({error:"Enter a valid product name, price, stock and tax."},{status:400});
