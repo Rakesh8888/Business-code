@@ -83,3 +83,5 @@ export default function Home(){
  <footer className="app-footer"><div className="footer-preferences"><button type="button" className="secondary language-footer-button" onClick={()=>setShowLanguagePicker(true)} aria-label="Change language" title="Change language">Language · {APP_LANGUAGES.find(item=>item.code===language)?.native||"తెలుగు"}</button><ThemeToggle className="secondary theme-switch" /></div><button type="button" className="secondary signout-button" onClick={signOut}>Sign out</button></footer>
  </main>;
 }
+
+// Trigger Test Worker browser verification for static asset routing.
