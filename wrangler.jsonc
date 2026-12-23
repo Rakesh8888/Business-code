@@ -3,10 +3,17 @@
   "name": "siva-billing-erp-test",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-11-24",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "assets": {
     "directory": ".open-next/assets",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/_next/*"
+    ],
+    "html_handling": "none",
+    "not_found_handling": "none"
   },
   "hyperdrive": [
     {
