@@ -9,7 +9,6 @@ on:
     # Test harness changes must run the full Test Worker validation and browser smoke suite.
     paths-ignore:
       - "docs/**"
-      - ".github/workflows/**"
   workflow_dispatch:
 
 concurrency:
