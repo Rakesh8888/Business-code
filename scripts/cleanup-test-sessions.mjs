@@ -1,3 +1,4 @@
+// CI cleanup revokes temporary role sessions even when an earlier authenticated test fails.
 const baseValue = process.env.TEST_BASE_URL;
 if (!baseValue) {
   console.error("TEST_BASE_URL is required for isolated test-session cleanup.");
