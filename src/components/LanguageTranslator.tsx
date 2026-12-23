@@ -23,6 +23,10 @@ const catalogs: Record<string, Catalog> = { ...CORE_TRANSLATIONS,
   }
 };
 
+for (const [language, entries] of Object.entries(CORE_TRANSLATIONS)) {
+  catalogs[language] = { ...entries, ...(catalogs[language] || {}) };
+}
+
 export default function LanguageTranslator() {
   useEffect(() => {
     const supported = new Set(["en", ...Object.keys(catalogs)]);
