@@ -49,6 +49,28 @@ try {
     throw new Error("Owner/Admin login does not show the SMS OTP action.");
   }
 
+  // Verify every advertised application language is selectable and RTL is limited to RTL scripts.
+  const languageSelect = page.getByLabel("Change application language");
+  await languageSelect.waitFor({ state: "visible", timeout: 10000 });
+  const languageOptions = await languageSelect.locator("option").evaluateAll(options =>
+    options.map(option => ({ value: option.value, label: option.textContent || "" }))
+  );
+  if (languageOptions.length !== 24) {
+    throw new Error("Expected 24 application languages (22 scheduled languages, English, and Tulu); found " + languageOptions.length);
+  }
+  if (!languageOptions.some(option => option.value === "tcy" && /Tulu/.test(option.label))) {
+    throw new Error("Tulu language option is missing from the application language selector.");
+  }
+  for (const option of languageOptions) {
+    await languageSelect.selectOption(option.value);
+    const languageState = await page.locator("html").evaluate(element => ({ lang: element.lang, dir: element.dir }));
+    const expectedDirection = ["ur", "sd"].includes(option.value) ? "rtl" : "ltr";
+    if (languageState.lang !== option.value || languageState.dir !== expectedDirection) {
+      throw new Error("Language selection/direction failed for " + option.value + ": " + JSON.stringify(languageState));
+    }
+  }
+  await languageSelect.selectOption("en");
+
   await cashierTab.click();
   if (!(await page.getByRole("textbox", { name: /Gmail \/ Email address/i }).isVisible())) {
     throw new Error("Cashier/Staff login does not show the email field.");
