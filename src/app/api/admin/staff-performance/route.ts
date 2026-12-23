@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Date range cannot exceed 366 days." }, { status: 400 });
   }
 
-  const [staffSummary, dailyLogins] = await Promise.all([
+  const [staffSummary, dailyLogins, productSales] = await Promise.all([
     db().unsafe(
       `WITH event_summary AS (
          SELECT a.tenant_id, a.actor_user_id,
@@ -85,6 +85,28 @@ export async function GET(request: NextRequest) {
          AND a.created_at < (($3::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')
        GROUP BY date, a.actor_user_id
        ORDER BY date DESC, "staffName" ASC`,
+      [session!.tenantId, from, to]
+    )
+    ),
+    db().unsafe(
+      `SELECT s.created_by AS "staffId",
+              COALESCE(u.full_name, 'Former / unavailable user') AS "staffName",
+              COALESCE(u.email, '') AS "staffEmail",
+              si.product_name AS "productName",
+              COALESCE(SUM(si.quantity), 0)::numeric(14,3) AS quantity,
+              COALESCE(SUM(si.line_total), 0)::numeric(14,2) AS "salesTotal",
+              COUNT(DISTINCT s.id)::int AS bills
+       FROM sales s
+       JOIN sale_items si ON si.sale_id = s.id AND si.tenant_id = s.tenant_id
+       JOIN users u ON u.id = s.created_by AND u.tenant_id = s.tenant_id
+       WHERE s.tenant_id = $1
+         AND u.role = 'cashier'
+         AND s.status = 'completed'
+         AND s.created_at >= ($2::date::timestamp AT TIME ZONE 'Asia/Kolkata')
+         AND s.created_at < (($3::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')
+       GROUP BY s.created_by, u.full_name, u.email, si.product_name
+       ORDER BY "staffName" ASC, "salesTotal" DESC, si.product_name ASC
+       LIMIT 1000`,
       [session!.tenantId, from, to]
     )
   ]);
