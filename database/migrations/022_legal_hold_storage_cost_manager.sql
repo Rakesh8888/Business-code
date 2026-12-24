@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS public.legal_holds (
   authority text NOT NULL,
   description text NOT NULL,
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','pending_review','released')),
+  annual_return_due_date date NOT NULL,
   ordinary_deadline date NOT NULL,
   final_disposal_date date,
   extended_deadline date,
