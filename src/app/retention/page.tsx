@@ -7,7 +7,7 @@ type Cost = { id:string; hold_id:string|null; case_reference:string|null; period
 type Data = { holds:Hold[]; costs:Cost[]; totals:Array<{cost_scope:string;cost_basis:string;currency:string;total:string|number}> };
 async function api<T>(url:string,init?:RequestInit):Promise<T>{const r=await fetch(url,{...init,credentials:"same-origin",headers:{"Content-Type":"application/json",...(init?.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Request failed");return d as T;}
 const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
-const money=(amount:number,currency:string)=>new Intl.NumberFormat("en-IN",{style:"currency",currency}).format(amount||0);
+const money=(amount:number,currency:string)=>currency+" "+new Intl.NumberFormat("en-IN",{maximumFractionDigits:2}).format(amount||0);
 export default function RetentionPage(){
  const [data,setData]=useState<Data>({holds:[],costs:[],totals:[]});
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
