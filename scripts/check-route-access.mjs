@@ -84,6 +84,11 @@ for (const method of ["POST", "PATCH"]) {
     failures.push("Legal retention " + method + ": same-origin and Owner/Admin session guards must both be present");
   }
 }
+const retentionSource = readFileSync(new URL("../src/app/api/retention/route.ts", import.meta.url), "utf8");
+if (!retentionSource.includes("final-disposal date cannot be in the future") ||
+    !retentionSource.includes("now() AT TIME ZONE 'Asia/Kolkata'")) {
+  failures.push("Legal retention: final-disposal date must not be later than the current India date");
+}
 if (failures.length) {
   console.error("Route access guard failed:\n" + failures.join("\n"));
   process.exit(1);
