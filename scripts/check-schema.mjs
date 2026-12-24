@@ -21,6 +21,7 @@ const trialExpiry = readFileSync(new URL("../database/migrations/019_trial_expir
 const trace360 = readFileSync(new URL("../database/migrations/020_erp_trace360_foundation.sql", import.meta.url), "utf8");
 const staffPhone = readFileSync(new URL("../database/migrations/021_staff_phone_verification.sql", import.meta.url), "utf8");
 const retention = readFileSync(new URL("../database/migrations/022_legal_hold_storage_cost_manager.sql", import.meta.url), "utf8");
+const retentionCA = readFileSync(new URL("../database/migrations/023_retention_ca_review_signoff.sql", import.meta.url), "utf8");
 const checks = [
   ["Legal hold and storage cost manager", retention, [
     "CREATE TABLE IF NOT EXISTS public.legal_holds",
@@ -35,6 +36,13 @@ const checks = [
     "legal_hold_guard_sales",
     "legal_hold_guard_purchases",
     "legal_hold_guard_expenses",
+  ]],
+  ["CA review sign-off evidence", retentionCA, [
+    "CREATE TABLE IF NOT EXISTS public.retention_ca_reviews",
+    "review_status text NOT NULL CHECK (review_status IN ('approved','changes_requested','rejected'))",
+    "retention_ca_reviews_no_mutation",
+    "prevent_retention_ca_review_mutation",
+    "FOREIGN KEY (hold_id, tenant_id) REFERENCES public.legal_holds(id, tenant_id) ON DELETE RESTRICT",
   ]],
   ["Staff mobile verification", staffPhone, ["ADD COLUMN IF NOT EXISTS phone_verified_at", "CREATE TABLE IF NOT EXISTS public.staff_phone_verifications", "attempts BETWEEN 0 AND 3", "verified_at", "consumed_at"]],
   ["Trace360 branch, stock, POS and incident schema", trace360, ["CREATE TABLE IF NOT EXISTS public.branches", "CREATE TABLE IF NOT EXISTS public.branch_inventory", "CREATE TABLE IF NOT EXISTS public.pos_terminals", "CREATE TABLE IF NOT EXISTS public.incident_tickets", "CREATE TABLE IF NOT EXISTS public.tenant_discount_policies", "CREATE TABLE IF NOT EXISTS public.branch_stock_transfers", "CREATE TABLE IF NOT EXISTS public.branch_stock_transfer_items", "erp_set_sale_provenance", "erp_protect_sale_provenance", "erp_assign_employee_code", "employee_code text", "trace360"]],
