@@ -94,6 +94,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const originError = requireSameOrigin(request);
   if (originError) return originError;
+  const { session, response } = await requireSession({ roles: managers });
+  if (response) return response;
   try {
     const body = await request.json();
     if (body.type === "hold") {
@@ -191,6 +193,8 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const originError = requireSameOrigin(request);
   if (originError) return originError;
+  const { session, response } = await requireSession({ roles: managers });
+  if (response) return response;
   try {
     const body = await request.json();
     const holdId = String(body.holdId || "");
