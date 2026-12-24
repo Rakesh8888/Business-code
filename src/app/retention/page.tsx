@@ -28,6 +28,13 @@ export default function RetentionPage(){
  }catch(e){setError(e instanceof Error?e.message:"Could not record storage cost.");}finally{setBusy(false);}}
  async function saveDisposal(holdId:string){setError("");setBusy(true);try{await api("/api/retention",{method:"PATCH",body:JSON.stringify({action:"final_disposal",holdId,finalDisposalDate:disposal[holdId]})});setNotice("Final disposal date saved. Extended deadline calculated.");await load();}catch(e){setError(e instanceof Error?e.message:"Could not save final disposal date.");}finally{setBusy(false);}}
  async function releaseHold(holdId:string){setError("");setBusy(true);try{await api("/api/retention",{method:"PATCH",body:JSON.stringify({action:"release",holdId,confirmNoOtherHolds:true,reason:release[holdId]})});setNotice("Legal hold released and audit event recorded.");await load();}catch(e){setError(e instanceof Error?e.message:"Could not release legal hold.");}finally{setBusy(false);}}
+ function exportCosts(){
+  const rows=[["Period start","Period end","Case reference","Storage tier","Provider","Bytes stored","Amount","Currency","Cost basis","Invoice reference","Notes"]];
+  for(const item of data.costs) rows.push([String(item.period_start).slice(0,10),String(item.period_end).slice(0,10),item.case_reference||"General",item.storage_tier,item.provider,String(item.bytes_stored),String(item.amount),item.currency,item.cost_basis,item.invoice_reference||"",item.notes||""]);
+  const csv=rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\\r\\n");
+  const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="siva-retention-storage-costs.csv";link.click();URL.revokeObjectURL(url);
+ }
  return <main className="shell">
   <header className="top"><div><div className="brand">Siva Billing ERP</div><div className="muted">Legal Hold & Extended Storage Cost Manager</div></div><a className="secondary" href="/">Back to Dashboard</a></header>
   <section className="card"><p className="eyebrow">COMPLIANCE</p><h1>Retention & Storage Costs</h1><p className="muted">Track ordinary retention dates, case-specific legal holds and the extra cost of preserving records. This is a management and accounting report, not government reimbursement or an automatic tax deduction.</p></section>
@@ -68,7 +75,7 @@ export default function RetentionPage(){
     <button className="action" disabled={busy}>{busy?"Saving…":"Save Storage Cost"}</button>
    </form>
   </section>
-  <section className="card"><h2>Storage Cost Recovery Report</h2><p className="muted small">Management report for identifying incremental costs and preparing records for the CA. It does not mean the government reimburses the expense.</p>
+  <section className="card"><div className="row" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><h2>Storage Cost Recovery Report</h2><button type="button" className="secondary" onClick={exportCosts} disabled={!data.costs.length}>Export CA Expense CSV</button></div><p className="muted small">Management report for identifying incremental costs and preparing records for the CA. It does not mean the government reimburses the expense.</p>
    {data.totals.length===0?<p className="muted">No storage costs recorded.</p>:<div className="table-wrap"><table className="table"><thead><tr><th>Scope</th><th>Cost basis</th><th>Currency</th><th>Total</th></tr></thead><tbody>{data.totals.map((t,i)=><tr key={t.cost_basis+t.currency+i}><td>{t.cost_scope.replace("_"," ")}</td><td>{t.cost_basis.replace("_"," ")}</td><td>{t.currency}</td><td><b>{money(Number(t.total),t.currency)}</b></td></tr>)}</tbody></table></div>}
    <h3>Cost entries</h3><div className="table-wrap"><table className="table"><thead><tr><th>Period</th><th>Hold</th><th>Tier / Provider</th><th>Basis</th><th>Amount</th></tr></thead><tbody>{data.costs.map(c=><tr key={c.id}><td>{String(c.period_start).slice(0,10)} – {String(c.period_end).slice(0,10)}</td><td>{c.case_reference||"General"}</td><td>{c.storage_tier} / {c.provider}</td><td>{c.cost_basis.replace("_"," ")}</td><td>{money(Number(c.amount),c.currency)}</td></tr>)}</tbody></table></div>
   </section>
