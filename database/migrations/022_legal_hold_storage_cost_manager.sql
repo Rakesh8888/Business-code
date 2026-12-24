@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS public.storage_cost_entries (
   notes text,
   created_by uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
-  FOREIGN KEY (hold_id, tenant_id) REFERENCES public.legal_holds(id, tenant_id) ON DELETE SET NULL,
+  FOREIGN KEY (hold_id, tenant_id) REFERENCES public.legal_holds(id, tenant_id) ON DELETE RESTRICT,
   FOREIGN KEY (created_by, tenant_id) REFERENCES public.users(id, tenant_id),
   CHECK (period_end >= period_start)
 );
