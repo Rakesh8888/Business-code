@@ -1,0 +1,77 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useState } from "react";
+
+type Hold = { id:string; case_reference:string; authority:string; description:string; status:string; ordinary_deadline:string; final_disposal_date:string|null; extended_deadline:string|null; scoped_record_count:number };
+type Cost = { id:string; hold_id:string|null; case_reference:string|null; period_start:string; period_end:string; storage_tier:string; provider:string; bytes_stored:string|number; amount:string|number; currency:string; cost_basis:string; invoice_reference:string|null; notes:string|null };
+type Data = { holds:Hold[]; costs:Cost[]; totals:Array<{cost_basis:string;currency:string;total:string|number}> };
+async function api<T>(url:string,init?:RequestInit):Promise<T>{const r=await fetch(url,{...init,credentials:"same-origin",headers:{"Content-Type":"application/json",...(init?.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Request failed");return d as T;}
+const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+const money=(amount:number,currency:string)=>new Intl.NumberFormat("en-IN",{style:"currency",currency}).format(amount||0);
+export default function RetentionPage(){
+ const [data,setData]=useState<Data>({holds:[],costs:[],totals:[]});
+ const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [hold,setHold]=useState({caseReference:"",authority:"",description:"",ordinaryDeadline:"",records:""});
+ const [cost,setCost]=useState({holdId:"",periodStart:today(),periodEnd:today(),storageTier:"archive",provider:"",bytesStored:"0",amount:"",currency:"INR",costBasis:"actual_invoice",invoiceReference:"",notes:""});
+ const [disposal,setDisposal]=useState<Record<string,string>>({});
+ const [release,setRelease]=useState<Record<string,string>>({});
+ const load=useCallback(async()=>{const d=await api<Data>("/api/retention");setData(d);},[]);
+ useEffect(()=>{load().catch(e=>setError(e.message)).finally(()=>setLoading(false));},[load]);
+ async function createHold(e:FormEvent){e.preventDefault();setError("");setBusy(true);try{
+   const records=hold.records.split("\n").map(line=>line.trim()).filter(Boolean).map(line=>{const [recordType,recordId,category]=line.split("|").map(x=>x.trim());return {recordType,recordId,category};});
+   await api("/api/retention",{method:"POST",body:JSON.stringify({type:"hold",...hold,records})});
+   setHold({caseReference:"",authority:"",description:"",ordinaryDeadline:"",records:""});setNotice("Legal hold created. Only the listed records are in scope.");await load();
+ }catch(e){setError(e instanceof Error?e.message:"Could not create legal hold.");}finally{setBusy(false);}}
+ async function createCost(e:FormEvent){e.preventDefault();setError("");setBusy(true);try{
+   await api("/api/retention",{method:"POST",body:JSON.stringify({type:"cost",...cost,holdId:cost.holdId||null,bytesStored:Number(cost.bytesStored),amount:Number(cost.amount)})});
+   setCost(v=>({...v,amount:"",invoiceReference:"",notes:""}));setNotice("Storage cost recorded.");await load();
+ }catch(e){setError(e instanceof Error?e.message:"Could not record storage cost.");}finally{setBusy(false);}}
+ async function saveDisposal(holdId:string){setError("");setBusy(true);try{await api("/api/retention",{method:"PATCH",body:JSON.stringify({action:"final_disposal",holdId,finalDisposalDate:disposal[holdId]})});setNotice("Final disposal date saved. Extended deadline calculated.");await load();}catch(e){setError(e instanceof Error?e.message:"Could not save final disposal date.");}finally{setBusy(false);}}
+ async function releaseHold(holdId:string){setError("");setBusy(true);try{await api("/api/retention",{method:"PATCH",body:JSON.stringify({action:"release",holdId,confirmNoOtherHolds:true,reason:release[holdId]})});setNotice("Legal hold released and audit event recorded.");await load();}catch(e){setError(e instanceof Error?e.message:"Could not release legal hold.");}finally{setBusy(false);}}
+ return <main className="shell">
+  <header className="top"><div><div className="brand">Siva Billing ERP</div><div className="muted">Legal Hold & Extended Storage Cost Manager</div></div><a className="secondary" href="/">Back to Dashboard</a></header>
+  <section className="card"><p className="eyebrow">COMPLIANCE</p><h1>Retention & Storage Costs</h1><p className="muted">Track ordinary retention dates, case-specific legal holds and the extra cost of preserving records. This is a management and accounting report, not government reimbursement or an automatic tax deduction.</p></section>
+  {error&&<div className="alert" role="alert">{error}</div>}{notice&&<div className="success" role="status">{notice}</div>}
+  <section className="card"><h2>Create Legal Hold</h2><p className="muted small">Add only records connected to the appeal, proceeding or investigation. Do not place the whole business database on hold by default.</p>
+   <form className="form-grid" onSubmit={createHold}>
+    <label>Case / reference number<input className="field" maxLength={120} value={hold.caseReference} onChange={e=>setHold(v=>({...v,caseReference:e.target.value}))} required/></label>
+    <label>Authority / forum<input className="field" maxLength={160} placeholder="GST department / Appellate Authority / Tribunal / Court" value={hold.authority} onChange={e=>setHold(v=>({...v,authority:e.target.value}))} required/></label>
+    <label>Scope / reason<textarea className="field" maxLength={1000} value={hold.description} onChange={e=>setHold(v=>({...v,description:e.target.value}))} required/></label>
+    <label>Ordinary GST retention deadline<input className="field" type="date" value={hold.ordinaryDeadline} onChange={e=>setHold(v=>({...v,ordinaryDeadline:e.target.value}))} required/></label>
+    <label>Scoped records <span className="muted small">(one per line: type | record ID | category)</span><textarea className="field" rows={5} placeholder={"invoice | INV-2020-001 | sales invoice\npurchase | PUR-2020-003 | purchase record"} value={hold.records} onChange={e=>setHold(v=>({...v,records:e.target.value}))} required/></label>
+    <button className="action" disabled={busy}>{busy?"Saving…":"Create Legal Hold"}</button>
+   </form>
+  </section>
+  <section className="card"><h2>Legal Holds Register</h2>{loading?<p className="muted">Loading…</p>:data.holds.length===0?<p className="muted">No legal holds recorded.</p>:<div className="stack">{data.holds.map(h=><article className="card" key={h.id}>
+    <div className="row" style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><div><h3>{h.case_reference}</h3><p className="muted small">{h.authority} · {h.scoped_record_count} scoped records</p></div><strong>{h.status.replace("_"," ").toUpperCase()}</strong></div>
+    <p>{h.description}</p><p className="small">Ordinary deadline: <b>{String(h.ordinary_deadline).slice(0,10)}</b></p>
+    {h.final_disposal_date?<p className="small">Final disposal: <b>{String(h.final_disposal_date).slice(0,10)}</b> · Extended deadline: <b>{String(h.extended_deadline).slice(0,10)}</b></p>:null}
+    {h.status!=="released"&&<div className="form-grid">
+      <label>Case final-disposal date<input className="field" type="date" value={disposal[h.id]||""} onChange={e=>setDisposal(v=>({...v,[h.id]:e.target.value}))}/></label>
+      <button className="secondary" disabled={busy||!disposal[h.id]} onClick={()=>saveDisposal(h.id)}>Save final-disposal date</button>
+      {h.extended_deadline&&<><label>Release approval reason<input className="field" maxLength={500} value={release[h.id]||""} onChange={e=>setRelease(v=>({...v,[h.id]:e.target.value}))} placeholder="Confirm CA / legal review and no other hold"/></label><button className="action" disabled={busy||!release[h.id]} onClick={()=>releaseHold(h.id)}>Release after deadline & approval</button></>}
+    </div>}
+   </article>)}</div>}</section>
+  <section className="card"><h2>Record Storage Cost</h2><p className="muted small">Enter actual provider invoices or a documented allocation/estimate. Keep these categories separate in reports.</p>
+   <form className="form-grid" onSubmit={createCost}>
+    <label>Related legal hold (optional)<select className="field" value={cost.holdId} onChange={e=>setCost(v=>({...v,holdId:e.target.value}))}><option value="">General storage cost</option>{data.holds.map(h=><option key={h.id} value={h.id}>{h.case_reference}</option>)}</select></label>
+    <label>Period start<input className="field" type="date" value={cost.periodStart} onChange={e=>setCost(v=>({...v,periodStart:e.target.value}))} required/></label>
+    <label>Period end<input className="field" type="date" value={cost.periodEnd} onChange={e=>setCost(v=>({...v,periodEnd:e.target.value}))} required/></label>
+    <label>Storage tier<select className="field" value={cost.storageTier} onChange={e=>setCost(v=>({...v,storageTier:e.target.value}))}><option value="hot">Hot</option><option value="cool">Cool</option><option value="archive">Archive</option><option value="backup">Backup</option><option value="other">Other</option></select></label>
+    <label>Provider<input className="field" maxLength={120} placeholder="Cloud / NAS / external storage provider" value={cost.provider} onChange={e=>setCost(v=>({...v,provider:e.target.value}))} required/></label>
+    <label>Stored bytes<input className="field" type="number" min="0" step="1" value={cost.bytesStored} onChange={e=>setCost(v=>({...v,bytesStored:e.target.value}))}/></label>
+    <label>Amount<input className="field" type="number" min="0" step="0.01" value={cost.amount} onChange={e=>setCost(v=>({...v,amount:e.target.value}))} required/></label>
+    <label>Currency<input className="field" maxLength={3} value={cost.currency} onChange={e=>setCost(v=>({...v,currency:e.target.value.toUpperCase()}))} required/></label>
+    <label>Cost basis<select className="field" value={cost.costBasis} onChange={e=>setCost(v=>({...v,costBasis:e.target.value}))}><option value="actual_invoice">Actual invoice</option><option value="allocated">Allocated cost</option><option value="estimate">Estimate</option></select></label>
+    <label>Invoice reference<input className="field" maxLength={160} value={cost.invoiceReference} onChange={e=>setCost(v=>({...v,invoiceReference:e.target.value}))}/></label>
+    <label>Notes<input className="field" maxLength={1000} value={cost.notes} onChange={e=>setCost(v=>({...v,notes:e.target.value}))}/></label>
+    <button className="action" disabled={busy}>{busy?"Saving…":"Save Storage Cost"}</button>
+   </form>
+  </section>
+  <section className="card"><h2>Storage Cost Recovery Report</h2><p className="muted small">Management report for identifying incremental costs and preparing records for the CA. It does not mean the government reimburses the expense.</p>
+   {data.totals.length===0?<p className="muted">No storage costs recorded.</p>:<div className="table-wrap"><table className="table"><thead><tr><th>Cost basis</th><th>Currency</th><th>Total</th></tr></thead><tbody>{data.totals.map((t,i)=><tr key={t.cost_basis+t.currency+i}><td>{t.cost_basis.replace("_"," ")}</td><td>{t.currency}</td><td><b>{money(Number(t.total),t.currency)}</b></td></tr>)}</tbody></table></div>}
+   <h3>Cost entries</h3><div className="table-wrap"><table className="table"><thead><tr><th>Period</th><th>Hold</th><th>Tier / Provider</th><th>Basis</th><th>Amount</th></tr></thead><tbody>{data.costs.map(c=><tr key={c.id}><td>{String(c.period_start).slice(0,10)} – {String(c.period_end).slice(0,10)}</td><td>{c.case_reference||"General"}</td><td>{c.storage_tier} / {c.provider}</td><td>{c.cost_basis.replace("_"," ")}</td><td>{money(Number(c.amount),c.currency)}</td></tr>)}</tbody></table></div>
+  </section>
+  <section className="card"><h2>Important controls</h2><ul><li>Only Owner/Admin can access this module.</li><li>Only scoped records are attached to a legal hold.</li><li>Release is blocked until final disposal date + one year or the ordinary deadline, whichever is later.</li><li>Release also requires an explicit approval reason and confirmation that no other retention rule or hold applies.</li><li>This module records holds and costs; it does not yet move files to archive storage or automatically prevent deletion in every business module.</li></ul></section>
+ </main>;
+}
