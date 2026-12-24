@@ -4,13 +4,15 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 
 type Hold = { id:string; case_reference:string; authority:string; description:string; status:string; annual_return_due_date:string; ordinary_deadline:string; final_disposal_date:string|null; extended_deadline:string|null; scoped_record_count:number };
 type Cost = { id:string; hold_id:string|null; case_reference:string|null; period_start:string; period_end:string; storage_tier:string; provider:string; bytes_stored:string|number; amount:string|number; currency:string; cost_basis:string; invoice_reference:string|null; notes:string|null };
-type Data = { holds:Hold[]; costs:Cost[]; totals:Array<{cost_scope:string;cost_basis:string;currency:string;total:string|number}> };
+type CAReview = { id:string; hold_id:string; case_reference:string; ca_name:string; ca_registration_number:string; review_status:string; review_notes:string; reviewed_at:string; recorded_by_email:string };
+type Data = { holds:Hold[]; costs:Cost[]; totals:Array<{cost_scope:string;cost_basis:string;currency:string;total:string|number}>; caReviews:CAReview[] };
 type SearchRecord = { id:string; label:string; amount:string|number; record_date:string };
 async function api<T>(url:string,init?:RequestInit):Promise<T>{const r=await fetch(url,{...init,credentials:"same-origin",headers:{"Content-Type":"application/json",...(init?.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Request failed");return d as T;}
 const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
 const money=(amount:number,currency:string)=>currency+" "+new Intl.NumberFormat("en-IN",{maximumFractionDigits:2}).format(amount||0);
 export default function RetentionPage(){
- const [data,setData]=useState<Data>({holds:[],costs:[],totals:[]});
+ const [data,setData]=useState<Data>({holds:[],costs:[],totals:[],caReviews:[]});
+ const [caReview,setCaReview]=useState({holdId:"",caName:"",caRegistrationNumber:"",reviewStatus:"approved",reviewNotes:""});
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [hold,setHold]=useState({caseReference:"",authority:"",description:"",annualReturnDueDate:"",records:""});
  const [cost,setCost]=useState({holdId:"",periodStart:today(),periodEnd:today(),storageTier:"archive",provider:"",bytesStored:"0",amount:"",currency:"INR",costBasis:"actual_invoice",invoiceReference:"",notes:""});
@@ -27,6 +29,10 @@ export default function RetentionPage(){
    await api("/api/retention",{method:"POST",body:JSON.stringify({type:"hold",...hold,records})});
    setHold({caseReference:"",authority:"",description:"",annualReturnDueDate:"",records:""});setNotice("Legal hold created. Only the listed records are in scope.");await load();
  }catch(e){setError(e instanceof Error?e.message:"Could not create legal hold.");}finally{setBusy(false);}}
+ async function submitCAReview(e:FormEvent){e.preventDefault();setError("");setBusy(true);try{
+   await api("/api/retention",{method:"POST",body:JSON.stringify({type:"ca_review",...caReview})});
+   setCaReview(v=>({...v,caName:"",caRegistrationNumber:"",reviewNotes:""}));setNotice("CA review evidence recorded. It is append-only and does not independently verify the CA identity.");await load();
+ }catch(e){setError(e instanceof Error?e.message:"Could not record CA review.");}finally{setBusy(false);}}
  async function createCost(e:FormEvent){e.preventDefault();setError("");setBusy(true);try{
    await api("/api/retention",{method:"POST",body:JSON.stringify({type:"cost",...cost,holdId:cost.holdId||null,bytesStored:Number(cost.bytesStored),amount:Number(cost.amount)})});
    setCost(v=>({...v,amount:"",invoiceReference:"",notes:""}));setNotice("Storage cost recorded.");await load();
@@ -72,6 +78,18 @@ export default function RetentionPage(){
       {h.extended_deadline&&<><label>Release approval reason<input className="field" maxLength={500} value={release[h.id]||""} onChange={e=>setRelease(v=>({...v,[h.id]:e.target.value}))} placeholder="Enter CA / legal approval reference"/></label><label className="small"><input type="checkbox" checked={confirmRelease[h.id]===true} onChange={e=>setConfirmRelease(v=>({...v,[h.id]:e.target.checked}))}/> I confirm no other legal hold, appeal, investigation or retention rule applies to these records.</label><button className="action" disabled={busy||!release[h.id]||confirmRelease[h.id]!==true} onClick={()=>releaseHold(h.id)}>Release after deadline & approval</button></>}
     </div>}
    </article>)}</div>}</section>
+  <section className="card"><h2>CA Review & Sign-off Register</h2>
+   <p className="muted small">Record a CA's review decision and supporting notes. This is an evidence log only: the app does not verify the CA's identity, membership status or professional opinion.</p>
+   <form className="form-grid" onSubmit={submitCAReview}>
+    <label>Legal hold<select className="field" value={caReview.holdId} onChange={e=>setCaReview(v=>({...v,holdId:e.target.value}))} required><option value="">Select case</option>{data.holds.filter(h=>h.status!=="released").map(h=><option key={h.id} value={h.id}>{h.case_reference}</option>)}</select></label>
+    <label>CA name<input className="field" maxLength={160} value={caReview.caName} onChange={e=>setCaReview(v=>({...v,caName:e.target.value}))} required/></label>
+    <label>CA membership / registration number<input className="field" maxLength={40} value={caReview.caRegistrationNumber} onChange={e=>setCaReview(v=>({...v,caRegistrationNumber:e.target.value.toUpperCase()}))} required/></label>
+    <label>Review decision<select className="field" value={caReview.reviewStatus} onChange={e=>setCaReview(v=>({...v,reviewStatus:e.target.value}))}><option value="approved">Approved</option><option value="changes_requested">Changes requested</option><option value="rejected">Rejected</option></select></label>
+    <label>Review notes / reference<textarea className="field" rows={3} maxLength={2000} value={caReview.reviewNotes} onChange={e=>setCaReview(v=>({...v,reviewNotes:e.target.value}))} required/></label>
+    <button className="action" disabled={busy||!caReview.holdId}>{busy?"Saving…":"Record CA Review"}</button>
+   </form>
+   <h3>Review history</h3>{data.caReviews.length===0?<p className="muted">No CA reviews recorded.</p>:<div className="table-wrap"><table className="table"><thead><tr><th>Case</th><th>CA</th><th>Registration</th><th>Decision</th><th>Reviewed</th><th>Notes</th></tr></thead><tbody>{data.caReviews.map(r=><tr key={r.id}><td>{r.case_reference}</td><td>{r.ca_name}</td><td>{r.ca_registration_number}</td><td>{r.review_status.replace("_"," ")}</td><td>{new Date(r.reviewed_at).toLocaleString("en-IN")}</td><td>{r.review_notes}</td></tr>)}</tbody></table></div>}
+  </section>
   <section className="card"><h2>Record Storage Cost</h2><p className="muted small">Enter actual provider invoices or a documented allocation/estimate. Keep these categories separate in reports.</p>
    <form className="form-grid" onSubmit={createCost}>
     <label>Related legal hold (optional)<select className="field" value={cost.holdId} onChange={e=>setCost(v=>({...v,holdId:e.target.value}))}><option value="">General storage cost</option>{data.holds.map(h=><option key={h.id} value={h.id}>{h.case_reference}</option>)}</select></label>
