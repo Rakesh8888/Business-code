@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
-type Hold = { id:string; case_reference:string; authority:string; description:string; status:string; ordinary_deadline:string; final_disposal_date:string|null; extended_deadline:string|null; scoped_record_count:number };
+type Hold = { id:string; case_reference:string; authority:string; description:string; status:string; annual_return_due_date:string; ordinary_deadline:string; final_disposal_date:string|null; extended_deadline:string|null; scoped_record_count:number };
 type Cost = { id:string; hold_id:string|null; case_reference:string|null; period_start:string; period_end:string; storage_tier:string; provider:string; bytes_stored:string|number; amount:string|number; currency:string; cost_basis:string; invoice_reference:string|null; notes:string|null };
 type Data = { holds:Hold[]; costs:Cost[]; totals:Array<{cost_scope:string;cost_basis:string;currency:string;total:string|number}> };
 async function api<T>(url:string,init?:RequestInit):Promise<T>{const r=await fetch(url,{...init,credentials:"same-origin",headers:{"Content-Type":"application/json",...(init?.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Request failed");return d as T;}
@@ -11,7 +11,7 @@ const money=(amount:number,currency:string)=>new Intl.NumberFormat("en-IN",{styl
 export default function RetentionPage(){
  const [data,setData]=useState<Data>({holds:[],costs:[],totals:[]});
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const [hold,setHold]=useState({caseReference:"",authority:"",description:"",ordinaryDeadline:"",records:""});
+ const [hold,setHold]=useState({caseReference:"",authority:"",description:"",annualReturnDueDate:"",records:""});
  const [cost,setCost]=useState({holdId:"",periodStart:today(),periodEnd:today(),storageTier:"archive",provider:"",bytesStored:"0",amount:"",currency:"INR",costBasis:"actual_invoice",invoiceReference:"",notes:""});
  const [disposal,setDisposal]=useState<Record<string,string>>({});
  const [release,setRelease]=useState<Record<string,string>>({});
@@ -20,7 +20,7 @@ export default function RetentionPage(){
  async function createHold(e:FormEvent){e.preventDefault();setError("");setBusy(true);try{
    const records=hold.records.split("\n").map(line=>line.trim()).filter(Boolean).map(line=>{const [recordType,recordId,category]=line.split("|").map(x=>x.trim());return {recordType,recordId,category};});
    await api("/api/retention",{method:"POST",body:JSON.stringify({type:"hold",...hold,records})});
-   setHold({caseReference:"",authority:"",description:"",ordinaryDeadline:"",records:""});setNotice("Legal hold created. Only the listed records are in scope.");await load();
+   setHold({caseReference:"",authority:"",description:"",annualReturnDueDate:"",records:""});setNotice("Legal hold created. Only the listed records are in scope.");await load();
  }catch(e){setError(e instanceof Error?e.message:"Could not create legal hold.");}finally{setBusy(false);}}
  async function createCost(e:FormEvent){e.preventDefault();setError("");setBusy(true);try{
    await api("/api/retention",{method:"POST",body:JSON.stringify({type:"cost",...cost,holdId:cost.holdId||null,bytesStored:Number(cost.bytesStored),amount:Number(cost.amount)})});
@@ -37,14 +37,14 @@ export default function RetentionPage(){
     <label>Case / reference number<input className="field" maxLength={120} value={hold.caseReference} onChange={e=>setHold(v=>({...v,caseReference:e.target.value}))} required/></label>
     <label>Authority / forum<input className="field" maxLength={160} placeholder="GST department / Appellate Authority / Tribunal / Court" value={hold.authority} onChange={e=>setHold(v=>({...v,authority:e.target.value}))} required/></label>
     <label>Scope / reason<textarea className="field" maxLength={1000} value={hold.description} onChange={e=>setHold(v=>({...v,description:e.target.value}))} required/></label>
-    <label>Ordinary GST retention deadline<input className="field" type="date" value={hold.ordinaryDeadline} onChange={e=>setHold(v=>({...v,ordinaryDeadline:e.target.value}))} required/></label>
+    <label>Annual return due date (GST)<input className="field" type="date" value={hold.annualReturnDueDate} onChange={e=>setHold(v=>({...v,annualReturnDueDate:e.target.value}))} required/></label>
     <label>Scoped records <span className="muted small">(one per line: type | record ID | category)</span><textarea className="field" rows={5} placeholder={"invoice | INV-2020-001 | sales invoice\npurchase | PUR-2020-003 | purchase record"} value={hold.records} onChange={e=>setHold(v=>({...v,records:e.target.value}))} required/></label>
     <button className="action" disabled={busy}>{busy?"Saving…":"Create Legal Hold"}</button>
    </form>
   </section>
   <section className="card"><h2>Legal Holds Register</h2>{loading?<p className="muted">Loading…</p>:data.holds.length===0?<p className="muted">No legal holds recorded.</p>:<div className="stack">{data.holds.map(h=><article className="card" key={h.id}>
     <div className="row" style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><div><h3>{h.case_reference}</h3><p className="muted small">{h.authority} · {h.scoped_record_count} scoped records</p></div><strong>{h.status.replace("_"," ").toUpperCase()}</strong></div>
-    <p>{h.description}</p><p className="small">Ordinary deadline: <b>{String(h.ordinary_deadline).slice(0,10)}</b></p>
+    <p>{h.description}</p><p className="small">Annual return due: <b>{String(h.annual_return_due_date).slice(0,10)}</b> · 72-month deadline: <b>{String(h.ordinary_deadline).slice(0,10)}</b></p>
     {h.final_disposal_date?<p className="small">Final disposal: <b>{String(h.final_disposal_date).slice(0,10)}</b> · Extended deadline: <b>{String(h.extended_deadline).slice(0,10)}</b></p>:null}
     {h.status!=="released"&&<div className="form-grid">
       <label>Case final-disposal date<input className="field" type="date" value={disposal[h.id]||""} onChange={e=>setDisposal(v=>({...v,[h.id]:e.target.value}))}/></label>
