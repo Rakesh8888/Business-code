@@ -22,7 +22,6 @@ export async function GET(request: NextRequest) {
     if (!holdableRecordTypes.has(recordType)) return NextResponse.json({ error: "Unsupported record type." }, { status: 400 });
     if (search.length < 2) return NextResponse.json({ records: [] });
     const pattern = "%" + search + "%";
-  if (response) return response;
     let records: any[] = [];
     switch (recordType) {
       case "sales":
@@ -95,7 +94,6 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const originError = requireSameOrigin(request);
   if (originError) return originError;
-  if (response) return response;
   try {
     const body = await request.json();
     if (body.type === "hold") {
@@ -193,7 +191,6 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const originError = requireSameOrigin(request);
   if (originError) return originError;
-  if (response) return response;
   try {
     const body = await request.json();
     const holdId = String(body.holdId || "");
