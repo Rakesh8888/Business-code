@@ -5,6 +5,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 type Hold = { id:string; case_reference:string; authority:string; description:string; status:string; annual_return_due_date:string; ordinary_deadline:string; final_disposal_date:string|null; extended_deadline:string|null; scoped_record_count:number };
 type Cost = { id:string; hold_id:string|null; case_reference:string|null; period_start:string; period_end:string; storage_tier:string; provider:string; bytes_stored:string|number; amount:string|number; currency:string; cost_basis:string; invoice_reference:string|null; notes:string|null };
 type Data = { holds:Hold[]; costs:Cost[]; totals:Array<{cost_scope:string;cost_basis:string;currency:string;total:string|number}> };
+type SearchRecord = { id:string; label:string; amount:string|number; record_date:string };
 async function api<T>(url:string,init?:RequestInit):Promise<T>{const r=await fetch(url,{...init,credentials:"same-origin",headers:{"Content-Type":"application/json",...(init?.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Request failed");return d as T;}
 const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
 const money=(amount:number,currency:string)=>currency+" "+new Intl.NumberFormat("en-IN",{maximumFractionDigits:2}).format(amount||0);
@@ -14,10 +15,13 @@ export default function RetentionPage(){
  const [hold,setHold]=useState({caseReference:"",authority:"",description:"",annualReturnDueDate:"",records:""});
  const [cost,setCost]=useState({holdId:"",periodStart:today(),periodEnd:today(),storageTier:"archive",provider:"",bytesStored:"0",amount:"",currency:"INR",costBasis:"actual_invoice",invoiceReference:"",notes:""});
  const [disposal,setDisposal]=useState<Record<string,string>>({});
+ const [searchType,setSearchType]=useState("sales"),[searchQuery,setSearchQuery]=useState(""),[searchResults,setSearchResults]=useState<SearchRecord[]>([]),[searchLoading,setSearchLoading]=useState(false);
  const [release,setRelease]=useState<Record<string,string>>({});
  const [confirmRelease,setConfirmRelease]=useState<Record<string,boolean>>({});
  const load=useCallback(async()=>{const d=await api<Data>("/api/retention");setData(d);},[]);
  useEffect(()=>{load().catch(e=>setError(e.message)).finally(()=>setLoading(false));},[load]);
+ async function searchScopedRecords(){setError("");setSearchLoading(true);try{const params=new URLSearchParams({recordType:searchType,q:searchQuery});const d=await api<{records:SearchRecord[]}>(`/api/retention?${params.toString()}`);setSearchResults(d.records||[]);}catch(e){setError(e instanceof Error?e.message:"Record search failed.");}finally{setSearchLoading(false);}}
+ function addScopedRecord(record:SearchRecord){const line=`${searchType} | ${record.id} | ${record.label.slice(0,100)}`;const existing=hold.records.split("\n").map(x=>x.trim());if(existing.includes(line)||existing.some(x=>x.startsWith(`${searchType} | ${record.id} |`))){setNotice("This record is already in the scope list.");return;}setHold(v=>({...v,records:[v.records.trim(),line].filter(Boolean).join("\n")}));setNotice("Record added to the legal-hold scope.");}
  async function createHold(e:FormEvent){e.preventDefault();setError("");setBusy(true);try{
    const records=hold.records.split("\n").map(line=>line.trim()).filter(Boolean).map(line=>{const [recordType,recordId,category]=line.split("|").map(x=>x.trim());return {recordType,recordId,category};});
    await api("/api/retention",{method:"POST",body:JSON.stringify({type:"hold",...hold,records})});
@@ -46,7 +50,15 @@ export default function RetentionPage(){
     <label>Authority / forum<input className="field" maxLength={160} placeholder="GST department / Appellate Authority / Tribunal / Court" value={hold.authority} onChange={e=>setHold(v=>({...v,authority:e.target.value}))} required/></label>
     <label>Scope / reason<textarea className="field" maxLength={1000} value={hold.description} onChange={e=>setHold(v=>({...v,description:e.target.value}))} required/></label>
     <label>Annual return due date (GST)<input className="field" type="date" value={hold.annualReturnDueDate} onChange={e=>setHold(v=>({...v,annualReturnDueDate:e.target.value}))} required/></label>
-    <label>Scoped records <span className="muted small">(one per line: table name | record UUID | category)</span><textarea className="field" rows={5} placeholder={"sales | 00000000-0000-0000-0000-000000000000 | GST sales invoice\npurchases | 00000000-0000-0000-0000-000000000000 | purchase record"} value={hold.records} onChange={e=>setHold(v=>({...v,records:e.target.value}))} required/></label>
+    <div className="field-group"><label>Find records to add to this legal hold</label><div className="form-grid">
+      <label>Record type<select className="field" value={searchType} onChange={e=>{setSearchType(e.target.value);setSearchResults([]);}}><option value="sales">Sales invoices</option><option value="purchases">Purchases</option><option value="expenses">Expenses</option><option value="sale_items">Sales line items</option><option value="purchase_items">Purchase line items</option><option value="sale_payments">Sale payments</option><option value="sale_refunds">Sale refunds</option></select></label>
+      <label>Search invoice / reference / description<input className="field" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} placeholder="Enter at least 2 characters" maxLength={100}/></label>
+      <button type="button" className="secondary" disabled={searchLoading||searchQuery.trim().length<2} onClick={searchScopedRecords}>{searchLoading?"Searching…":"Search records"}</button>
+    </div>
+    {searchResults.length>0&&<div className="table-wrap"><table className="table"><thead><tr><th>Record</th><th>Date</th><th>Amount</th><th>Add</th></tr></thead><tbody>{searchResults.map(record=><tr key={record.id}><td>{record.label}</td><td>{String(record.record_date).slice(0,10)}</td><td>{money(Number(record.amount||0),"INR")}</td><td><button type="button" className="secondary" onClick={()=>addScopedRecord(record)}>Add</button></td></tr>)}</tbody></table></div>}
+    {searchQuery.trim().length>=2&&searchResults.length===0&&!searchLoading&&<p className="muted small">No matching records found. Search results are limited to 30 records.</p>}
+    </div>
+    <label>Selected records <span className="muted small">(automatically added: table name | record UUID | category)</span><textarea className="field" rows={5} value={hold.records} onChange={e=>setHold(v=>({...v,records:e.target.value}))} required/></label>
     <button className="action" disabled={busy}>{busy?"Saving…":"Create Legal Hold"}</button>
    </form>
   </section>
