@@ -15,6 +15,7 @@ export default function RetentionPage(){
  const [cost,setCost]=useState({holdId:"",periodStart:today(),periodEnd:today(),storageTier:"archive",provider:"",bytesStored:"0",amount:"",currency:"INR",costBasis:"actual_invoice",invoiceReference:"",notes:""});
  const [disposal,setDisposal]=useState<Record<string,string>>({});
  const [release,setRelease]=useState<Record<string,string>>({});
+ const [confirmRelease,setConfirmRelease]=useState<Record<string,boolean>>({});
  const load=useCallback(async()=>{const d=await api<Data>("/api/retention");setData(d);},[]);
  useEffect(()=>{load().catch(e=>setError(e.message)).finally(()=>setLoading(false));},[load]);
  async function createHold(e:FormEvent){e.preventDefault();setError("");setBusy(true);try{
@@ -27,7 +28,7 @@ export default function RetentionPage(){
    setCost(v=>({...v,amount:"",invoiceReference:"",notes:""}));setNotice("Storage cost recorded.");await load();
  }catch(e){setError(e instanceof Error?e.message:"Could not record storage cost.");}finally{setBusy(false);}}
  async function saveDisposal(holdId:string){setError("");setBusy(true);try{await api("/api/retention",{method:"PATCH",body:JSON.stringify({action:"final_disposal",holdId,finalDisposalDate:disposal[holdId]})});setNotice("Final disposal date saved. Extended deadline calculated.");await load();}catch(e){setError(e instanceof Error?e.message:"Could not save final disposal date.");}finally{setBusy(false);}}
- async function releaseHold(holdId:string){setError("");setBusy(true);try{await api("/api/retention",{method:"PATCH",body:JSON.stringify({action:"release",holdId,confirmNoOtherHolds:true,reason:release[holdId]})});setNotice("Legal hold released and audit event recorded.");await load();}catch(e){setError(e instanceof Error?e.message:"Could not release legal hold.");}finally{setBusy(false);}}
+ async function releaseHold(holdId:string){setError("");setBusy(true);try{await api("/api/retention",{method:"PATCH",body:JSON.stringify({action:"release",holdId,confirmNoOtherHolds:confirmRelease[holdId]===true,reason:release[holdId]})});setNotice("Legal hold released and audit event recorded.");await load();}catch(e){setError(e instanceof Error?e.message:"Could not release legal hold.");}finally{setBusy(false);}}
  function exportCosts(){
   const rows=[["Period start","Period end","Case reference","Storage tier","Provider","Bytes stored","Amount","Currency","Cost basis","Invoice reference","Notes"]];
   for(const item of data.costs) rows.push([String(item.period_start).slice(0,10),String(item.period_end).slice(0,10),item.case_reference||"General",item.storage_tier,item.provider,String(item.bytes_stored),String(item.amount),item.currency,item.cost_basis,item.invoice_reference||"",item.notes||""]);
@@ -56,7 +57,7 @@ export default function RetentionPage(){
     {h.status!=="released"&&<div className="form-grid">
       <label>Case final-disposal date<input className="field" type="date" value={disposal[h.id]||""} onChange={e=>setDisposal(v=>({...v,[h.id]:e.target.value}))}/></label>
       <button className="secondary" disabled={busy||!disposal[h.id]} onClick={()=>saveDisposal(h.id)}>Save final-disposal date</button>
-      {h.extended_deadline&&<><label>Release approval reason<input className="field" maxLength={500} value={release[h.id]||""} onChange={e=>setRelease(v=>({...v,[h.id]:e.target.value}))} placeholder="Confirm CA / legal review and no other hold"/></label><button className="action" disabled={busy||!release[h.id]} onClick={()=>releaseHold(h.id)}>Release after deadline & approval</button></>}
+      {h.extended_deadline&&<><label>Release approval reason<input className="field" maxLength={500} value={release[h.id]||""} onChange={e=>setRelease(v=>({...v,[h.id]:e.target.value}))} placeholder="Enter CA / legal approval reference"/></label><label className="small"><input type="checkbox" checked={confirmRelease[h.id]===true} onChange={e=>setConfirmRelease(v=>({...v,[h.id]:e.target.checked}))}/> I confirm no other legal hold, appeal, investigation or retention rule applies to these records.</label><button className="action" disabled={busy||!release[h.id]||confirmRelease[h.id]!==true} onClick={()=>releaseHold(h.id)}>Release after deadline & approval</button></>}
     </div>}
    </article>)}</div>}</section>
   <section className="card"><h2>Record Storage Cost</h2><p className="muted small">Enter actual provider invoices or a documented allocation/estimate. Keep these categories separate in reports.</p>
