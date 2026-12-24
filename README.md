@@ -29,6 +29,7 @@ Private source repository for Siva Billing ERP.
 - Cashier shift opening and daily closing with expected-vs-counted cash variance.
 - Cashier performance reports: successful login/logout counts, daily login counts, bills created, sales totals, cancelled-bill attribution and shift history.
 - Read-only activity/audit history.
+- Owner/Admin Legal Hold & Extended Storage Cost Manager: annual-return due date to 72-month GST deadline, case-scoped record references, final-disposal + one-year deadline calculation, overlapping-hold release checks, storage-cost ledger, cost-basis report and CA CSV export.
 - Trace360 bill verification and locally generated receipt QR code / print view.
 
 ## Test environment boundary
