@@ -86,8 +86,7 @@ export async function GET(request: NextRequest) {
       cost_basis,currency,COALESCE(sum(amount),0)::numeric(14,2) AS total
       FROM storage_cost_entries WHERE tenant_id=${tenantId}
       GROUP BY CASE WHEN hold_id IS NULL THEN 'general' ELSE 'legal_hold' END,cost_basis,currency
-      ORDER BY cost_scope,cost_basis,currency
-    ,
+      ORDER BY cost_scope,cost_basis,currency`,
     db`SELECT r.id,r.hold_id,h.case_reference,r.ca_name,r.ca_registration_number,
       r.review_status,r.review_notes,r.reviewed_at,u.email AS recorded_by_email
       FROM retention_ca_reviews r
