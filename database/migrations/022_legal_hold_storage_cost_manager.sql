@@ -63,3 +63,20 @@ CREATE INDEX IF NOT EXISTS storage_cost_entries_tenant_period_idx
   ON public.storage_cost_entries(tenant_id, period_start DESC, period_end DESC);
 CREATE INDEX IF NOT EXISTS storage_cost_entries_hold_idx
   ON public.storage_cost_entries(tenant_id, hold_id, period_start DESC);
+
+-- Preserve legal-hold scope and cost evidence; changes are recorded as new audit events.
+CREATE OR REPLACE FUNCTION prevent_retention_evidence_mutation() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'Retention evidence is append-only and cannot be changed or deleted';
+END;
+$$;
+DROP TRIGGER IF EXISTS legal_hold_records_no_mutation ON public.legal_hold_records;
+CREATE TRIGGER legal_hold_records_no_mutation BEFORE UPDATE OR DELETE ON public.legal_hold_records
+FOR EACH ROW EXECUTE FUNCTION prevent_retention_evidence_mutation();
+DROP TRIGGER IF EXISTS storage_cost_entries_no_mutation ON public.storage_cost_entries;
+CREATE TRIGGER storage_cost_entries_no_mutation BEFORE UPDATE OR DELETE ON public.storage_cost_entries
+FOR EACH ROW EXECUTE FUNCTION prevent_retention_evidence_mutation();
+DROP TRIGGER IF EXISTS legal_holds_no_delete ON public.legal_holds;
+CREATE TRIGGER legal_holds_no_delete BEFORE DELETE ON public.legal_holds
+FOR EACH ROW EXECUTE FUNCTION prevent_retention_evidence_mutation();
