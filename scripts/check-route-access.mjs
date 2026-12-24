@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 const policies = [
-  ["Legal retention API is Owner/Admin only and same-origin protected", "src/app/api/retention/route.ts", ['requireSession({ roles: managers })', "requireSameOrigin(request)", "session!.tenantId", "retention.legal_hold.created", "retention.storage_cost.recorded", "retention.legal_hold.released"]],
+  ["Legal retention API is Owner/Admin only, tenant-scoped and same-origin protected", "src/app/api/retention/route.ts", ['requireSession({ roles: managers })', "requireSameOrigin(request)", "session!.tenantId", "request.nextUrl.searchParams", "FROM sales WHERE tenant_id=", "FROM expenses WHERE tenant_id=", "retention.legal_hold.created", "retention.storage_cost.recorded", "retention.legal_hold.released"]],
   ["customer API", "src/app/api/customers/route.ts", ["requireSession()", "tenant_id="]],
   ["expense API", "src/app/api/expenses/route.ts", ["requireSession()", "managementRoles"]],
   ["payment API", "src/app/api/payments/route.ts", ["requireSession()", "session!.tenantId"]],
