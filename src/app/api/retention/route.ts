@@ -169,6 +169,8 @@ export async function PATCH(request: NextRequest) {
         if (!current[0].final_disposal_date || !current[0].extended_deadline) throw new Error("Record the case final-disposal date first.");
         const deadlineCheck = await tx`SELECT ${current[0].extended_deadline}::date <= (now() AT TIME ZONE 'Asia/Kolkata')::date AS passed`;
         if (deadlineCheck[0]?.passed !== true) throw new Error("The calculated retention deadline has not passed yet.");
+        const overlapping = await tx`SELECT count(*)::int AS total FROM legal_hold_records own JOIN legal_hold_records other ON other.tenant_id=own.tenant_id AND other.record_type=own.record_type AND other.record_id=own.record_id JOIN legal_holds other_hold ON other_hold.id=other.hold_id AND other_hold.tenant_id=other.tenant_id WHERE own.tenant_id=${session!.tenantId} AND own.hold_id=${holdId} AND other.hold_id<>${holdId} AND other_hold.status<>'released'`;
+        if (Number(overlapping[0]?.total || 0) > 0) throw new Error("One or more scoped records are still covered by another active legal hold.");
         const updated = await tx`UPDATE legal_holds SET status='released',released_at=now(),released_by=${session!.userId},updated_at=now()
           WHERE id=${holdId} AND tenant_id=${session!.tenantId}
           RETURNING id,case_reference,status,released_at`;
