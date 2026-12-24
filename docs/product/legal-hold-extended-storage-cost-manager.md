@@ -45,5 +45,7 @@ Track GST record-retention deadlines and the incremental cost of preserving reco
 - Never labels estimated costs as actual charges or tax savings.
 - Automated tests cover deadline boundaries, active holds, overlapping holds, scope restrictions, permissions, and deletion blocking.
 
-## Important limitation
-This document is a product specification, not a claim that the feature has been implemented. Do not deploy or change production resources as part of this work.
+## Test branch implementation status
+The Test branch now includes the database schema, Owner/Admin API, Admin screen, CSV expense export, automatic 72-month calculation from the annual-return due date, final-disposal + one-year calculation, overlapping-hold release checks, audit events, and database triggers that block UPDATE/DELETE on scoped sales, sale items, purchases, purchase items, sale payments, sale refunds, and expenses while a hold is active.
+
+Still not implemented: automatic movement of files to archive storage, provider billing ingestion, a searchable record picker (record UUIDs must currently be supplied), CA sign-off integration, and a full tenant-wide retention/deletion review workflow. Do not claim these capabilities are live. Do not deploy Production or modify its database as part of this work.
