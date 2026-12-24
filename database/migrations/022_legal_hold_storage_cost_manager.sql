@@ -81,3 +81,39 @@ FOR EACH ROW EXECUTE FUNCTION prevent_retention_evidence_mutation();
 DROP TRIGGER IF EXISTS legal_holds_no_delete ON public.legal_holds;
 CREATE TRIGGER legal_holds_no_delete BEFORE DELETE ON public.legal_holds
 FOR EACH ROW EXECUTE FUNCTION prevent_retention_evidence_mutation();
+
+-- Enforce active legal holds on GST source records. Record IDs are source-table UUIDs.
+CREATE OR REPLACE FUNCTION public.prevent_held_gst_record_change() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM public.legal_hold_records r
+    JOIN public.legal_holds h ON h.id=r.hold_id AND h.tenant_id=r.tenant_id
+    WHERE r.tenant_id=OLD.tenant_id
+      AND r.record_type=TG_TABLE_NAME
+      AND r.record_id=OLD.id::text
+      AND h.status <> 'released'
+  ) THEN
+    RAISE EXCEPTION 'This GST record is under an active legal hold and cannot be changed or deleted';
+  END IF;
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS legal_hold_guard_sales ON public.sales;
+CREATE TRIGGER legal_hold_guard_sales BEFORE UPDATE OR DELETE ON public.sales FOR EACH ROW EXECUTE FUNCTION public.prevent_held_gst_record_change();
+DROP TRIGGER IF EXISTS legal_hold_guard_sale_items ON public.sale_items;
+CREATE TRIGGER legal_hold_guard_sale_items BEFORE UPDATE OR DELETE ON public.sale_items FOR EACH ROW EXECUTE FUNCTION public.prevent_held_gst_record_change();
+DROP TRIGGER IF EXISTS legal_hold_guard_purchases ON public.purchases;
+CREATE TRIGGER legal_hold_guard_purchases BEFORE UPDATE OR DELETE ON public.purchases FOR EACH ROW EXECUTE FUNCTION public.prevent_held_gst_record_change();
+DROP TRIGGER IF EXISTS legal_hold_guard_purchase_items ON public.purchase_items;
+CREATE TRIGGER legal_hold_guard_purchase_items BEFORE UPDATE OR DELETE ON public.purchase_items FOR EACH ROW EXECUTE FUNCTION public.prevent_held_gst_record_change();
+DROP TRIGGER IF EXISTS legal_hold_guard_sale_payments ON public.sale_payments;
+CREATE TRIGGER legal_hold_guard_sale_payments BEFORE UPDATE OR DELETE ON public.sale_payments FOR EACH ROW EXECUTE FUNCTION public.prevent_held_gst_record_change();
+DROP TRIGGER IF EXISTS legal_hold_guard_sale_refunds ON public.sale_refunds;
+CREATE TRIGGER legal_hold_guard_sale_refunds BEFORE UPDATE OR DELETE ON public.sale_refunds FOR EACH ROW EXECUTE FUNCTION public.prevent_held_gst_record_change();
+DROP TRIGGER IF EXISTS legal_hold_guard_expenses ON public.expenses;
+CREATE TRIGGER legal_hold_guard_expenses BEFORE UPDATE OR DELETE ON public.expenses FOR EACH ROW EXECUTE FUNCTION public.prevent_held_gst_record_change();
