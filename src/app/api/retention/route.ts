@@ -29,9 +29,11 @@ export async function GET() {
         ON h.id=c.hold_id AND h.tenant_id=c.tenant_id
       WHERE c.tenant_id=${tenantId}
       ORDER BY c.period_start DESC,c.created_at DESC LIMIT 250`,
-    db`SELECT cost_basis,currency,COALESCE(sum(amount),0)::numeric(14,2) AS total
+    db`SELECT CASE WHEN hold_id IS NULL THEN 'general' ELSE 'legal_hold' END AS cost_scope,
+      cost_basis,currency,COALESCE(sum(amount),0)::numeric(14,2) AS total
       FROM storage_cost_entries WHERE tenant_id=${tenantId}
-      GROUP BY cost_basis,currency ORDER BY cost_basis,currency`
+      GROUP BY CASE WHEN hold_id IS NULL THEN 'general' ELSE 'legal_hold' END,cost_basis,currency
+      ORDER BY cost_scope,cost_basis,currency`
   ]);
   return NextResponse.json({ holds, costs, totals }, { headers: { "Cache-Control": "no-store" } });
 }
