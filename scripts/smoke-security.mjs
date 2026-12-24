@@ -16,6 +16,7 @@ const protectedRoutes = [
   "/api/products",
   "/api/purchases",
   "/api/reports/summary",
+  "/api/retention",
   "/api/sales",
   "/api/staff",
   "/api/branches",
