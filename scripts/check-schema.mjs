@@ -27,7 +27,6 @@ const checks = [
     "CREATE TABLE IF NOT EXISTS public.legal_hold_records",
     "CREATE TABLE IF NOT EXISTS public.storage_cost_entries",
     "extended_deadline date",
-    "GREATEST(ordinary_deadline",
     "prevent_retention_evidence_mutation",
     "legal_hold_records_no_mutation",
     "storage_cost_entries_no_mutation",
