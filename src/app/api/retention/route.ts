@@ -1,0 +1,184 @@
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { requireSession, requireSameOrigin, isValidDateOnly } from "@/lib/http";
+import { writeAudit } from "@/lib/audit";
+
+export const runtime = "nodejs";
+const managers = ["owner", "admin"];
+
+function validText(value: unknown, max: number) {
+  return typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
+}
+
+export async function GET() {
+  const { session, response } = await requireSession({ roles: managers });
+  if (response) return response;
+  const tenantId = session!.tenantId;
+  const [holds, costs, totals] = await Promise.all([
+    db`SELECT h.id,h.case_reference,h.authority,h.description,h.status,h.ordinary_deadline,
+      h.final_disposal_date,h.extended_deadline,h.started_at,h.released_at,
+      count(r.id)::int AS scoped_record_count
+      FROM legal_holds h LEFT JOIN legal_hold_records r
+        ON r.hold_id=h.id AND r.tenant_id=h.tenant_id
+      WHERE h.tenant_id=${tenantId}
+      GROUP BY h.id ORDER BY h.created_at DESC LIMIT 100`,
+    db`SELECT c.id,c.hold_id,c.period_start,c.period_end,c.storage_tier,c.provider,
+      c.bytes_stored,c.amount,c.currency,c.cost_basis,c.invoice_reference,c.notes,c.created_at,
+      h.case_reference
+      FROM storage_cost_entries c LEFT JOIN legal_holds h
+        ON h.id=c.hold_id AND h.tenant_id=c.tenant_id
+      WHERE c.tenant_id=${tenantId}
+      ORDER BY c.period_start DESC,c.created_at DESC LIMIT 250`,
+    db`SELECT cost_basis,currency,COALESCE(sum(amount),0)::numeric(14,2) AS total
+      FROM storage_cost_entries WHERE tenant_id=${tenantId}
+      GROUP BY cost_basis,currency ORDER BY cost_basis,currency`
+  ]);
+  return NextResponse.json({ holds, costs, totals }, { headers: { "Cache-Control": "no-store" } });
+}
+
+export async function POST(request: NextRequest) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
+  const { session, response } = await requireSession({ roles: managers });
+  if (response) return response;
+  try {
+    const body = await request.json();
+    if (body.type === "hold") {
+      const caseReference = String(body.caseReference || "").trim();
+      const authority = String(body.authority || "").trim();
+      const description = String(body.description || "").trim();
+      const ordinaryDeadline = String(body.ordinaryDeadline || "");
+      const records = body.records;
+      if (!validText(caseReference, 120) || !validText(authority, 160) ||
+          !validText(description, 1000) || !isValidDateOnly(ordinaryDeadline) ||
+          !Array.isArray(records) || records.length < 1 || records.length > 500) {
+        return NextResponse.json({ error: "Enter the case details, valid ordinary deadline and 1–500 scoped records." }, { status: 400 });
+      }
+      const normalized = records.map((item: any) => ({
+        recordType: String(item?.recordType || "").trim(),
+        recordId: String(item?.recordId || "").trim(),
+        category: String(item?.category || "").trim()
+      }));
+      if (normalized.some((r: any) => !validText(r.recordType, 80) || !validText(r.recordId, 160) || !validText(r.category, 100))) {
+        return NextResponse.json({ error: "Every scoped record needs a type, record ID and category." }, { status: 400 });
+      }
+      const unique = new Map(normalized.map((r: any) => [r.recordType + ":" + r.recordId, r]));
+      const hold = await db().begin(async tx => {
+        const created = await tx`INSERT INTO legal_holds
+          (tenant_id,case_reference,authority,description,ordinary_deadline,created_by)
+          VALUES (${session!.tenantId},${caseReference},${authority},${description},${ordinaryDeadline}::date,${session!.userId})
+          RETURNING id,case_reference,status,ordinary_deadline`;
+        for (const record of unique.values()) {
+          await tx`INSERT INTO legal_hold_records(tenant_id,hold_id,record_type,record_id,record_category)
+            VALUES (${session!.tenantId},${created[0].id},${record.recordType},${record.recordId},${record.category})
+            ON CONFLICT DO NOTHING`;
+        }
+        await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role,
+          action: "retention.legal_hold.created", entityType: "legal_hold", entityId: String(created[0].id),
+          summary: "Created legal hold for " + caseReference,
+          afterData: { ...created[0], scopedRecordCount: unique.size } });
+        return created[0];
+      });
+      return NextResponse.json({ hold, scopedRecordCount: unique.size }, { status: 201 });
+    }
+
+    if (body.type === "cost") {
+      const periodStart = String(body.periodStart || "");
+      const periodEnd = String(body.periodEnd || "");
+      const tier = String(body.storageTier || "");
+      const provider = String(body.provider || "").trim();
+      const amount = Number(body.amount);
+      const bytes = Number(body.bytesStored || 0);
+      const currency = String(body.currency || "INR").toUpperCase();
+      const basis = String(body.costBasis || "");
+      const holdId = body.holdId ? String(body.holdId) : null;
+      if (!isValidDateOnly(periodStart) || !isValidDateOnly(periodEnd) || periodEnd < periodStart ||
+          !["hot","cool","archive","backup","other"].includes(tier) || !validText(provider, 120) ||
+          !Number.isFinite(amount) || amount < 0 || amount > 1000000000 ||
+          !Number.isSafeInteger(bytes) || bytes < 0 || !/^[A-Z]{3}$/.test(currency) ||
+          !["actual_invoice","allocated","estimate"].includes(basis)) {
+        return NextResponse.json({ error: "Enter valid storage cost period, tier, provider, amount, currency and cost basis." }, { status: 400 });
+      }
+      const result = await db().begin(async tx => {
+        if (holdId) {
+          const exists = await tx`SELECT id FROM legal_holds WHERE id=${holdId} AND tenant_id=${session!.tenantId}`;
+          if (!exists.length) throw new Error("Selected legal hold was not found for this business.");
+        }
+        const rows = await tx`INSERT INTO storage_cost_entries
+          (tenant_id,hold_id,period_start,period_end,storage_tier,provider,bytes_stored,amount,currency,cost_basis,invoice_reference,notes,created_by)
+          VALUES (${session!.tenantId},${holdId},${periodStart}::date,${periodEnd}::date,${tier},${provider},${bytes},${amount},${currency},${basis},
+            ${body.invoiceReference ? String(body.invoiceReference).slice(0,160) : null},
+            ${body.notes ? String(body.notes).slice(0,1000) : null},${session!.userId})
+          RETURNING id,hold_id,period_start,period_end,storage_tier,provider,bytes_stored,amount,currency,cost_basis`;
+        await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role,
+          action: "retention.storage_cost.recorded", entityType: "storage_cost", entityId: String(rows[0].id),
+          summary: "Recorded storage cost " + amount + " " + currency, afterData: rows[0] });
+        return rows[0];
+      });
+      return NextResponse.json({ cost: result }, { status: 201 });
+    }
+    return NextResponse.json({ error: "Choose a valid record type." }, { status: 400 });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Could not save retention record." }, { status: 400 });
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
+  const { session, response } = await requireSession({ roles: managers });
+  if (response) return response;
+  try {
+    const body = await request.json();
+    const holdId = String(body.holdId || "");
+    if (!/^[0-9a-f-]{36}$/i.test(holdId)) {
+      return NextResponse.json({ error: "Select a valid legal hold." }, { status: 400 });
+    }
+    if (body.action === "final_disposal") {
+      const finalDate = String(body.finalDisposalDate || "");
+      if (!isValidDateOnly(finalDate)) return NextResponse.json({ error: "Enter a valid final-disposal date." }, { status: 400 });
+      const rows = await db().begin(async tx => {
+        const current = await tx`SELECT * FROM legal_holds WHERE id=${holdId} AND tenant_id=${session!.tenantId} FOR UPDATE`;
+        if (!current.length) throw new Error("Legal hold not found.");
+        if (current[0].status === "released") throw new Error("A released hold cannot be changed.");
+        const updated = await tx`UPDATE legal_holds SET final_disposal_date=${finalDate}::date,
+          extended_deadline=GREATEST(ordinary_deadline,${finalDate}::date + interval '1 year')::date,
+          status='pending_review',updated_at=now()
+          WHERE id=${holdId} AND tenant_id=${session!.tenantId}
+          RETURNING id,case_reference,status,ordinary_deadline,final_disposal_date,extended_deadline`;
+        await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role,
+          action: "retention.final_disposal.recorded", entityType: "legal_hold", entityId: holdId,
+          summary: "Recorded final disposal date for " + String(current[0].case_reference), beforeData: current[0], afterData: updated[0] });
+        return updated[0];
+      });
+      return NextResponse.json({ hold: rows });
+    }
+    if (body.action === "release") {
+      const confirmation = body.confirmNoOtherHolds === true;
+      const reason = String(body.reason || "").trim();
+      if (!confirmation || !validText(reason, 500)) {
+        return NextResponse.json({ error: "Confirm no other retention rule or legal hold applies, and enter an approval reason." }, { status: 400 });
+      }
+      const rows = await db().begin(async tx => {
+        const current = await tx`SELECT * FROM legal_holds WHERE id=${holdId} AND tenant_id=${session!.tenantId} FOR UPDATE`;
+        if (!current.length) throw new Error("Legal hold not found.");
+        if (current[0].status === "released") throw new Error("This hold is already released.");
+        if (!current[0].final_disposal_date || !current[0].extended_deadline) throw new Error("Record the case final-disposal date first.");
+        const today = new Date().toISOString().slice(0,10);
+        if (String(current[0].extended_deadline).slice(0,10) > today) throw new Error("The calculated retention deadline has not passed yet.");
+        const updated = await tx`UPDATE legal_holds SET status='released',released_at=now(),released_by=${session!.userId},updated_at=now()
+          WHERE id=${holdId} AND tenant_id=${session!.tenantId}
+          RETURNING id,case_reference,status,released_at`;
+        await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role,
+          action: "retention.legal_hold.released", entityType: "legal_hold", entityId: holdId,
+          summary: "Released legal hold for " + String(current[0].case_reference),
+          beforeData: current[0], afterData: { ...updated[0], reason, confirmNoOtherHolds: true } });
+        return updated[0];
+      });
+      return NextResponse.json({ hold: rows });
+    }
+    return NextResponse.json({ error: "Choose a valid hold action." }, { status: 400 });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Could not update legal hold." }, { status: 400 });
+  }
+}
