@@ -31,8 +31,8 @@ export default function RetentionPage(){
  function exportCosts(){
   const rows=[["Period start","Period end","Case reference","Storage tier","Provider","Bytes stored","Amount","Currency","Cost basis","Invoice reference","Notes"]];
   for(const item of data.costs) rows.push([String(item.period_start).slice(0,10),String(item.period_end).slice(0,10),item.case_reference||"General",item.storage_tier,item.provider,String(item.bytes_stored),String(item.amount),item.currency,item.cost_basis,item.invoice_reference||"",item.notes||""]);
-  const csv=rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\\r\\n");
-  const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+  const csv=rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
   const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="siva-retention-storage-costs.csv";link.click();URL.revokeObjectURL(url);
  }
  return <main className="shell">
