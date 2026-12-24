@@ -204,6 +204,10 @@ export async function PATCH(request: NextRequest) {
     if (body.action === "final_disposal") {
       const finalDate = String(body.finalDisposalDate || "");
       if (!isValidDateOnly(finalDate)) return NextResponse.json({ error: "Enter a valid final-disposal date." }, { status: 400 });
+      const futureDate = await db`SELECT ${finalDate}::date > (now() AT TIME ZONE 'Asia/Kolkata')::date AS is_future`;
+      if (futureDate[0]?.is_future === true) {
+        return NextResponse.json({ error: "The final-disposal date cannot be in the future." }, { status: 400 });
+      }
       const rows = await db().begin(async tx => {
         const current = await tx`SELECT * FROM legal_holds WHERE id=${holdId} AND tenant_id=${session!.tenantId} FOR UPDATE`;
         if (!current.length) throw new Error("Legal hold not found.");
