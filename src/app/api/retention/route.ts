@@ -5,6 +5,8 @@ import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
 const managers = ["owner", "admin"];
+const holdableRecordTypes = new Set(["sales","sale_items","purchases","purchase_items","sale_payments","sale_refunds","expenses"]);
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function validText(value: unknown, max: number) {
   return typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
@@ -61,8 +63,8 @@ export async function POST(request: NextRequest) {
         recordId: String(item?.recordId || "").trim(),
         category: String(item?.category || "").trim()
       }));
-      if (normalized.some((r: any) => !validText(r.recordType, 80) || !validText(r.recordId, 160) || !validText(r.category, 100))) {
-        return NextResponse.json({ error: "Every scoped record needs a type, record ID and category." }, { status: 400 });
+      if (normalized.some((r: any) => !holdableRecordTypes.has(r.recordType) || !uuidPattern.test(r.recordId) || !validText(r.category, 100))) {
+        return NextResponse.json({ error: "Use a supported GST table name, exact record UUID and category for every scoped record." }, { status: 400 });
       }
       const unique = new Map<string, { recordType: string; recordId: string; category: string }>();
       for (const record of normalized) unique.set(record.recordType + ":" + record.recordId, record);
