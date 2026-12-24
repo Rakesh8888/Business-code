@@ -74,6 +74,17 @@ export async function POST(request: NextRequest) {
           VALUES (${session!.tenantId},${caseReference},${authority},${description},${annualReturnDueDate}::date,(${annualReturnDueDate}::date + interval '72 months')::date,${session!.userId})
           RETURNING id,case_reference,status,annual_return_due_date,ordinary_deadline`;
         for (const record of unique.values()) {
+          let found: any[] = [];
+          switch (record.recordType) {
+            case "sales": found = await tx`SELECT id FROM sales WHERE id=${record.recordId}::uuid AND tenant_id=${session!.tenantId} LIMIT 1`; break;
+            case "sale_items": found = await tx`SELECT id FROM sale_items WHERE id=${record.recordId}::uuid AND tenant_id=${session!.tenantId} LIMIT 1`; break;
+            case "purchases": found = await tx`SELECT id FROM purchases WHERE id=${record.recordId}::uuid AND tenant_id=${session!.tenantId} LIMIT 1`; break;
+            case "purchase_items": found = await tx`SELECT id FROM purchase_items WHERE id=${record.recordId}::uuid AND tenant_id=${session!.tenantId} LIMIT 1`; break;
+            case "sale_payments": found = await tx`SELECT id FROM sale_payments WHERE id=${record.recordId}::uuid AND tenant_id=${session!.tenantId} LIMIT 1`; break;
+            case "sale_refunds": found = await tx`SELECT id FROM sale_refunds WHERE id=${record.recordId}::uuid AND tenant_id=${session!.tenantId} LIMIT 1`; break;
+            case "expenses": found = await tx`SELECT id FROM expenses WHERE id=${record.recordId}::uuid AND tenant_id=${session!.tenantId} LIMIT 1`; break;
+          }
+          if (!found.length) throw new Error("A scoped record was not found in this business. No legal hold was created.");
           await tx`INSERT INTO legal_hold_records(tenant_id,hold_id,record_type,record_id,record_category)
             VALUES (${session!.tenantId},${created[0].id},${record.recordType},${record.recordId},${record.category})
             ON CONFLICT DO NOTHING`;
