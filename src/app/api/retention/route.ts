@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
     }
     return NextResponse.json({ records }, { headers: { "Cache-Control": "no-store" } });
   }
-  const [holds, costs, totals] = await Promise.all([
+  const [holds, costs, totals, caReviews] = await Promise.all([
     db`SELECT h.id,h.case_reference,h.authority,h.description,h.status,h.annual_return_due_date,h.ordinary_deadline,
       h.final_disposal_date,h.extended_deadline,h.started_at,h.released_at,
       count(r.id)::int AS scoped_record_count
@@ -86,9 +86,17 @@ export async function GET(request: NextRequest) {
       cost_basis,currency,COALESCE(sum(amount),0)::numeric(14,2) AS total
       FROM storage_cost_entries WHERE tenant_id=${tenantId}
       GROUP BY CASE WHEN hold_id IS NULL THEN 'general' ELSE 'legal_hold' END,cost_basis,currency
-      ORDER BY cost_scope,cost_basis,currency`
+      ORDER BY cost_scope,cost_basis,currency
+    ,
+    db`SELECT r.id,r.hold_id,h.case_reference,r.ca_name,r.ca_registration_number,
+      r.review_status,r.review_notes,r.reviewed_at,u.email AS recorded_by_email
+      FROM retention_ca_reviews r
+      JOIN legal_holds h ON h.id=r.hold_id AND h.tenant_id=r.tenant_id
+      JOIN users u ON u.id=r.recorded_by AND u.tenant_id=r.tenant_id
+      WHERE r.tenant_id=${tenantId}
+      ORDER BY r.reviewed_at DESC LIMIT 300``
   ]);
-  return NextResponse.json({ holds, costs, totals }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ holds, costs, totals, caReviews }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: NextRequest) {
@@ -183,6 +191,35 @@ export async function POST(request: NextRequest) {
         return rows[0];
       });
       return NextResponse.json({ cost: result }, { status: 201 });
+    }
+    if (body.type === "ca_review") {
+      const holdId = String(body.holdId || "");
+      const caName = String(body.caName || "").trim();
+      const registration = String(body.caRegistrationNumber || "").trim().toUpperCase();
+      const reviewStatus = String(body.reviewStatus || "");
+      const notes = String(body.reviewNotes || "").trim();
+      if (!uuidPattern.test(holdId) || !validText(caName,160) ||
+          !/^[A-Z0-9][A-Z0-9/ -]{1,39}$/.test(registration) ||
+          !["approved","changes_requested","rejected"].includes(reviewStatus) ||
+          !validText(notes,2000)) {
+        return NextResponse.json({ error: "Enter valid CA identity, review decision and notes." }, { status: 400 });
+      }
+      const review = await db().begin(async tx => {
+        const holdRows = await tx`SELECT id,case_reference,status FROM legal_holds
+          WHERE id=${holdId} AND tenant_id=${session!.tenantId} FOR UPDATE`;
+        if (!holdRows.length) throw new Error("Legal hold not found for this business.");
+        if (holdRows[0].status === "released") throw new Error("A released legal hold cannot receive a new sign-off.");
+        const rows = await tx`INSERT INTO retention_ca_reviews
+          (tenant_id,hold_id,ca_name,ca_registration_number,review_status,review_notes,recorded_by)
+          VALUES (${session!.tenantId},${holdId},${caName},${registration},${reviewStatus},${notes},${session!.userId})
+          RETURNING id,hold_id,ca_name,ca_registration_number,review_status,review_notes,reviewed_at`;
+        await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role,
+          action: "retention.ca_review.recorded", entityType: "legal_hold", entityId: holdId,
+          summary: "Recorded CA review for " + String(holdRows[0].case_reference),
+          afterData: rows[0] });
+        return rows[0];
+      });
+      return NextResponse.json({ review }, { status: 201 });
     }
     return NextResponse.json({ error: "Choose a valid record type." }, { status: 400 });
   } catch (error) {
