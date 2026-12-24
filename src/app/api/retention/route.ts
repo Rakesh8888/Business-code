@@ -93,7 +93,7 @@ export async function GET(request: NextRequest) {
       JOIN legal_holds h ON h.id=r.hold_id AND h.tenant_id=r.tenant_id
       JOIN users u ON u.id=r.recorded_by AND u.tenant_id=r.tenant_id
       WHERE r.tenant_id=${tenantId}
-      ORDER BY r.reviewed_at DESC LIMIT 300``
+      ORDER BY r.reviewed_at DESC LIMIT 300`
   ]);
   return NextResponse.json({ holds, costs, totals, caReviews }, { headers: { "Cache-Control": "no-store" } });
 }
