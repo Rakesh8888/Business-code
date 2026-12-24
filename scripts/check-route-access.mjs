@@ -75,6 +75,15 @@ for (const [label, path, markers] of checked) {
     if (!source.includes(marker)) failures.push(label + ": missing expected control marker " + marker);
   }
 }
+const retentionSource = readFileSync(new URL("../src/app/api/retention/route.ts", import.meta.url), "utf8");
+for (const method of ["POST", "PATCH"]) {
+  const start = retentionSource.indexOf("export async function " + method + "(request: NextRequest)");
+  const end = retentionSource.indexOf("export async function ", start + 1);
+  const block = retentionSource.slice(start, end < 0 ? undefined : end);
+  if (start < 0 || !block.includes("requireSameOrigin(request)") || !block.includes('requireSession({ roles: managers })')) {
+    failures.push("Legal retention " + method + ": same-origin and Owner/Admin session guards must both be present");
+  }
+}
 if (failures.length) {
   console.error("Route access guard failed:\n" + failures.join("\n"));
   process.exit(1);
