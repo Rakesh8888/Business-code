@@ -22,49 +22,47 @@ export async function GET(request: NextRequest) {
     if (!holdableRecordTypes.has(recordType)) return NextResponse.json({ error: "Unsupported record type." }, { status: 400 });
     if (search.length < 2) return NextResponse.json({ records: [] });
     const pattern = "%" + search + "%";
-  const { session, response } = await requireSession({ roles: managers });
   if (response) return response;
-  const tenantId = session!.tenantId;") + "%";
     let records: any[] = [];
     switch (recordType) {
       case "sales":
-        records = await db()`SELECT id, invoice_no AS label, grand_total AS amount, created_at AS record_date
-          FROM sales WHERE tenant_id=${tenantId} AND invoice_no ILIKE ${pattern} ESCAPE '\\'
+        records = await db`SELECT id, invoice_no AS label, grand_total AS amount, created_at AS record_date
+          FROM sales WHERE tenant_id=${tenantId} AND invoice_no ILIKE ${pattern}
           ORDER BY created_at DESC LIMIT 30`;
         break;
       case "purchases":
-        records = await db()`SELECT id, COALESCE(reference_no, id::text) AS label, total AS amount, created_at AS record_date
-          FROM purchases WHERE tenant_id=${tenantId} AND (COALESCE(reference_no,'') ILIKE ${pattern} ESCAPE '\\' OR id::text ILIKE ${pattern})
+        records = await db`SELECT id, COALESCE(reference_no, id::text) AS label, total AS amount, created_at AS record_date
+          FROM purchases WHERE tenant_id=${tenantId} AND (COALESCE(reference_no,'') ILIKE ${pattern} OR id::text ILIKE ${pattern})
           ORDER BY created_at DESC LIMIT 30`;
         break;
       case "expenses":
-        records = await db()`SELECT id, category AS label, amount, spent_on AS record_date
-          FROM expenses WHERE tenant_id=${tenantId} AND (category ILIKE ${pattern} ESCAPE '\\' OR COALESCE(note,'') ILIKE ${pattern} ESCAPE '\\')
+        records = await db`SELECT id, category AS label, amount, spent_on AS record_date
+          FROM expenses WHERE tenant_id=${tenantId} AND (category ILIKE ${pattern} OR COALESCE(note,'') ILIKE ${pattern})
           ORDER BY spent_on DESC LIMIT 30`;
         break;
       case "sale_items":
-        records = await db()`SELECT i.id, i.product_name || ' · ' || s.invoice_no AS label, i.line_total AS amount, s.created_at AS record_date
+        records = await db`SELECT i.id, i.product_name || ' · ' || s.invoice_no AS label, i.line_total AS amount, s.created_at AS record_date
           FROM sale_items i JOIN sales s ON s.id=i.sale_id AND s.tenant_id=i.tenant_id
-          WHERE i.tenant_id=${tenantId} AND (i.product_name ILIKE ${pattern} ESCAPE '\\' OR s.invoice_no ILIKE ${pattern} ESCAPE '\\')
+          WHERE i.tenant_id=${tenantId} AND (i.product_name ILIKE ${pattern} OR s.invoice_no ILIKE ${pattern})
           ORDER BY s.created_at DESC LIMIT 30`;
         break;
       case "purchase_items":
-        records = await db()`SELECT i.id, COALESCE(p.reference_no,'Purchase') || ' · ' || pr.name AS label, i.quantity*i.unit_cost AS amount, p.created_at AS record_date
+        records = await db`SELECT i.id, COALESCE(p.reference_no,'Purchase') || ' · ' || pr.name AS label, i.quantity*i.unit_cost AS amount, p.created_at AS record_date
           FROM purchase_items i JOIN purchases p ON p.id=i.purchase_id AND p.tenant_id=i.tenant_id
           JOIN products pr ON pr.id=i.product_id AND pr.tenant_id=i.tenant_id
-          WHERE i.tenant_id=${tenantId} AND (pr.name ILIKE ${pattern} ESCAPE '\\' OR COALESCE(p.reference_no,'') ILIKE ${pattern} ESCAPE '\\')
+          WHERE i.tenant_id=${tenantId} AND (pr.name ILIKE ${pattern} OR COALESCE(p.reference_no,'') ILIKE ${pattern})
           ORDER BY p.created_at DESC LIMIT 30`;
         break;
       case "sale_payments":
-        records = await db()`SELECT p.id, s.invoice_no || ' · ' || p.payment_method AS label, p.amount, p.received_at AS record_date
+        records = await db`SELECT p.id, s.invoice_no || ' · ' || p.payment_method AS label, p.amount, p.received_at AS record_date
           FROM sale_payments p JOIN sales s ON s.id=p.sale_id AND s.tenant_id=p.tenant_id
-          WHERE p.tenant_id=${tenantId} AND (s.invoice_no ILIKE ${pattern} ESCAPE '\\' OR p.reference_no ILIKE ${pattern} ESCAPE '\\')
+          WHERE p.tenant_id=${tenantId} AND (s.invoice_no ILIKE ${pattern} OR p.reference_no ILIKE ${pattern})
           ORDER BY p.received_at DESC LIMIT 30`;
         break;
       case "sale_refunds":
-        records = await db()`SELECT r.id, s.invoice_no || ' · refund' AS label, r.amount, r.created_at AS record_date
+        records = await db`SELECT r.id, s.invoice_no || ' · refund' AS label, r.amount, r.created_at AS record_date
           FROM sale_refunds r JOIN sales s ON s.id=r.sale_id AND s.tenant_id=r.tenant_id
-          WHERE r.tenant_id=${tenantId} AND (s.invoice_no ILIKE ${pattern} ESCAPE '\\' OR COALESCE(r.reference_no,'') ILIKE ${pattern} ESCAPE '\\')
+          WHERE r.tenant_id=${tenantId} AND (s.invoice_no ILIKE ${pattern} OR COALESCE(r.reference_no,'') ILIKE ${pattern})
           ORDER BY r.created_at DESC LIMIT 30`;
         break;
     }
@@ -97,7 +95,6 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const originError = requireSameOrigin(request);
   if (originError) return originError;
-  const { session, response } = await requireSession({ roles: managers });
   if (response) return response;
   try {
     const body = await request.json();
@@ -196,7 +193,6 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const originError = requireSameOrigin(request);
   if (originError) return originError;
-  const { session, response } = await requireSession({ roles: managers });
   if (response) return response;
   try {
     const body = await request.json();
