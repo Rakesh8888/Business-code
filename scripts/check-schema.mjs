@@ -20,7 +20,19 @@ const subscriptions = readFileSync(new URL("../database/migrations/018_subscript
 const trialExpiry = readFileSync(new URL("../database/migrations/019_trial_expiry_required.sql", import.meta.url), "utf8");
 const trace360 = readFileSync(new URL("../database/migrations/020_erp_trace360_foundation.sql", import.meta.url), "utf8");
 const staffPhone = readFileSync(new URL("../database/migrations/021_staff_phone_verification.sql", import.meta.url), "utf8");
+const retention = readFileSync(new URL("../database/migrations/022_legal_hold_storage_cost_manager.sql", import.meta.url), "utf8");
 const checks = [
+  ["Legal hold and storage cost manager", retention, [
+    "CREATE TABLE IF NOT EXISTS public.legal_holds",
+    "CREATE TABLE IF NOT EXISTS public.legal_hold_records",
+    "CREATE TABLE IF NOT EXISTS public.storage_cost_entries",
+    "extended_deadline date",
+    "GREATEST(ordinary_deadline",
+    "prevent_retention_evidence_mutation",
+    "legal_hold_records_no_mutation",
+    "storage_cost_entries_no_mutation",
+    "legal_holds_no_delete",
+  ]],
   ["Staff mobile verification", staffPhone, ["ADD COLUMN IF NOT EXISTS phone_verified_at", "CREATE TABLE IF NOT EXISTS public.staff_phone_verifications", "attempts BETWEEN 0 AND 3", "verified_at", "consumed_at"]],
   ["Trace360 branch, stock, POS and incident schema", trace360, ["CREATE TABLE IF NOT EXISTS public.branches", "CREATE TABLE IF NOT EXISTS public.branch_inventory", "CREATE TABLE IF NOT EXISTS public.pos_terminals", "CREATE TABLE IF NOT EXISTS public.incident_tickets", "CREATE TABLE IF NOT EXISTS public.tenant_discount_policies", "CREATE TABLE IF NOT EXISTS public.branch_stock_transfers", "CREATE TABLE IF NOT EXISTS public.branch_stock_transfer_items", "erp_set_sale_provenance", "erp_protect_sale_provenance", "erp_assign_employee_code", "employee_code text", "trace360"]],
   ["append-only audit logs", audit, [
