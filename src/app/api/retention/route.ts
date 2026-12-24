@@ -166,8 +166,8 @@ export async function PATCH(request: NextRequest) {
         if (!current.length) throw new Error("Legal hold not found.");
         if (current[0].status === "released") throw new Error("This hold is already released.");
         if (!current[0].final_disposal_date || !current[0].extended_deadline) throw new Error("Record the case final-disposal date first.");
-        const today = new Date().toISOString().slice(0,10);
-        if (String(current[0].extended_deadline).slice(0,10) > today) throw new Error("The calculated retention deadline has not passed yet.");
+        const deadlineCheck = await tx`SELECT ${current[0].extended_deadline}::date <= (now() AT TIME ZONE 'Asia/Kolkata')::date AS passed`;
+        if (deadlineCheck[0]?.passed !== true) throw new Error("The calculated retention deadline has not passed yet.");
         const updated = await tx`UPDATE legal_holds SET status='released',released_at=now(),released_by=${session!.userId},updated_at=now()
           WHERE id=${holdId} AND tenant_id=${session!.tenantId}
           RETURNING id,case_reference,status,released_at`;
