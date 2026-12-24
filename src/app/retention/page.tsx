@@ -39,13 +39,13 @@ export default function RetentionPage(){
   <header className="top"><div><div className="brand">Siva Billing ERP</div><div className="muted">Legal Hold & Extended Storage Cost Manager</div></div><a className="secondary" href="/">Back to Dashboard</a></header>
   <section className="card"><p className="eyebrow">COMPLIANCE</p><h1>Retention & Storage Costs</h1><p className="muted">Track ordinary retention dates, case-specific legal holds and the extra cost of preserving records. This is a management and accounting report, not government reimbursement or an automatic tax deduction.</p></section>
   {error&&<div className="alert" role="alert">{error}</div>}{notice&&<div className="success" role="status">{notice}</div>}
-  <section className="card"><h2>Create Legal Hold</h2><p className="muted small">Add only records connected to the appeal, proceeding or investigation. Do not place the whole business database on hold by default.</p>
+  <section className="card"><h2>Create Legal Hold</h2><p className="muted small">Add only records connected to the appeal, proceeding or investigation. Use the exact database record UUID and supported table name. Do not place the whole business database on hold by default.</p>
    <form className="form-grid" onSubmit={createHold}>
     <label>Case / reference number<input className="field" maxLength={120} value={hold.caseReference} onChange={e=>setHold(v=>({...v,caseReference:e.target.value}))} required/></label>
     <label>Authority / forum<input className="field" maxLength={160} placeholder="GST department / Appellate Authority / Tribunal / Court" value={hold.authority} onChange={e=>setHold(v=>({...v,authority:e.target.value}))} required/></label>
     <label>Scope / reason<textarea className="field" maxLength={1000} value={hold.description} onChange={e=>setHold(v=>({...v,description:e.target.value}))} required/></label>
     <label>Annual return due date (GST)<input className="field" type="date" value={hold.annualReturnDueDate} onChange={e=>setHold(v=>({...v,annualReturnDueDate:e.target.value}))} required/></label>
-    <label>Scoped records <span className="muted small">(one per line: type | record ID | category)</span><textarea className="field" rows={5} placeholder={"invoice | INV-2020-001 | sales invoice\npurchase | PUR-2020-003 | purchase record"} value={hold.records} onChange={e=>setHold(v=>({...v,records:e.target.value}))} required/></label>
+    <label>Scoped records <span className="muted small">(one per line: table name | record UUID | category)</span><textarea className="field" rows={5} placeholder={"invoice | INV-2020-001 | sales invoice\npurchase | PUR-2020-003 | purchase record"} value={hold.records} onChange={e=>setHold(v=>({...v,records:e.target.value}))} required/></label>
     <button className="action" disabled={busy}>{busy?"Saving…":"Create Legal Hold"}</button>
    </form>
   </section>
