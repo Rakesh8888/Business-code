@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requireSession, requireSameOrigin } from "@/lib/http";
+import { requireSession, requireSameOrigin, isValidDateOnly } from "@/lib/http";
 import { writeAudit } from "@/lib/audit";
 import { requireFeature, featureEnabled } from "@/lib/features";
 export const runtime = "nodejs";
@@ -16,7 +16,7 @@ export async function POST(request:NextRequest){
   if (originError) return originError;
  const {session,response}=await requireSession();if(response)return response;
  try{
-  const b=await request.json();const lines=Array.isArray(b.items)?b.items:[];
+  const b=await request.json();const documentDate=String(b.documentDate||new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"}));if(!isValidDateOnly(documentDate))return NextResponse.json({error:"Enter a valid invoice date."},{status:400});const lines=Array.isArray(b.items)?b.items:[];
   if(!lines.length||lines.length>100)return NextResponse.json({error:"A bill must contain 1 to 100 items."},{status:400});
   // Merge duplicate product rows before stock validation. Otherwise two rows can
   // each pass against the same pre-sale stock and collectively oversell inventory.
@@ -106,7 +106,7 @@ export async function POST(request:NextRequest){
     if(!shift.length)throw new Error("Open your cashier shift before accepting cash payments.");
    }
    const invoice="SIVA-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+crypto.randomUUID().slice(0,8).toUpperCase();
-   const saleRows=await tx`INSERT INTO sales(tenant_id,invoice_no,customer_id,subtotal,tax_total,discount,grand_total,payment_method,payment_status,order_channel,marketplace,marketplace_order_id,notes,created_by) VALUES(${session!.tenantId},${invoice},${resolvedCustomerId},${subtotal},${taxTotal},${discount},${grand},${paymentMethod},${paymentStatus},${orderChannel},${marketplace},${marketplaceOrderId},${b.notes||null},${session!.userId}) RETURNING id,invoice_no,grand_total,created_at,bill_tracking_id,branch_id,pos_terminal_code,bill_verification_token`;
+   const saleRows=await tx`INSERT INTO sales(tenant_id,invoice_no,customer_id,subtotal,tax_total,discount,grand_total,payment_method,payment_status,order_channel,marketplace,marketplace_order_id,notes,created_by,document_date) VALUES(${session!.tenantId},${invoice},${resolvedCustomerId},${subtotal},${taxTotal},${discount},${grand},${paymentMethod},${paymentStatus},${orderChannel},${marketplace},${marketplaceOrderId},${b.notes||null},${session!.userId},${documentDate}::date) RETURNING id,invoice_no,grand_total,created_at,document_date,bill_tracking_id,branch_id,pos_terminal_code,bill_verification_token`;
    const sale=saleRows[0];
    if(paidAmount>0){const receipts=paymentMethod==="split"?normalizedBreakdown:[{method:paymentMethod,amount:paidAmount}];for(const receipt of receipts)await tx`INSERT INTO sale_payments(tenant_id,sale_id,amount,payment_method,received_by) VALUES(${session!.tenantId},${sale.id},${receipt.amount},${receipt.method},${session!.userId})`;}
    if(phoneE164){
