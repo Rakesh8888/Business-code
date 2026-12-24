@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   if (recordType) {
     if (!holdableRecordTypes.has(recordType)) return NextResponse.json({ error: "Unsupported record type." }, { status: 400 });
     if (search.length < 2) return NextResponse.json({ records: [] });
-    const pattern = "%" + search.replace(/[\\%_]/g, "\\export async function GET() {
+    const pattern = "%" + search + "%";
   const { session, response } = await requireSession({ roles: managers });
   if (response) return response;
   const tenantId = session!.tenantId;") + "%";
