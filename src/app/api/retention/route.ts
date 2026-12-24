@@ -15,7 +15,7 @@ export async function GET() {
   if (response) return response;
   const tenantId = session!.tenantId;
   const [holds, costs, totals] = await Promise.all([
-    db`SELECT h.id,h.case_reference,h.authority,h.description,h.status,h.ordinary_deadline,
+    db`SELECT h.id,h.case_reference,h.authority,h.description,h.status,h.annual_return_due_date,h.ordinary_deadline,
       h.final_disposal_date,h.extended_deadline,h.started_at,h.released_at,
       count(r.id)::int AS scoped_record_count
       FROM legal_holds h LEFT JOIN legal_hold_records r
@@ -49,12 +49,12 @@ export async function POST(request: NextRequest) {
       const caseReference = String(body.caseReference || "").trim();
       const authority = String(body.authority || "").trim();
       const description = String(body.description || "").trim();
-      const ordinaryDeadline = String(body.ordinaryDeadline || "");
+      const annualReturnDueDate = String(body.annualReturnDueDate || "");
       const records = body.records;
       if (!validText(caseReference, 120) || !validText(authority, 160) ||
-          !validText(description, 1000) || !isValidDateOnly(ordinaryDeadline) ||
+          !validText(description, 1000) || !isValidDateOnly(annualReturnDueDate) ||
           !Array.isArray(records) || records.length < 1 || records.length > 500) {
-        return NextResponse.json({ error: "Enter the case details, valid ordinary deadline and 1–500 scoped records." }, { status: 400 });
+        return NextResponse.json({ error: "Enter the case details, valid annual-return due date and 1–500 scoped records." }, { status: 400 });
       }
       const normalized = records.map((item: any) => ({
         recordType: String(item?.recordType || "").trim(),
@@ -64,12 +64,13 @@ export async function POST(request: NextRequest) {
       if (normalized.some((r: any) => !validText(r.recordType, 80) || !validText(r.recordId, 160) || !validText(r.category, 100))) {
         return NextResponse.json({ error: "Every scoped record needs a type, record ID and category." }, { status: 400 });
       }
-      const unique = new Map(normalized.map((r: any) => [r.recordType + ":" + r.recordId, r]));
+      const unique = new Map<string, { recordType: string; recordId: string; category: string }>();
+      for (const record of normalized) unique.set(record.recordType + ":" + record.recordId, record);
       const hold = await db().begin(async tx => {
         const created = await tx`INSERT INTO legal_holds
-          (tenant_id,case_reference,authority,description,ordinary_deadline,created_by)
-          VALUES (${session!.tenantId},${caseReference},${authority},${description},${ordinaryDeadline}::date,${session!.userId})
-          RETURNING id,case_reference,status,ordinary_deadline`;
+          (tenant_id,case_reference,authority,description,annual_return_due_date,ordinary_deadline,created_by)
+          VALUES (${session!.tenantId},${caseReference},${authority},${description},${annualReturnDueDate}::date,(${annualReturnDueDate}::date + interval '72 months')::date,${session!.userId})
+          RETURNING id,case_reference,status,annual_return_due_date,ordinary_deadline`;
         for (const record of unique.values()) {
           await tx`INSERT INTO legal_hold_records(tenant_id,hold_id,record_type,record_id,record_category)
             VALUES (${session!.tenantId},${created[0].id},${record.recordType},${record.recordId},${record.category})
