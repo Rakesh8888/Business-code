@@ -22,7 +22,17 @@ const trace360 = readFileSync(new URL("../database/migrations/020_erp_trace360_f
 const staffPhone = readFileSync(new URL("../database/migrations/021_staff_phone_verification.sql", import.meta.url), "utf8");
 const retention = readFileSync(new URL("../database/migrations/022_legal_hold_storage_cost_manager.sql", import.meta.url), "utf8");
 const retentionCA = readFileSync(new URL("../database/migrations/023_retention_ca_review_signoff.sql", import.meta.url), "utf8");
+const gstFY = readFileSync(new URL("../database/migrations/024_gst_financial_year_mapping.sql", import.meta.url), "utf8");
 const checks = [
+  ["GST financial year mapping", gstFY, [
+    "ADD COLUMN IF NOT EXISTS document_date date",
+    "CREATE TABLE IF NOT EXISTS public.gst_financial_years",
+    "annual_return_due_date date NOT NULL",
+    "prevent_gst_financial_year_overlap",
+    "gst_financial_year_no_overlap",
+    "sales_tenant_document_date_idx",
+    "purchases_tenant_document_date_idx",
+  ]],
   ["Legal hold and storage cost manager", retention, [
     "CREATE TABLE IF NOT EXISTS public.legal_holds",
     "CREATE TABLE IF NOT EXISTS public.legal_hold_records",
