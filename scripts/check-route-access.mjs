@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 
 const policies = [
+  ["GST financial year register is Owner/Admin only and same-origin protected", "src/app/api/retention/financial-years/route.ts", ["requireSession({ roles: managers })", "requireSameOrigin(request)", "session!.tenantId", "annual_return_due_date", "dueDateReference", "retention.financial_year.created"]],
+  ["GST financial year report is Owner/Admin only, tenant-scoped and read-only", "src/app/api/retention/financial-years/report/route.ts", ["requireSession({ roles: managers })", "session!.tenantId", "document_date", "spent_on", "72 months", "deletionEnabled: false"]],
   ["Legal retention coverage inventory is Owner/Admin only, tenant-scoped and read-only", "src/app/api/retention/coverage/route.ts", ['requireSession({ roles: managers })', "session!.tenantId", "deletionEnabled: false", "missing_fiscal_year_and_annual_return_due_date", "FROM sales s WHERE s.tenant_id=", "FROM expenses e WHERE e.tenant_id="]],
   ["Legal retention API is Owner/Admin only, tenant-scoped and same-origin protected", "src/app/api/retention/route.ts", ['requireSession({ roles: managers })', "requireSameOrigin(request)", "session!.tenantId", "request.nextUrl.searchParams", "FROM sales WHERE tenant_id=", "FROM expenses WHERE tenant_id=", "retention.legal_hold.created", "retention.storage_cost.recorded", "retention.legal_hold.released", "retention.ca_review.recorded", "retention_ca_reviews", "WHERE r.tenant_id="]],
   ["customer API", "src/app/api/customers/route.ts", ["requireSession()", "tenant_id="]],
@@ -8,9 +10,9 @@ const policies = [
   ["payment API", "src/app/api/payments/route.ts", ["requireSession()", "session!.tenantId"]],
   ["product collection API", "src/app/api/products/route.ts", ["requireSession()", "owner","admin","manager"]],
   ["product item API", "src/app/api/products/[id]/route.ts", ["requireSession()", "owner","admin","manager", "session!.tenantId"]],
-  ["purchase API", "src/app/api/purchases/route.ts", ["requireSession()", "owner","admin","manager", "session!.tenantId"]],
+  ["purchase API", "src/app/api/purchases/route.ts", ["requireSession()", "owner","admin","manager", "session!.tenantId", "documentDate", "document_date"]],
   ["reports API", "src/app/api/reports/summary/route.ts", ["requireSession()", "owner","admin","manager", "session!.tenantId"]],
-  ["sales API", "src/app/api/sales/route.ts", ["requireSession()", "session!.tenantId", "Only management can apply invoice discounts."]],
+  ["sales API", "src/app/api/sales/route.ts", ["requireSession()", "session!.tenantId", "Only management can apply invoice discounts.", "documentDate", "document_date"]],
   ["staff API", "src/app/api/staff/route.ts", ["requireSession()", "owner", "admin", "staff_role_changed", "STAFF_PHONE_NOT_VERIFIED"]],
   ["staff mobile OTP request API", "src/app/api/staff/phone/otp/request/route.ts", ['requireSameOrigin(request)', 'requireSession({ roles: ["owner", "admin"] })', "TEXTBEE_API_KEY", "staff_otp_ip:"]],
   ["staff mobile OTP verification API", "src/app/api/staff/phone/otp/verify/route.ts", ['requireSameOrigin(request)', 'requireSession({ roles: ["owner", "admin"] })', "timingSafeEqual", "verified_at=now()"]],
