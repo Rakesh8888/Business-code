@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     if (!holdableRecordTypes.has(recordType)) return NextResponse.json({ error: "Unsupported record type." }, { status: 400 });
     if (search.length < 2) return NextResponse.json({ records: [] });
     const pattern = "%" + search + "%";
-    let records: any[] = [];
+    let records: any = [];
     switch (recordType) {
       case "sales":
         records = await db`SELECT id, invoice_no AS label, grand_total AS amount, created_at AS record_date
@@ -204,7 +204,7 @@ export async function PATCH(request: NextRequest) {
     if (body.action === "final_disposal") {
       const finalDate = String(body.finalDisposalDate || "");
       if (!isValidDateOnly(finalDate)) return NextResponse.json({ error: "Enter a valid final-disposal date." }, { status: 400 });
-      const futureDate = await db`SELECT ${finalDate}::date > (now() AT TIME ZONE 'Asia/Kolkata')::date AS is_future`;
+      const futureDate: any = await db`SELECT ${finalDate}::date > (now() AT TIME ZONE 'Asia/Kolkata')::date AS is_future`;
       if (futureDate[0]?.is_future === true) {
         return NextResponse.json({ error: "The final-disposal date cannot be in the future." }, { status: 400 });
       }
