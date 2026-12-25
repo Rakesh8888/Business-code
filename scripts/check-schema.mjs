@@ -25,7 +25,16 @@ const retention = readFileSync(new URL("../database/migrations/022_legal_hold_st
 const retentionCA = readFileSync(new URL("../database/migrations/023_retention_ca_review_signoff.sql", import.meta.url), "utf8");
 const gstFY = readFileSync(new URL("../database/migrations/024_gst_financial_year_mapping.sql", import.meta.url), "utf8");
 const loyalty = readFileSync(new URL("../database/migrations/026_digital_loyalty_stamp_cards.sql", import.meta.url), "utf8");
+const loyaltySlabs = readFileSync(new URL("../database/migrations/027_loyalty_purchase_value_slabs.sql", import.meta.url), "utf8");
 const checks = [
+  ["Owner-configured loyalty purchase slabs", loyaltySlabs, [
+    "RENAME COLUMN amount_per_stamp TO legacy_amount_per_stamp",
+    "RENAME COLUMN amount_per_stamp TO tier_minimum_amount",
+    "CREATE TABLE IF NOT EXISTS loyalty_stamp_tiers",
+    "minimum_purchase_amount numeric(14,2) NOT NULL CHECK (minimum_purchase_amount > 0)",
+    "stamps_awarded integer NOT NULL CHECK (stamps_awarded BETWEEN 1 AND 50)",
+    "UNIQUE (tenant_id, minimum_purchase_amount)",
+  ]],
   ["digital loyalty stamp cards", loyalty, [
     "CREATE TABLE IF NOT EXISTS loyalty_program_settings",
     "stamps_required integer NOT NULL DEFAULT 10",
