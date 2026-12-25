@@ -32,6 +32,18 @@ function expect(r, status, label) {
   if (r.status !== status) throw new Error(label + " expected HTTP " + status + ", got " + r.status + ": " + String(r.data?.error || "request failed").slice(0, 240));
 }
 function assert(ok, message) { if (!ok) throw new Error(message); }
+async function waitForProductStock(cookie, productId, expected, label) {
+  let last = null;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    last = await request("/api/products", cookie);
+    expect(last, 200, label);
+    const product = (last.data.products || []).find(item => String(item.id) === String(productId));
+    if (product && Number(product.stock) === expected) return last;
+    if (attempt < 19) await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  const actual = (last?.data?.products || []).find(item => String(item.id) === String(productId))?.stock;
+  throw new Error(label + " did not become consistent within 5 seconds: expected " + expected + ", received " + String(actual));
+}
 async function bootstrapManager() {
   const response = await fetch(new URL("/api/test-auth/bootstrap", base), {
     method: "POST", redirect: "manual",
@@ -145,8 +157,8 @@ try {
     "Dispatch transaction stock mismatch: " + JSON.stringify(dispatchStock || null) + "; expected source stock " + (initialSourceStock - 2) + ".");
   assert(Number(dispatchStock.totalStock) === initialTotalStock - 2,
     "Dispatch transaction total-stock mismatch: expected " + (initialTotalStock - 2) + ", got " + String(dispatchStock?.totalStock));
-  const sourceAfterDispatch = await request("/api/products", ownerCookie);
-  const destinationBeforeReceive = await request("/api/products", managerCookie);
+  const sourceAfterDispatch = await waitForProductStock(ownerCookie, productId, initialSourceStock - 2, "Source stock after dispatch");
+  const destinationBeforeReceive = await waitForProductStock(managerCookie, productId, 0, "Destination stock before receipt");
   expect(sourceAfterDispatch, 200, "Source stock after dispatch");
   expect(destinationBeforeReceive, 200, "Destination stock before receipt");
   const sourceStockAfterDispatch = Number((sourceAfterDispatch.data.products || []).find(p => p.id === productId)?.stock);
@@ -155,7 +167,7 @@ try {
   assert(Number((destinationBeforeReceive.data.products || []).find(p => p.id === productId)?.stock) === 0, "Destination branch stock changed before receipt.");
   const received = await request("/api/trace360/transfers", managerCookie, "PATCH", { transferId: receiveId, decision: "received" });
   expect(received, 200, "Destination Manager receives transfer");
-  const destinationAfterReceive = await request("/api/products", managerCookie);
+  const destinationAfterReceive = await waitForProductStock(managerCookie, productId, 2, "Destination stock after receipt");
   expect(destinationAfterReceive, 200, "Destination stock after receipt");
   assert(Number((destinationAfterReceive.data.products || []).find(p => p.id === productId)?.stock) === 2, "Receipt did not add two units to destination branch.");
   const duplicateReceive = await request("/api/trace360/transfers", managerCookie, "PATCH", { transferId: receiveId, decision: "received" });
@@ -173,8 +185,8 @@ try {
   transferIds.push(reverseId);
   const sourceOwnerReceives = await request("/api/trace360/transfers", ownerCookie, "PATCH", { transferId: reverseId, decision: "received" });
   expect(sourceOwnerReceives, 200, "Source Owner receives reverse transfer");
-  const sourceAfterReverse = await request("/api/products", ownerCookie);
-  const destinationAfterReverse = await request("/api/products", managerCookie);
+  const sourceAfterReverse = await waitForProductStock(ownerCookie, productId, initialSourceStock - 1, "Source stock after reverse receipt");
+  const destinationAfterReverse = await waitForProductStock(managerCookie, productId, 1, "Destination stock after reverse dispatch");
   expect(sourceAfterReverse, 200, "Source stock after reverse transfer");
   expect(destinationAfterReverse, 200, "Destination stock after reverse transfer");
   assert(Number((sourceAfterReverse.data.products || []).find(p => p.id === productId)?.stock) === initialSourceStock - 1, "Reverse receipt did not add one unit to source.");
@@ -191,8 +203,8 @@ try {
   transferIds.push(rejectId);
   const rejected = await request("/api/trace360/transfers", managerCookie, "PATCH", { transferId: rejectId, decision: "rejected" });
   expect(rejected, 200, "Owner rejects transfer");
-  const finalSource = await request("/api/products", ownerCookie);
-  const finalDestination = await request("/api/products", managerCookie);
+  const finalSource = await waitForProductStock(ownerCookie, productId, initialSourceStock, "Source stock after rejected transfer");
+  const finalDestination = await waitForProductStock(managerCookie, productId, 1, "Destination stock after rejected transfer");
   expect(finalSource, 200, "Source stock after rejection");
   expect(finalDestination, 200, "Destination stock after rejection");
   assert(Number((finalSource.data.products || []).find(p => p.id === productId)?.stock) === initialSourceStock - 1, "Rejected transfer did not restore source stock while preserving the one unit already reverse-transferred.");
