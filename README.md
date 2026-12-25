@@ -117,7 +117,7 @@ Authenticated E2E scripts require dedicated TEST Worker session cookies and must
 
 A prior full Test Worker run [51752471710](https://github.com/Rakesh8888/Business-code/actions/runs/51752471710) passed dependency audit, schema/security/route/billing guards, TypeScript, Next.js and Cloudflare builds, Test Worker deployment, PostgreSQL health, authenticated role checks, cashier billing E2E and browser smoke. These historical results do not certify later changes or all modules.
 
-The latest module E2E attempt before the current fixes failed at the Product update/list assertion; the Cashier Billing E2E was consequently skipped in that attempt. A new validation/deployment run is in progress for the current Test Branch revision. Always use the current [GitHub Actions history](https://github.com/Rakesh8888/Business-code/actions) for live status; do not rely on this paragraph as a real-time status feed.
+The latest full Test Worker run [51774400327](https://github.com/Rakesh8888/Business-code/actions/runs/51774400327) passed on 2026-12-25. It passed dependency audit, schema/security/API-route/billing guards, TypeScript, Next.js and Cloudflare builds, Test Worker deployment, PostgreSQL health, unauthenticated API protection, 52 authenticated role checks, module E2E (customers, suppliers, products, purchases, expenses, staff and summary reports), cashier billing E2E, session cleanup and real-browser smoke. These results apply to the isolated Test Worker only. Always use the current [GitHub Actions history](https://github.com/Rakesh8888/Business-code/actions) for live status; do not rely on this paragraph as a real-time status feed.
 
 Still requires explicit runtime verification:
 - complete CRUD for all core modules;

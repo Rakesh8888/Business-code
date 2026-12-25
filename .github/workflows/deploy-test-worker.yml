@@ -7,6 +7,7 @@ on:
       - free-auto-repair-upgrade
     paths-ignore:
       - "docs/**"
+      - "README.md"
   workflow_dispatch:
 
 concurrency:
