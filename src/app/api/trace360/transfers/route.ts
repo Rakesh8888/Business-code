@@ -60,6 +60,7 @@ export async function POST(request: NextRequest) {
         VALUES(${session!.tenantId},${sourceBranchId},${destinationBranchId},${transferNo},${String(body.notes||"").slice(0,500)||null},${session!.userId})
         RETURNING id,transfer_no,status`;
       const prepared=[];
+      const stockChanges=[];
       for (const [productId,quantity] of quantities) {
         const product=await tx`SELECT id,name,stock FROM products WHERE id=${productId} AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE`;
         if (!product.length) throw new Error("A transfer product was not found.");
@@ -77,11 +78,12 @@ export async function POST(request: NextRequest) {
         await tx`INSERT INTO branch_stock_transfer_items(tenant_id,transfer_id,product_id,product_name,quantity)
           VALUES(${session!.tenantId},${header[0].id},${productId},${product[0].name},${quantity})`;
         prepared.push({productId,productName:product[0].name,quantity});
+        stockChanges.push({productId,sourceBranchStock:Number(inventoryUpdate[0].quantity),totalStock:Number(productUpdate[0].stock)});
       }
       await writeAudit(tx,{tenantId:session!.tenantId,actorUserId:session!.userId,actorRole:session!.role,action:"trace360.stock_transfer.dispatched",entityType:"branch_stock_transfer",entityId:String(header[0].id),summary:"Dispatched "+transferNo,afterData:{sourceBranchId,destinationBranchId,items:prepared}});
-      return header[0];
+      return { transfer: header[0], stockChanges };
     });
-    return NextResponse.json({ transfer }, { status: 201 });
+    return NextResponse.json(transfer, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error?error.message:"Could not dispatch stock transfer." }, { status: 400 });
   }
