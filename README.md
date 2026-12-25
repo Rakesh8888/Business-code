@@ -92,7 +92,7 @@ The module provides financial-year mapping, ordinary retention calculations, cas
 - Test Neon branch: `br-still-flower-be1rf189`
 - Test tenant: isolated CI tenant only.
 
-All changes must be developed and verified on `cloudflare-migration-test`. Do not merge the draft PR, alter `main), or deploy/change Production Worker, database, secrets or DNS without separate explicit authorization.
+All changes must be developed and verified on `cloudflare-migration-test`. Do not merge the draft PR, alter `main`, or deploy/change the Production Worker, database, secrets or DNS without separate explicit authorization.
 
 ## Test commands
 
@@ -118,13 +118,13 @@ Authenticated E2E scripts require dedicated TEST Worker session cookies and must
 
 A prior full Test Worker run [51752471710](https://github.com/Rakesh8888/Business-code/actions/runs/51752471710) passed dependency audit, schema/security/route/billing guards, TypeScript, Next.js and Cloudflare builds, Test Worker deployment, PostgreSQL health, authenticated role checks, cashier billing E2E and browser smoke. These historical results do not certify later changes or all modules.
 
-The latest full Test Worker run [51774400327](https://github.com/Rakesh8888/Business-code/actions/runs/51774400327) passed on 2026-12-25. It passed dependency audit, schema/security/API-route/billing guards, TypeScript, Next.js and Cloudflare builds, Test Worker deployment, PostgreSQL health, unauthenticated API protection, 52 authenticated role checks, module E2E (customers, suppliers, products, purchases, expenses, staff and summary reports), cashier billing E2E, session cleanup and real-browser smoke. These results apply to the isolated Test Worker only. A later cross-tenant test [51775606613](https://github.com/Rakesh8888/Business-code/actions/runs/51775606613) confirmed Tenant A could not list Tenant B records, but exposed a stale Tenant A customer-list response when Tenant B read again. Core tenant list/report APIs now vary by session Cookie and have explicit dynamic/no-cache settings. The cross-tenant rerun is still pending and must pass before claiming tenant isolation fully verified. Always use the current [GitHub Actions history](https://github.com/Rakesh8888/Business-code/actions) for live status; do not rely on this paragraph as a real-time status feed.
+The latest full Test Worker run [51774400327](https://github.com/Rakesh8888/Business-code/actions/runs/51774400327) passed on 2026-12-25. It passed dependency audit, schema/security/API-route/billing guards, TypeScript, Next.js and Cloudflare builds, Test Worker deployment, PostgreSQL health, unauthenticated API protection, 52 authenticated role checks, module E2E (customers, suppliers, products, purchases, expenses, staff and summary reports), cashier billing E2E, session cleanup and real-browser smoke. These results apply to the isolated Test Worker only. The first cross-tenant run [51775606613](https://github.com/Rakesh8888/Business-code/actions/runs/51775606613) exposed a stale Tenant A customer-list response when Tenant B read after Tenant A. Core tenant list/report APIs were hardened with dynamic/no-cache settings and `Vary: Cookie`. The follow-up Test Worker run [51776230981](https://github.com/Rakesh8888/Business-code/actions/runs/51776230981) passed the cross-tenant E2E, module E2E, cashier billing E2E, role checks, session cleanup and real-browser smoke after deploying the fix. This verifies the tested isolation scenarios on the isolated Test Worker; it is not a guarantee against every possible authorization flaw. Always use the current [GitHub Actions history](https://github.com/Rakesh8888/Business-code/actions) for live status; do not rely on this paragraph as a real-time status feed.
 
 Still requires explicit runtime verification:
 - complete CRUD for all core modules;
 - authenticated sale-to-print and Trace360 workflows;
 - branch stock transfer;
-- cross-tenant isolation E2E rerun after the session-cache fix;
+- broader adversarial tenant-isolation coverage beyond the scenarios in the passing E2E run;
 - real SMS gateway delivery (requires explicit permission and may incur provider cost);
 - external UPI/bank settlement (a local ledger entry is not settlement proof);
 - database backup and restore drill;
