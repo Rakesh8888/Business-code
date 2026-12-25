@@ -36,10 +36,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid test identity." }, { status: 400 });
     }
 
-    const tenantId = getServerEnv("DEFAULT_TENANT_ID");
-    const testTenantId = getServerEnv("TEST_AUTH_TENANT_ID");
-    if (!tenantId || !testTenantId || testTenantId !== tenantId) {
+    const defaultTenantId = getServerEnv("DEFAULT_TENANT_ID");
+    const primaryTestTenantId = getServerEnv("TEST_AUTH_TENANT_ID");
+    const allowedTestTenantIds = String(getServerEnv("TEST_AUTH_TENANT_IDS") || primaryTestTenantId || "")
+      .split(",").map(value => value.trim()).filter(Boolean);
+    if (!defaultTenantId || !primaryTestTenantId || primaryTestTenantId !== defaultTenantId ||
+        !allowedTestTenantIds.includes(defaultTenantId)) {
       return NextResponse.json({ error: "Dedicated isolated TEST tenant is not configured." }, { status: 503 });
+    }
+    const requestedTenantId = String(body.tenantId ?? defaultTenantId).trim();
+    if (!allowedTestTenantIds.includes(requestedTenantId)) {
+      return NextResponse.json({ error: "Tenant is not in the isolated TEST allowlist." }, { status: 404 });
     }
 
     const users = await db().unsafe(
@@ -48,7 +55,7 @@ export async function POST(request: NextRequest) {
        WHERE tenant_id = $1 AND lower(email) = $2 AND role = $3
          AND active = true AND disabled_at IS NULL
        LIMIT 2`,
-      [tenantId, email, role]
+      [requestedTenantId, email, role]
     );
     if (users.length !== 1) {
       return NextResponse.json({ error: "Dedicated active test account was not found for the requested role." }, { status: 404 });
