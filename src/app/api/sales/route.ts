@@ -56,6 +56,7 @@ export async function POST(request:NextRequest){
   const paymentBreakdown=Array.isArray(b.paymentBreakdown)?b.paymentBreakdown:[];
   if(paymentMethod==="split"&&(!paymentBreakdown.length||paymentBreakdown.some((x:any)=>!["cash","upi"].includes(String(x.method))||!Number.isFinite(Number(x.amount))||Number(x.amount)<=0)))return NextResponse.json({error:"Enter valid Cash and/or UPI amounts."},{status:400});
   const traceEnabled = await featureEnabled(session!.tenantId, "trace360");
+  const loyaltyEnabled = await featureEnabled(session!.tenantId, "loyalty");
   const result=await db().begin(async tx=>{
    const actor=await tx`SELECT branch_id FROM users WHERE id=${session!.userId} AND tenant_id=${session!.tenantId} AND active=true FOR UPDATE`;
    const branchId=actor[0]?.branch_id;
@@ -111,6 +112,30 @@ export async function POST(request:NextRequest){
    const saleRows=await tx`INSERT INTO sales(tenant_id,invoice_no,customer_id,subtotal,tax_total,discount,grand_total,payment_method,payment_status,order_channel,marketplace,marketplace_order_id,notes,created_by,document_date) VALUES(${session!.tenantId},${invoice},${resolvedCustomerId},${subtotal},${taxTotal},${discount},${grand},${paymentMethod},${paymentStatus},${orderChannel},${marketplace},${marketplaceOrderId},${b.notes||null},${session!.userId},${documentDate}::date) RETURNING id,invoice_no,grand_total,created_at,document_date,bill_tracking_id,branch_id,pos_terminal_code,bill_verification_token`;
    const sale=saleRows[0];
    if(paidAmount>0){const receipts=paymentMethod==="split"?normalizedBreakdown:[{method:paymentMethod,amount:paidAmount}];for(const receipt of receipts)await tx`INSERT INTO sale_payments(tenant_id,sale_id,amount,payment_method,received_by) VALUES(${session!.tenantId},${sale.id},${receipt.amount},${receipt.method},${session!.userId})`;}
+   let loyaltyResult: { stamps: number; stampsRequired: number; stampCount: number; cardNumber: number; completed: boolean; reason?: string } | null = null;
+   if (loyaltyEnabled && resolvedCustomerId) {
+    const settingsRows = await tx`SELECT stamps_required, minimum_bill_amount FROM loyalty_program_settings WHERE tenant_id=${session!.tenantId} FOR UPDATE`;
+    const stampsRequired = Number(settingsRows[0]?.stamps_required ?? 10);
+    const minimumBillAmount = Number(settingsRows[0]?.minimum_bill_amount ?? 0);
+    if (paymentStatus !== "paid" || paidAmount < grand) {
+     loyaltyResult = { stamps: 0, stampsRequired, stampCount: 0, cardNumber: 0, completed: false, reason: "Full payment is required to earn a stamp." };
+    } else if (grand < minimumBillAmount) {
+     loyaltyResult = { stamps: 0, stampsRequired, stampCount: 0, cardNumber: 0, completed: false, reason: "Bill value is below the loyalty minimum." };
+    } else {
+     await tx`SELECT id FROM customers WHERE id=${resolvedCustomerId} AND tenant_id=${session!.tenantId} FOR UPDATE`;
+     let cards = await tx`SELECT id, card_number, stamp_count, stamps_required FROM loyalty_cards WHERE tenant_id=${session!.tenantId} AND customer_id=${resolvedCustomerId} AND status='active' FOR UPDATE`;
+     if (!cards.length) {
+      const numbers = await tx`SELECT COALESCE(MAX(card_number),0)+1 AS next_number FROM loyalty_cards WHERE tenant_id=${session!.tenantId} AND customer_id=${resolvedCustomerId}`;
+      cards = await tx`INSERT INTO loyalty_cards(tenant_id,customer_id,card_number,stamp_count,stamps_required,status) VALUES(${session!.tenantId},${resolvedCustomerId},${Number(numbers[0].next_number)},0,${stampsRequired},'active') RETURNING id,card_number,stamp_count,stamps_required`;
+     }
+     const card = cards[0];
+     const nextCount = Number(card.stamp_count) + 1;
+     const complete = nextCount >= Number(card.stamps_required);
+     await tx`INSERT INTO loyalty_stamp_events(tenant_id,customer_id,card_id,sale_id,stamps_awarded,qualifying_amount,awarded_by) VALUES(${session!.tenantId},${resolvedCustomerId},${card.id},${sale.id},1,${grand},${session!.userId})`;
+     await tx`UPDATE loyalty_cards SET stamp_count=${nextCount},status=${complete ? "completed" : "active"},completed_at=CASE WHEN ${complete} THEN now() ELSE NULL END WHERE id=${card.id} AND tenant_id=${session!.tenantId}`;
+     loyaltyResult = { stamps: 1, stampsRequired: Number(card.stamps_required), stampCount: nextCount, cardNumber: Number(card.card_number), completed: complete };
+    }
+   }
    if(phoneE164){
     const current=await tx.unsafe("SELECT customer_id,whatsapp_bill_consent,whatsapp_marketing_consent FROM customer_messaging_preferences WHERE tenant_id=$1 AND phone_e164=$2 FOR UPDATE",[session!.tenantId,phoneE164]);
     const billGranted=b.whatsappBillConsent===true;
@@ -134,7 +159,7 @@ export async function POST(request:NextRequest){
    await writeAudit(tx, { tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role, action: "sale.created", entityType: "sale", entityId: String(sale.id), summary: `Created invoice ${sale.invoice_no} for ₹${grand.toFixed(2)}`, afterData: { invoiceNo: sale.invoice_no, branchId: sale.branch_id, terminalCode: sale.pos_terminal_code, trackingId: sale.bill_tracking_id, items: prepared, subtotal, taxTotal, discount, discountPercent, allowedDiscountPercent:maxDiscountPercent, grandTotal: grand, paidAmount, balanceDue: money(grand-paidAmount), paymentMethod, paymentBreakdown:paymentMethod==="split"?normalizedBreakdown:[{method:paymentMethod,amount:paidAmount}], paymentStatus, orderChannel, marketplace, marketplaceOrderId } });
    const traceBranch=traceEnabled?await tx`SELECT branch_code,name FROM branches WHERE id=${sale.branch_id} AND tenant_id=${session!.tenantId} LIMIT 1`:[];
    const employee=traceEnabled?await tx`SELECT employee_code FROM users WHERE id=${session!.userId} AND tenant_id=${session!.tenantId} LIMIT 1`:[];
-   return {sale:{id:sale.id,invoice_no:sale.invoice_no,grand_total:sale.grand_total,created_at:sale.created_at},items:prepared,subtotal,taxTotal,discount,grandTotal:grand,paidAmount,balanceDue:money(grand-paidAmount),...(traceEnabled?{trace:{trackingId:sale.bill_tracking_id,branchId:sale.branch_id,branchCode:traceBranch[0]?.branch_code,branchName:traceBranch[0]?.name,employeeId:employee[0]?.employee_code,terminalCode:sale.pos_terminal_code,verificationToken:sale.bill_verification_token}}:{})};
+   return {sale:{id:sale.id,invoice_no:sale.invoice_no,grand_total:sale.grand_total,created_at:sale.created_at},items:prepared,subtotal,taxTotal,discount,grandTotal:grand,paidAmount,balanceDue:money(grand-paidAmount),...(loyaltyResult?{loyalty:loyaltyResult}:{}),...(traceEnabled?{trace:{trackingId:sale.bill_tracking_id,branchId:sale.branch_id,branchCode:traceBranch[0]?.branch_code,branchName:traceBranch[0]?.name,employeeId:employee[0]?.employee_code,terminalCode:sale.pos_terminal_code,verificationToken:sale.bill_verification_token}}:{})};
   });
   return NextResponse.json(result,{status:201});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Could not complete sale."},{status:400});}
