@@ -112,28 +112,52 @@ export async function POST(request:NextRequest){
    const saleRows=await tx`INSERT INTO sales(tenant_id,invoice_no,customer_id,subtotal,tax_total,discount,grand_total,payment_method,payment_status,order_channel,marketplace,marketplace_order_id,notes,created_by,document_date) VALUES(${session!.tenantId},${invoice},${resolvedCustomerId},${subtotal},${taxTotal},${discount},${grand},${paymentMethod},${paymentStatus},${orderChannel},${marketplace},${marketplaceOrderId},${b.notes||null},${session!.userId},${documentDate}::date) RETURNING id,invoice_no,grand_total,created_at,document_date,bill_tracking_id,branch_id,pos_terminal_code,bill_verification_token`;
    const sale=saleRows[0];
    if(paidAmount>0){const receipts=paymentMethod==="split"?normalizedBreakdown:[{method:paymentMethod,amount:paidAmount}];for(const receipt of receipts)await tx`INSERT INTO sale_payments(tenant_id,sale_id,amount,payment_method,received_by) VALUES(${session!.tenantId},${sale.id},${receipt.amount},${receipt.method},${session!.userId})`;}
-   let loyaltyResult: { stamps: number; stampsRequired: number; stampCount: number; cardNumber: number; completed: boolean; reason?: string } | null = null;
+   let loyaltyResult: { stamps: number; stampsRequired: number; stampCount: number; cardNumber: number; completedCards: number; reason?: string } | null = null;
    if (loyaltyEnabled && resolvedCustomerId) {
-    const settingsRows = await tx`SELECT stamps_required, minimum_bill_amount FROM loyalty_program_settings WHERE tenant_id=${session!.tenantId} FOR UPDATE`;
+    const settingsRows = await tx`SELECT stamps_required, amount_per_stamp FROM loyalty_program_settings WHERE tenant_id=${session!.tenantId} FOR UPDATE`;
     const stampsRequired = Number(settingsRows[0]?.stamps_required ?? 10);
-    const minimumBillAmount = Number(settingsRows[0]?.minimum_bill_amount ?? 0);
+    const amountPerStamp = Number(settingsRows[0]?.amount_per_stamp ?? 1000);
     if (paymentStatus !== "paid" || paidAmount < grand) {
-     loyaltyResult = { stamps: 0, stampsRequired, stampCount: 0, cardNumber: 0, completed: false, reason: "Full payment is required to earn a stamp." };
-    } else if (grand < minimumBillAmount) {
-     loyaltyResult = { stamps: 0, stampsRequired, stampCount: 0, cardNumber: 0, completed: false, reason: "Bill value is below the loyalty minimum." };
+     loyaltyResult = { stamps: 0, stampsRequired, stampCount: 0, cardNumber: 0, completedCards: 0, reason: "Full payment is required to earn loyalty stamps." };
     } else {
-     await tx`SELECT id FROM customers WHERE id=${resolvedCustomerId} AND tenant_id=${session!.tenantId} FOR UPDATE`;
-     let cards = await tx`SELECT id, card_number, stamp_count, stamps_required FROM loyalty_cards WHERE tenant_id=${session!.tenantId} AND customer_id=${resolvedCustomerId} AND status='active' ORDER BY card_number DESC LIMIT 1 FOR UPDATE`;
-     if (!cards.length) {
-      const numbers = await tx`SELECT COALESCE(MAX(card_number),0)+1 AS next_number FROM loyalty_cards WHERE tenant_id=${session!.tenantId} AND customer_id=${resolvedCustomerId}`;
-      cards = await tx`INSERT INTO loyalty_cards(tenant_id,customer_id,card_number,stamp_count,stamps_required,status) VALUES(${session!.tenantId},${resolvedCustomerId},${Number(numbers[0].next_number)},0,${stampsRequired},'active') RETURNING id,card_number,stamp_count,stamps_required`;
+     const stampsEarned = Math.min(1000, Math.floor((grand + 0.000001) / amountPerStamp));
+     if (stampsEarned <= 0) {
+      loyaltyResult = { stamps: 0, stampsRequired, stampCount: 0, cardNumber: 0, completedCards: 0, reason: "Bill value has not reached the purchase value required for one stamp." };
+     } else {
+      await tx`SELECT id FROM customers WHERE id=${resolvedCustomerId} AND tenant_id=${session!.tenantId} FOR UPDATE`;
+      let remaining = stampsEarned;
+      let latestCardNumber = 0;
+      let latestStampCount = 0;
+      let completedCards = 0;
+      while (remaining > 0) {
+       let cards = await tx`SELECT id, card_number, stamp_count, stamps_required FROM loyalty_cards
+        WHERE tenant_id=${session!.tenantId} AND customer_id=${resolvedCustomerId} AND status='active'
+        ORDER BY card_number DESC LIMIT 1 FOR UPDATE`;
+       if (!cards.length) {
+        const numbers = await tx`SELECT COALESCE(MAX(card_number),0)+1 AS next_number FROM loyalty_cards
+          WHERE tenant_id=${session!.tenantId} AND customer_id=${resolvedCustomerId}`;
+        cards = await tx`INSERT INTO loyalty_cards(tenant_id,customer_id,card_number,stamp_count,stamps_required,status)
+          VALUES(${session!.tenantId},${resolvedCustomerId},${Number(numbers[0].next_number)},0,${stampsRequired},'active')
+          RETURNING id,card_number,stamp_count,stamps_required`;
+       }
+       const card = cards[0];
+       const cardRemaining = Number(card.stamps_required) - Number(card.stamp_count);
+       const award = Math.min(remaining, cardRemaining);
+       const nextCount = Number(card.stamp_count) + award;
+       const complete = nextCount >= Number(card.stamps_required);
+       await tx`INSERT INTO loyalty_stamp_events(tenant_id,customer_id,card_id,sale_id,stamps_awarded,qualifying_amount,amount_per_stamp,awarded_by)
+        VALUES(${session!.tenantId},${resolvedCustomerId},${card.id},${sale.id},${award},${grand},${amountPerStamp},${session!.userId})`;
+       await tx`UPDATE loyalty_cards SET stamp_count=${nextCount},status=${complete ? "completed" : "active"},
+        completed_at=CASE WHEN ${complete} THEN now() ELSE NULL END
+        WHERE id=${card.id} AND tenant_id=${session!.tenantId}`;
+       remaining -= award;
+       latestCardNumber = Number(card.card_number);
+       latestStampCount = nextCount;
+       if (complete) completedCards += 1;
+      }
+      loyaltyResult = { stamps: stampsEarned, stampsRequired, stampCount: latestStampCount,
+        cardNumber: latestCardNumber, completedCards };
      }
-     const card = cards[0];
-     const nextCount = Number(card.stamp_count) + 1;
-     const complete = nextCount >= Number(card.stamps_required);
-     await tx`INSERT INTO loyalty_stamp_events(tenant_id,customer_id,card_id,sale_id,stamps_awarded,qualifying_amount,awarded_by) VALUES(${session!.tenantId},${resolvedCustomerId},${card.id},${sale.id},1,${grand},${session!.userId})`;
-     await tx`UPDATE loyalty_cards SET stamp_count=${nextCount},status=${complete ? "completed" : "active"},completed_at=CASE WHEN ${complete} THEN now() ELSE NULL END WHERE id=${card.id} AND tenant_id=${session!.tenantId}`;
-     loyaltyResult = { stamps: 1, stampsRequired: Number(card.stamps_required), stampCount: nextCount, cardNumber: Number(card.card_number), completed: complete };
     }
    }
    if(phoneE164){
