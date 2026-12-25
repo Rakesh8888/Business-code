@@ -13,7 +13,7 @@ Use only these existing Test resources. Do not create another database or use Pr
 - Cloudflare Worker: `siva-billing-erp-test`
 - Test URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
 
-Production `main), Production Neon data, Production Worker, Production secrets and DNS are out of scope.
+Production `main`, Production Neon data, Production Worker, Production secrets and DNS are out of scope.
 
 ## Authentication and secrets
 
@@ -62,13 +62,13 @@ These remain unverified:
 - Real SMS delivery through TextBee. Do not send a live SMS without explicit authorization and confirmation of possible provider cost.
 - External UPI/bank settlement. ERP payment/refund records are not external settlement proof.
 - Backup/restore drill. Do not create paid snapshots, extend retention or restore over the active Test branch without explicit approval and cost review. A safe restore drill should use a disposable isolated branch.
-- Cross-tenant adversarial runtime tests are now provisioned with a second synthetic tenant and bootstrap Owner session. The first run found a stale per-session customer-list response: Tenant A did not see Tenant B data, but Tenant B's subsequent read received a stale Tenant A list. Core list/report APIs now vary by Cookie and the cross-tenant E2E rerun is pending; do not mark isolation fully passed until that rerun succeeds.
-- Full authenticated Trace360 sale-to-QR-print runtime test.
+- Cross-tenant isolation E2E passed in follow-up Test Worker run [51776230981](https://github.com/Rakesh8888/Business-code/actions/runs/51776230981) after the per-session cache fix. It verified tenant-scoped Customer/Supplier/Product lists, Tenant B retaining access to its own records after Tenant A reads, and rejection of the tested cross-tenant Product update, Purchase and Sale operations. Broader adversarial coverage remains a release-hardening task.
+- Full authenticated Trace360 sale-to-QR-print runtime test; public bill verification was exercised only when the feature was enabled for the test tenant.
 
 ## Release safety
 
 1. Keep code changes on `cloudflare-migration-test`.
 2. Run the full Test Worker validation/deployment workflow after application changes.
-3. Do not merge the draft PR into `main) or deploy Production.
+3. Do not merge the draft PR into `main` or deploy Production.
 4. Do not send real SMS, make real payments, change retention, create snapshots or overwrite/restore databases without the necessary explicit authorization.
 5. Do not represent a skipped or failed test as passed.
