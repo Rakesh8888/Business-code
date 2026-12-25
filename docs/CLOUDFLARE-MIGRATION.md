@@ -1,87 +1,92 @@
-# Cloudflare Workers migration test
+# Siva Billing ERP — Cloudflare Test Worker
 
-This branch is an isolated migration test. The production `main` branch and current preview deployment are unchanged. The repository remains private.
+## Scope
 
-## Adapter and build
+This document describes the isolated Cloudflare deployment for Siva Billing ERP only. CRM, Restaurant POS, Fashion POS/hardware and Pharmacy POS are separate products and must not be bundled into this repository.
 
-- Existing application: Next.js 15 App Router.
-- Adapter: `@opennextjs/cloudflare`; retain the existing Next.js application and its features.
-- Next.js config: `next.config.js`.
-- Worker entry: `.open-next/worker.js`.
-- Wrangler config: `wrangler.jsonc`.
-- Build: `npm run cf:build`.
-- Local Workers preview: `npm run cf:preview`.
-- Deploy command: `npm run cf:deploy`. Do not run until the account, secrets, database and preview checks are ready.
+- Development branch: `cloudflare-migration-test`
+- Worker: `siva-billing-erp-test`
+- URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+- Database: Neon PostgreSQL Test branch `br-still-flower-be1rf189`
+- Hyperdrive binding: `HYPERDRIVE`
 
-## Free bot protection: Cloudflare Turnstile
+Production `main), Production Worker, database, secrets and DNS remain outside this workflow.
 
-The sign-in flow uses Cloudflare Turnstile for SMS OTP requests and email/password login. The browser token is verified by the server against Cloudflare Siteverify; a missing server secret or failed verification blocks those requests (fail closed). OTP verification uses a short-lived, one-time challenge with attempt limits and does not reuse the CAPTCHA token.
+## Application build
 
-Setup is still required in the Cloudflare dashboard before login can work:
+- Next.js 15 App Router, React 19, TypeScript.
+- Adapter: `@opennextjs/cloudflare`.
+- Worker entry generated at `.open-next/worker.js`.
+- Wrangler configuration: `wrangler.jsonc`.
+- Standard build: `npm run build`.
+- Cloudflare build: `npm run cf:build`.
+- Local preview: `npm run cf:preview`.
+- Deploy: the protected Test Worker GitHub Actions workflow. Do not manually deploy Production.
 
-1. In Cloudflare, open Turnstile and create a widget for the exact test hostname. Choose the Managed mode and allow only the test hostname.
-2. Copy the **Site Key** into the build environment as `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. This is a public key and is used by the browser.
-3. Add the **Secret Key** as an encrypted Worker secret named `TURNSTILE_SECRET_KEY`. Never put this secret in GitHub source, a `NEXT_PUBLIC_*` variable, or browser code.
-4. Rebuild and deploy only the isolated test Worker after the database and other required secrets are ready.
-5. Test both sending an OTP and verifying an OTP. Requests without a valid CAPTCHA token must be rejected.
+## Test Worker configuration
 
-Turnstile has a free plan. CAPTCHA is an extra bot barrier, not a complete DDoS defence; retain server-side rate limits and Cloudflare's edge security protections.
+The Test Worker requires:
+- `HYPERDRIVE` binding connected only to the isolated Neon Test branch.
+- `DEFAULT_TENANT_ID` for the synthetic test tenant.
+- `SESSION_SECRET`, `SECURITY_ENCRYPTION_KEY`, `TURNSTILE_SECRET_KEY`, `TEXTBEE_API_KEY` as Worker Secrets.
+- `NEXT_PUBLIC_TURNSTILE_SITE_KEY` as a public build-time variable.
+- Optional TextBee `TEXTBEE_DEVICE_ID` and `TEXTBEE_BASE_URL`.
 
-## Password + OTP two-factor authentication
+Never expose secret values or put them in Git. CI verifies the database through the Test Worker's health endpoint; a passing local build alone does not prove Hyperdrive connectivity.
 
-Authentication roles are deliberately separate:
-- Owner/Admin: registered mobile number + SMS OTP. The SMS gateway is TextBee; `TEXTBEE_API_KEY` is required, `TEXTBEE_DEVICE_ID` is optional in code, and `TEXTBEE_BASE_URL` may override the default API base. OTPs are hashed, expire after five minutes, and have attempt and send-rate limits.
-- Cashier/Staff: email + password. Owner/Admin password login is rejected and directs them to the SMS OTP flow.
-- Turnstile is checked before SMS OTP requests and email/password login.
+## Turnstile
 
-Password hashes use PBKDF2-SHA256 with a unique random salt; passwords are not stored as plain text. Five incorrect password attempts trigger a 15-minute lock. Required server-side configuration includes `SESSION_SECRET`, `SECURITY_ENCRYPTION_KEY`, `DEFAULT_TENANT_ID`, `TEXTBEE_API_KEY`, and Turnstile secret configuration. Never place these values in Git or client-side variables. Verify first-login password setup against the actual test database before onboarding existing users.
+Turnstile protects SMS OTP requests and Cashier/Staff email-password login. Configure a widget for the exact Test hostname:
+1. Use the public Site Key as `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
+2. Store the Secret Key as Worker Secret `TURNSTILE_SECRET_KEY`.
+3. Keep server-side rate limiting enabled.
+4. Verify invalid/missing CAPTCHA tokens are rejected.
 
-## HTTPS / SSL and browser security headers
+Turnstile is an anti-bot control, not a complete DDoS defence.
 
-The app sends HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy and Permissions-Policy headers. These headers do not issue or install a TLS certificate.
+## Authentication and SMS provider
 
-For the Cloudflare-hosted `workers.dev` or `pages.dev` hostname, Cloudflare provides HTTPS automatically. For a custom domain, add and activate the domain in Cloudflare, verify Universal SSL is active for the hostname, and enable **Always Use HTTPS** in SSL/TLS → Edge Certificates. Keep TLS 1.2 or newer enabled. If traffic is proxied to a separate origin server, use **Full (strict)** only after that origin has a valid certificate. Do not enable HSTS preload or includeSubDomains until every affected hostname is confirmed HTTPS-ready.
+- Owner/Admin: registered mobile + SMS OTP via TextBee + Turnstile.
+- Cashier/Staff: email + password + Turnstile.
+- OTP: six digits, five-minute expiry, one-time use, maximum three incorrect attempts, rate-limited by phone and IP.
+- Passwords: salted PBKDF2-SHA256 hashes.
+- Sessions: signed HttpOnly cookies, database-backed records, four-hour idle expiry and twelve-hour absolute expiry.
 
-The Cloudflare dashboard settings and certificate status still need to be checked by an account administrator; a code commit cannot activate a certificate or change account-level SSL settings.
+TextBee configuration requires `TEXTBEE_API_KEY`; device ID and base URL are optional. Provider HTTP acceptance does not prove handset delivery. Do not send a live SMS test without explicit authorization and cost review.
 
 ## PostgreSQL and Hyperdrive
 
-The app currently uses the `postgres` npm package in `src/lib/db.ts` and expects `DATABASE_URL`. The health route uses the Node.js runtime. A Cloudflare Worker deployment does not create a database or automatically supply a database connection.
+The application uses Postgres.js through `src/lib/db.ts`. In Cloudflare it reads the `HYPERDRIVE` binding; local development may use `DATABASE_URL`. Keep the Test Worker bound only to the isolated Test database.
 
-Required before connecting the app:
+The deployed Test Worker has previously passed its PostgreSQL health check. Re-run the full Test Worker workflow after relevant source or environment changes. Do not copy the Test database URL or privileged credentials into source control.
 
-1. Create a separate PostgreSQL database for this test environment. Do not use a database with real customer data.
-2. In the Cloudflare account, create a Hyperdrive configuration pointing to that test database. Keep its connection string private.
-3. Add the resulting Hyperdrive binding to the Worker configuration, for example:
+## Database migrations
 
-```jsonc
-"hyperdrive": [
-  {
-    "binding": "HYPERDRIVE",
-    "id": "CLOUDFLARE_HYPERDRIVE_CONFIG_ID"
-  }
-]
-```
+Migration files are in `database/migrations/` and must be reviewed in numeric order. Do not blindly replay the entire directory against an existing database.
 
-4. The database adapter now reads `env.HYPERDRIVE.connectionString` through `getCloudflareContext()` in Cloudflare and falls back to `DATABASE_URL` for local development. It creates a request-scoped Postgres.js client for Worker requests, disables type introspection, and keeps prepared statements enabled.
-5. The project uses Postgres.js `3.4.7`, which meets Cloudflare Hyperdrive's documented minimum `3.4.5`. Keep `prepare: true`; Cloudflare warns against `prepare: false` with Hyperdrive. Do not assume a passing package build proves a working database connection.
-6. Set `SESSION_SECRET` and any tenant defaults as encrypted Worker secrets or server-side variables. Never put secrets in Git, client-side variables, or this document.
-7. Apply SQL migrations 001-019 in numerical order only to the dedicated test database. Migration 018 creates central subscriptions, shop entitlements, payment-reference records and audit events. Migration 019 requires trial subscriptions to have an expiry date. Platform subscription APIs are not usable until migration 018 is applied. Existing shops without a subscription retain the prior optional-feature behavior.
-8. Test health, Owner/Admin SMS OTP, Cashier email/password, product creation, stock updates, billing, partial payments, due collection, cashier shift close, platform subscription entitlements and reports against that isolated database.
+- Migration 004 is historical and retained for migration-history safety.
+- Migration 013 removes Restaurant POS tables.
+- Migration 020 adds ERP Trace360 foundations. Trace360 terminal records are invoice provenance, not a Restaurant/Fashion/Pharmacy POS application.
+- Migration 025 removes the legacy Restaurant feature key and related audit rows.
+- Migration 025 was applied to the isolated Test Neon branch on 2026-12-25; its feature-key constraint was verified to exclude `restaurant`.
 
-No Hyperdrive ID, database URL, Cloudflare account binding or tenant secret is present in this branch yet. These cannot safely be fabricated. The adapter code is prepared to consume the binding, but it is not operational until a real Hyperdrive ID and dedicated test database are configured and the Worker database connection is verified.
+Never apply Test migrations to Production.
 
-## GitHub Actions checks
+## CI / deployment checks
 
-The Cloudflare workflow runs dependency audit, schema validation, security checks, API route access checks, billing regression checks, TypeScript checking and the OpenNext Cloudflare build. The Test Worker workflow then deploys only to the isolated test Worker and checks that protected APIs reject unauthenticated requests. A green build proves packaging compatibility only; it does not prove that migrations are applied, database connectivity works, SMS delivery succeeds, or the complete user workflows are correct.
+The protected workflow runs dependency audit, schema/security/API route guards, core billing regression, TypeScript, Next.js build, Cloudflare build, Test Worker deployment, database health, unauthenticated route protection, authenticated role matrix, module E2E, cashier billing E2E, session cleanup and browser smoke.
 
-## Deployment gate
+A green build is not equivalent to a green runtime E2E. Failed and skipped tests must remain clearly identified. See [current GitHub Actions runs](https://github.com/Rakesh8888/Business-code/actions).
 
-Do not merge this branch into `main` or deploy to a public production URL until:
-- Cloudflare build and preview both pass.
-- Hyperdrive is configured for a separate test database.
-- Required secrets are configured outside Git.
-- Database migrations and end-to-end tests pass.
-- Authentication, tenant isolation and payment ledger behavior are verified.
+## Known external and incomplete checks
 
-Vercel Hobby is not the selected production host. Cloudflare remains the intended hosting platform for this ERP.
+- Real SMS handset delivery requires a permitted provider test and may incur cost.
+- UPI/bank settlement requires an external provider/bank test; local payment records are not settlement evidence.
+- Cross-tenant adversarial tests require a second synthetic tenant and test session; the current Test database contains one tenant.
+- Backup/restore has not been drilled. Use a disposable isolated branch and confirm cost/retention implications before any restore work.
+- Automatic movement of Legal Hold records to archive storage and provider billing ingestion are not implemented.
+- Full authenticated Trace360 sale-to-print browser verification remains a release gate.
+
+## Release gate
+
+Do not merge `cloudflare-migration-test` into `main) or deploy Production until all required authenticated workflows, security checks, cross-tenant tests, backup/restore review and external dependencies have been verified and separately approved.
