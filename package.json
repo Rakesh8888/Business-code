@@ -21,7 +21,8 @@
     "smoke:billing": "node scripts/smoke-billing-e2e.mjs",
     "smoke:bootstrap": "node scripts/bootstrap-test-sessions.mjs",
     "smoke:cleanup": "node scripts/cleanup-test-sessions.mjs",
-    "smoke:modules": "node scripts/smoke-module-e2e.mjs"
+    "smoke:modules": "node scripts/smoke-module-e2e.mjs",
+    "smoke:tenant-isolation": "node scripts/smoke-tenant-isolation.mjs"
   },
   "dependencies": {
     "next": "^15.3.0",
