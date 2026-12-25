@@ -154,6 +154,8 @@ jobs:
         run: node scripts/smoke-trace360-print-browser.mjs
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+          TEST_OWNER_COOKIE: ${{ env.TEST_OWNER_COOKIE }}
+          TEST_CASHIER_COOKIE: ${{ env.TEST_CASHIER_COOKIE }}
 
       - name: Revoke temporary TEST sessions
         if: always()
