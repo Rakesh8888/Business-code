@@ -13,7 +13,7 @@ export async function GET() {
   const saved = new Map<string, { feature_key: string; enabled: boolean; updated_at: string }>(rows.map(row => [row.feature_key, row] as const));
   const features = await Promise.all(keys.map(async key => {
     const planAllowed = await featurePlanEntitled(session!.tenantId, key);
-    const localEnabled = saved.has(key) ? saved.get(key)!.enabled === true : key !== "online_orders";
+    const localEnabled = saved.has(key) ? saved.get(key)!.enabled === true : key !== "online_orders" && key !== "loyalty";
     return {
       key,
       ...OPTIONAL_FEATURES[key],
@@ -42,7 +42,7 @@ export async function PATCH(request: NextRequest) {
     }
     const result = await db().begin(async tx => {
       const previous = await tx`SELECT enabled FROM tenant_feature_flags WHERE tenant_id=${session!.tenantId} AND feature_key=${key} FOR UPDATE`;
-      const oldEnabled = previous.length ? previous[0].enabled === true : key !== "online_orders";
+      const oldEnabled = previous.length ? previous[0].enabled === true : key !== "online_orders" && key !== "loyalty";
       await tx`INSERT INTO tenant_feature_flags(tenant_id,feature_key,enabled,updated_by,updated_at)
         VALUES(${session!.tenantId},${key},${enabled},${session!.userId},now())
         ON CONFLICT(tenant_id,feature_key) DO UPDATE SET enabled=EXCLUDED.enabled,updated_by=EXCLUDED.updated_by,updated_at=now()`;
