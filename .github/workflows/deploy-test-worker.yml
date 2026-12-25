@@ -10,16 +10,15 @@ on:
       - "README.md"
   workflow_dispatch:
 
-concurrency:
-  group: siva-billing-erp-test-deploy-v4
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
 jobs:
   validate-build-deploy:
     if: github.ref == 'refs/heads/cloudflare-migration-test' || github.ref == 'refs/heads/free-auto-repair-upgrade'
+    concurrency:
+      group: siva-billing-erp-test-deploy-v4
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: test
     steps:
