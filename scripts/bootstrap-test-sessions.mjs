@@ -64,7 +64,7 @@ for (const role of ["OWNER", "ADMIN", "MANAGER", "CASHIER"]) {
 // Its Owner session is used exclusively by the cross-tenant isolation smoke test.
 const tenantBId = process.env.TEST_TENANT_B_ID || "";
 const tenantBOwnerEmail = process.env.TEST_TENANT_B_OWNER_EMAIL || "";
-if (!/^[0-9a-f-]{36}$/i.test(tenantBId) || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(tenantBOwnerEmail)) {
+if (!/^[0-9a-f-]{36}$/i.test(tenantBId) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(tenantBOwnerEmail)) {
   console.error("Missing or invalid TEST_TENANT_B_ID / TEST_TENANT_B_OWNER_EMAIL.");
   process.exit(2);
 }
@@ -102,6 +102,6 @@ if (tenantBIdentity.status !== 200 || tenantBIdentityData.user?.role !== "owner"
   process.exit(1);
 }
 console.log("::add-mask::" + tenantBCookie);
-appendFileSync(githubEnv, "TEST_TENANT_B_OWNER_COOKIE=" + tenantBCookie + "\\n", { mode: 0o600 });
+appendFileSync(githubEnv, "TEST_TENANT_B_OWNER_COOKIE=" + tenantBCookie + "\n", { mode: 0o600 });
 console.log("PASS synthetic Tenant B Owner session created and tenant identity verified.");
 
