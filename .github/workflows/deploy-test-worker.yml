@@ -169,6 +169,7 @@ jobs:
         if: always() && steps.auth_bootstrap.outcome == 'success'
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+          TEST_AUTH_BOOTSTRAP_SECRET: ${{ secrets.TEST_AUTH_BOOTSTRAP_SECRET }}
         run: npm run smoke:loyalty
 
       - name: Revoke temporary TEST sessions
