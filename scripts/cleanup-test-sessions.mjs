@@ -26,11 +26,6 @@ for (const role of ["OWNER", "ADMIN", "MANAGER", "CASHIER"]) {
     failures.push(role + " logout request failed.");
   }
 }
-if (failures.length) {
-  console.error("TEST session cleanup failed: " + failures.join("; "));
-  process.exit(1);
-}
-
 const tenantBCookie = process.env.TEST_TENANT_B_OWNER_COOKIE || "";
 if (tenantBCookie) {
   try {
@@ -45,4 +40,9 @@ if (tenantBCookie) {
   } catch {
     failures.push("Tenant B Owner logout request failed.");
   }
+}
+
+if (failures.length) {
+  console.error("TEST session cleanup failed: " + failures.join("; "));
+  process.exit(1);
 }
