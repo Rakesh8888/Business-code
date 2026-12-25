@@ -23,6 +23,17 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sa
       if (!sale) throw new Error("Bill not found.");
       if (sale.status === "cancelled") throw new Error("This bill is already cancelled.");
 
+      // Do not silently cancel a bill after its loyalty stamps have already funded a redeemed reward.
+      // The reward has been consumed and cannot be clawed back automatically.
+      const redeemedReward = await tx`SELECT e.id FROM loyalty_stamp_events e
+        JOIN loyalty_cards c ON c.id=e.card_id AND c.tenant_id=e.tenant_id
+        WHERE e.tenant_id=${session!.tenantId} AND e.sale_id=${saleId}
+          AND e.reversed_at IS NULL AND c.status='redeemed'
+        LIMIT 1 FOR UPDATE OF c`;
+      if (redeemedReward.length) {
+        throw new Error("This bill contributed stamps to an already redeemed reward. Resolve the reward with the Owner before cancelling this bill.");
+      }
+
       const items = await tx`SELECT product_id, quantity, product_name FROM sale_items WHERE sale_id = ${saleId} AND tenant_id = ${session!.tenantId} FOR UPDATE`;
       for (const item of items) {
         await tx`UPDATE products SET stock = stock + ${item.quantity}, updated_at = now() WHERE id = ${item.product_id} AND tenant_id = ${session!.tenantId}`;
