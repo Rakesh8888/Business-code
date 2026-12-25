@@ -2,8 +2,9 @@ import { chromium } from "playwright";
 
 const baseValue = process.env.TEST_BASE_URL;
 const cookie = process.env.TEST_CASHIER_COOKIE || "";
-if (!baseValue || !cookie.startsWith("siva_erp_session=")) {
-  console.error("Set TEST_BASE_URL and TEST_CASHIER_COOKIE; cookie values are never printed.");
+const ownerCookie = process.env.TEST_OWNER_COOKIE || "";
+if (!baseValue || !cookie.startsWith("siva_erp_session=") || !ownerCookie.startsWith("siva_erp_session=")) {
+  console.error("Set TEST_BASE_URL, TEST_CASHIER_COOKIE and TEST_OWNER_COOKIE; cookie values are never printed.");
   process.exit(2);
 }
 const base = new URL(baseValue);
@@ -74,11 +75,13 @@ try {
 } finally {
   if (saleId) {
     try {
-      const cleanup = await page.request.post(new URL("/api/sales/" + encodeURIComponent(saleId) + "/cancel", base).toString(), {
-        data: { reason: "Automated Trace360 print browser E2E cleanup" },
-        headers: { origin: base.origin },
+      const cleanup = await fetch(new URL("/api/sales/" + encodeURIComponent(saleId) + "/cancel", base), {
+        method: "POST",
+        headers: { accept: "application/json", "content-type": "application/json", cookie: ownerCookie, origin: base.origin },
+        body: JSON.stringify({ reason: "Automated Trace360 print browser E2E cleanup" }),
+        signal: AbortSignal.timeout(15000),
       });
-      if (!cleanup.ok()) console.error("WARN: browser-created test bill cleanup returned HTTP " + cleanup.status() + ".");
+      if (cleanup.status !== 200) console.error("WARN: browser-created test bill cleanup returned HTTP " + cleanup.status + ".");
       else console.log("PASS browser-created test bill cancellation and stock restoration cleanup.");
     } catch {
       console.error("WARN: browser-created test bill cleanup request failed.");
