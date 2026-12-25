@@ -90,7 +90,12 @@ const updated = await request("/api/products/" + encodeURIComponent(product.id),
 expect(updated, 200, "Update TEST product");
 products = await request("/api/products", managerCookie);
 expect(products, 200, "Product list after update");
-assert((products.data.products || []).some(row => row.id === product.id), "Updated TEST product is missing from the tenant list.");
+const updatedProduct = updated.data.product;
+assert(String(updatedProduct?.id) === String(product.id), "Product PATCH returned a different product ID.");
+assert(updatedProduct?.name === productName, "Product PATCH did not return the expected updated name.");
+const listedProduct = (products.data.products || []).find(row => String(row.id) === String(product.id));
+assert(listedProduct, "Updated TEST product " + String(product.id) + " is missing from tenant list. Returned product IDs: " + (products.data.products || []).map(row => String(row.id)).join(", "));
+assert(listedProduct.name === productName, "Product list returned stale name for updated product " + String(product.id) + ".");
 console.log("PASS product create/update/read");
 
 // Purchase create/read flow; a stable reference prevents duplicate stock receipts on reruns.
