@@ -12,6 +12,7 @@ const audit = readFileSync(new URL("../database/migrations/010_append_only_audit
 const smsOtp = readFileSync(new URL("../database/migrations/011_sms_otp_login.sql", import.meta.url), "utf8");
 const salesLifecycle = readFileSync(new URL("../database/migrations/012_sales_cancellation_refunds_cashier_shifts.sql", import.meta.url), "utf8");
 const restaurantRemoval = readFileSync(new URL("../database/migrations/013_remove_restaurant_pos.sql", import.meta.url), "utf8");
+const restaurantFeatureCleanup = readFileSync(new URL("../database/migrations/025_remove_restaurant_feature_flag.sql", import.meta.url), "utf8");
 const onlineOrders = readFileSync(new URL("../database/migrations/014_online_orders_feature.sql", import.meta.url), "utf8");
 const onlineOrderMetadata = readFileSync(new URL("../database/migrations/015_online_order_metadata.sql", import.meta.url), "utf8");
 const bugReports = readFileSync(new URL("../database/migrations/016_bug_reports_and_releases.sql", import.meta.url), "utf8");
@@ -139,6 +140,12 @@ const checks = [
     "restaurant_waiter_calls",
     "restaurant_settings",
   ]],
+  ["restaurant POS feature exclusion", restaurantFeatureCleanup, [
+    "DROP CONSTRAINT IF EXISTS tenant_feature_flags_feature_key_check",
+    "DELETE FROM public.tenant_feature_flags WHERE feature_key = 'restaurant'",
+    "DELETE FROM public.tenant_feature_audit WHERE feature_key = 'restaurant'",
+    "CHECK (feature_key IN ('purchases','expenses','reports','dues','staff','online_orders','trace360'))",
+  ]],
   ["tenant-scoped online orders module", onlineOrders, [
     "DROP CONSTRAINT IF EXISTS tenant_feature_flags_feature_key_check",
     "ADD CONSTRAINT tenant_feature_flags_feature_key_check",
@@ -188,10 +195,11 @@ if (salesIndexPos < 0 || saleItemsPos < 0 || salesIndexPos > saleItemsPos) failu
 if (ledger.includes("CREATE UNIQUE INDEX IF NOT EXISTS sales_id_tenant_unique_idx")) failures.push("customer due ledger: sales composite index must not be duplicated");
 if (ledger.includes("FOREIGN KEY (sale_id) REFERENCES sales(id)")) failures.push("customer due ledger: unsafe single-column sale foreign key found");
 if (initial.includes("purchase_id uuid NOT NULL REFERENCES purchases(id)")) failures.push("initial schema: unsafe single-column purchase foreign key found");
+if (trace360.includes("'restaurant'")) failures.push("Trace360 migration: Restaurant POS must not be re-enabled as an ERP feature");
 if (failures.length) {
   console.error("Database schema guard failed:\
 " + failures.join("\
 "));
   process.exit(1);
 }
-console.log("Database schema guard passed: tenant-scoped ERP data, payments, cashier shifts, security foundation, Restaurant POS removal, optional Online Orders, bug reports/releases and Platform Admin access mapping are present.");
+console.log("Database schema guard passed: tenant-scoped ERP data, payments, cashier shifts, security foundation, standalone Restaurant POS exclusion, optional Online Orders, bug reports/releases and Platform Admin access mapping are present.");
