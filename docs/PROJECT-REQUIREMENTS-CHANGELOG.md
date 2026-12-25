@@ -234,3 +234,5 @@ This file is the durable source of truth for requested behavior in this reposito
 - Corrected API reference authentication wording and added an ERP endpoint index.
 - Product module E2E now reports returned product IDs and updated record details to diagnose the update/list failure. Product-list GET is explicitly dynamic, non-revalidated and varies by Cookie; no-store remains enforced.
 - Test Branch only. The new validation and Test Worker deployment must pass before these changes are considered verified. No Production resource was changed.
+
+- Applied migration 025 to the isolated Neon Test Branch after confirming there were zero Restaurant feature-flag and audit rows. Verified the feature-key constraint now excludes `restaurant`; no production database was touched.
