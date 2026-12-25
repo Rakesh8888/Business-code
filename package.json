@@ -20,7 +20,8 @@
     "cf:typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "smoke:billing": "node scripts/smoke-billing-e2e.mjs",
     "smoke:bootstrap": "node scripts/bootstrap-test-sessions.mjs",
-    "smoke:cleanup": "node scripts/cleanup-test-sessions.mjs"
+    "smoke:cleanup": "node scripts/cleanup-test-sessions.mjs",
+    "smoke:modules": "node scripts/smoke-module-e2e.mjs"
   },
   "dependencies": {
     "next": "^15.3.0",

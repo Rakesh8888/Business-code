@@ -109,6 +109,11 @@ jobs:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
         run: npm run smoke:roles
 
+      - name: Run authenticated ERP module E2E
+        env:
+          TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+        run: npm run smoke:modules
+
       - name: Run authenticated cashier billing E2E
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
