@@ -46,8 +46,18 @@ try {
     const bodyText = await page.locator("body").innerText().catch(() => "");
     throw new Error("Cashier billing screen did not render after authentication: " + bodyText.slice(0, 1000));
   });
-  const productRow = page.locator(".item-row").filter({ hasText: "ERP Automated Test Product" }).first();
-  await productRow.getByRole("button", { name: /Add 1/ }).click();
+  const productSearch = page.getByPlaceholder("Search product or SKU");
+  await productSearch.waitFor({ state: "visible", timeout: 15000 });
+  await productSearch.fill("TEST-E2E-001");
+  const productRow = page.locator(".item-row").filter({ hasText: "TEST-E2E-001" }).first();
+  await productRow.waitFor({ state: "visible", timeout: 15000 }).catch(async () => {
+    const bodyText = await page.locator("body").innerText().catch(() => "");
+    throw new Error("Cashier could not find the dedicated stock fixture in the billing UI: " + bodyText.slice(0, 1200));
+  });
+  const addButton = productRow.getByRole("button", { name: /Add 1/ });
+  await addButton.waitFor({ state: "visible", timeout: 10000 });
+  if (await addButton.isDisabled()) throw new Error("Cashier fixture is visible but has zero branch stock.");
+  await addButton.click();
   const paymentLabel = page.locator("label").filter({ hasText: "Payment method" }).first();
   await paymentLabel.locator("select").selectOption("upi");
   await page.getByRole("button", { name: "Complete sale" }).click();
