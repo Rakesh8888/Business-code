@@ -160,15 +160,15 @@ try {
   assert(Number((destinationAfterReverse.data.products || []).find(p => p.id === productId)?.stock) === 1, "Reverse dispatch did not remove one unit from destination.");
 
   // Rejection returns stock to the original source and closes the transfer.
-  const rejectedPath = await request("/api/trace360/transfers", managerCookie, "POST", {
-    sourceBranchId: testBranchId, destinationBranchId: originalBranchId,
+  const rejectedPath = await request("/api/trace360/transfers", ownerCookie, "POST", {
+    sourceBranchId: originalBranchId, destinationBranchId: testBranchId,
     items: [{ productId, quantity: 1 }], notes: marker + " reject path",
   });
   expect(rejectedPath, 201, rejectedPath.data, "Dispatch transfer for rejection");
   const rejectId = String(rejectedPath.data.transfer?.id || "");
   assert(rejectId, "Reject-path transfer did not return an ID.");
   transferIds.push(rejectId);
-  const rejected = await request("/api/trace360/transfers", ownerCookie, "PATCH", { transferId: rejectId, decision: "rejected" });
+  const rejected = await request("/api/trace360/transfers", managerCookie, "PATCH", { transferId: rejectId, decision: "rejected" });
   expect(rejected, 200, "Owner rejects transfer");
   const finalSource = await request("/api/products", ownerCookie);
   const finalDestination = await request("/api/products", managerCookie);
