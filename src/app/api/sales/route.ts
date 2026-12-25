@@ -146,7 +146,7 @@ export async function POST(request:NextRequest){
        const nextCount = Number(card.stamp_count) + award;
        const complete = nextCount >= Number(card.stamps_required);
        await tx`INSERT INTO loyalty_stamp_events(tenant_id,customer_id,card_id,sale_id,stamps_awarded,qualifying_amount,amount_per_stamp,awarded_by)
-        VALUES(${session!.tenantId},${resolvedCustomerId},${card.id},${sale.id},${award},${grand},${amountPerStamp},${session!.userId})`;
+        VALUES(${session!.tenantId},${resolvedCustomerId},${card.id},${sale.id},${award},${money(award * amountPerStamp)},${amountPerStamp},${session!.userId})`;
        await tx`UPDATE loyalty_cards SET stamp_count=${nextCount},status=${complete ? "completed" : "active"},
         completed_at=CASE WHEN ${complete} THEN now() ELSE NULL END
         WHERE id=${card.id} AND tenant_id=${session!.tenantId}`;
