@@ -58,6 +58,21 @@ for (const item of engines) {
           throw new Error("Unexpected horizontal page overflow: " + JSON.stringify(metrics));
         }
         if (!metrics.title.trim()) throw new Error("Document title is empty");
+        const manifestHref = await page.locator('link[rel="manifest"]').getAttribute("href");
+        if (!manifestHref) throw new Error("Main billing app does not link a PWA manifest");
+        const manifestResponse = await page.request.get(new URL(manifestHref, base).toString());
+        if (!manifestResponse.ok()) throw new Error("PWA manifest returned HTTP " + manifestResponse.status());
+        const manifest = await manifestResponse.json();
+        if (manifest.start_url !== "/" || manifest.scope !== "/" || manifest.display !== "standalone") {
+          throw new Error("PWA manifest start_url/scope/display are invalid: " + JSON.stringify({
+            start_url: manifest.start_url, scope: manifest.scope, display: manifest.display
+          }));
+        }
+        if (!Array.isArray(manifest.icons) || !manifest.icons.some(icon => icon.src === "/icon.svg")) {
+          throw new Error("PWA manifest does not declare the Siva Billing app icon");
+        }
+        const iconResponse = await page.request.get(new URL("/icon.svg", base).toString());
+        if (!iconResponse.ok()) throw new Error("PWA icon returned HTTP " + iconResponse.status());
         if (pageErrors.length) throw new Error("Uncaught page errors: " + pageErrors.join(" | "));
         console.log("PASS " + item.name + " " + viewport.name + " " + viewport.width + "x" + viewport.height);
       } catch (error) {
