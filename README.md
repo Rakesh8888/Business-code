@@ -40,13 +40,18 @@ Private source repository for Siva Billing ERP.
 - Production `main`, production database, production Worker, production secrets and DNS remain out of scope until separately authorized.
 
 ## Verification status
-- Latest full Test Worker validation passed on application commit `f9d68c806fd2a704083cbc3343766cd14ff536be` (GitHub Actions run [51049582216](https://github.com/Rakesh8888/Business-code/actions/runs/51049582216)).
-- The run passed dependency audit, schema/security/API checks, 108 billing regression assertions, TypeScript, Next.js build, Cloudflare build/deployment, PostgreSQL health, unauthenticated API protection and real-browser smoke.
-- The authenticated role matrix and cashier billing E2E were skipped because isolated Owner/Cashier/Admin/Manager test-session cookies were not configured. A green workflow status does not mean these skipped tests passed.
-- The isolated test database currently has no sales, refunds, payments or cashier shifts, so actual cashier billing/cash-closing runtime behavior is not yet proven.
-- Authenticated Trace360 sale-to-print, real SMS delivery, external UPI settlement and backup/restore drills remain unverified. A UPI ledger entry is not proof of bank settlement.
-- Restaurant POS is not a complete operational workflow; do not describe it as production-ready.
-
+- Latest authenticated Test Worker validation passed on 2026-12-25: GitHub Actions run [51752471710](https://github.com/Rakesh8888/Business-code/actions/runs/51752471710), workflow head commit `f7e8209aae2412b396b585eb3e7bace21a33cdf1`.
+- Passed: production dependency audit, schema/security/API-route guards, core billing regression assertions, TypeScript, standard Next.js build, Cloudflare build, Test Worker deployment, PostgreSQL health, and real-browser smoke.
+- Unauthenticated API protection passed for 28 protected GET routes.
+- Four isolated TEST identities (Owner, Admin, Manager, Cashier) were bootstrapped and verified. The authenticated role matrix passed 52 permission checks.
+- Authenticated cashier billing E2E passed: cashier identity and logout audit, shift opening, sale creation, payment ledger and partial-payment collection, Owner cancellation, over-refund rejection, partial refund ledger record, stock restoration, Trace360 public bill verification when enabled, cashier activity reporting, and zero-variance shift closing. Temporary TEST sessions were revoked after the run.
+- The browser smoke test passed for the login page, Owner/Admin SMS OTP interface, Cashier email/password interface, legacy login redirect, unauthenticated Admin guard, and absence of uncaught browser errors.
+- These results verify the listed flows in the isolated TEST environment only. They do not establish production readiness or prove every ERP module end-to-end.
+- Real SMS OTP delivery/provider reliability, external UPI/bank settlement, database backup-and-restore drills, cross-tenant isolation under adversarial tests, and full CRUD workflows for every module remain unverified.
+- The current automated role matrix is read-only for its listed routes. A successful GET permission check is not proof that every create/edit/delete workflow works.
+- Restaurant POS remains incomplete: the repository has only a schema/requirements foundation; public booking pages, APIs, dashboards, payment workflows and kitchen screens are not implemented.
+- Production `main`, production database, production Worker, production secrets and DNS have not been deployed by this TEST workflow.
+ 
 ## Secrets, privacy and release safety
 - Keep this repository private.
 - Never commit or paste API keys, database URLs, session secrets, OTP secrets, Turnstile secrets, SMS codes, cookies or customer data.
