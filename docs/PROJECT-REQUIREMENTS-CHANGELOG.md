@@ -243,3 +243,10 @@ This file is the durable source of truth for requested behavior in this reposito
 - Module E2E now checks purchase-driven branch-stock increment, saved expense values and staff deactivation persistence.
 - A Test Worker run after the first product-list fix passed customer, supplier, product and purchase create/read checks; it then failed the expense-list assertion because that earlier script still used strict ID equality. The updated E2E script now normalizes expense IDs and includes stronger diagnostics. A fresh full Test Worker run is pending.
 - Test Branch only; no Production resources were changed.
+
+### 2026-12-25 — Full Test Worker pipeline passed
+- Test Worker deployment run `51774400327` passed dependency audit, schema/security/API-route/billing guards, TypeScript, Next.js and Cloudflare builds, deployment, PostgreSQL health, unauthenticated API protection, 52 authenticated role checks, module CRUD E2E, cashier billing E2E, temporary session cleanup and real-browser smoke.
+- Module E2E passed Customer, Supplier, Product, Purchase, Expense, Staff and tenant summary report checks. Purchase stock increment and staff deactivation persistence were included.
+- Cashier E2E passed shift opening/closing, sale, payment collection, cancellation, over-refund rejection, refund ledger record, stock restoration, Trace360 verification when enabled, logout audit and zero-variance reconciliation.
+- README now records the verified run and links the complete user manual. Deployment workflow ignores README-only commits to avoid unnecessary Test Worker redeploys.
+- This is Test Branch verification only. Cross-tenant adversarial tests and backup/restore remain open release gates; real SMS delivery and external settlement remain external checks.
