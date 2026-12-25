@@ -17,7 +17,9 @@ if (base.protocol !== "https:" || base.hostname !== "siva-billing-erp-test.sivar
   throw new Error("Safety stop: this E2E suite only targets the dedicated Siva ERP TEST Worker.");
 }
 async function request(path, cookie, method = "GET", body) {
-  const response = await fetch(new URL(path, base), {
+  const target = new URL(path, base);
+  if (method === "GET" && target.pathname === "/api/products") target.searchParams.set("_fresh", crypto.randomUUID());
+  const response = await fetch(target, {
     method, redirect: "manual", cache: "no-store",
     headers: { accept: "application/json", cookie, origin: base.origin,
       ...(body === undefined ? {} : { "content-type": "application/json" }) },
