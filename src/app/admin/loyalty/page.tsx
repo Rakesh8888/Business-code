@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import BackButton from "@/components/BackButton";
 import { ThemeToggle } from "@/components/ThemeProvider";
@@ -30,7 +30,7 @@ export default function LoyaltySettingsPage() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (saving) return;
     setSaving(true); setError(""); setNotice("");
     try {
