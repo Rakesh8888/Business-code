@@ -17,7 +17,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 export default function LoyaltySettingsPage() {
   const [settings, setSettings] = useState<Settings>({ stampsRequired: 10,
-    tiers: [{ minimumPurchaseAmount: 1000, stampsAwarded: 1 }, { minimumPurchaseAmount: 10000, stampsAwarded: 2 }],
+    tiers: [],
     rewardDescription: "", moduleEnabled: false });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -72,7 +72,7 @@ export default function LoyaltySettingsPage() {
               onChange={e => setSettings(s => ({ ...s, stampsRequired: Number(e.target.value) }))} required />
           </label>
           <h2>Purchase Slabs</h2>
-          <p className="muted small">Each row means: if the bill is at least this amount, award this many stamps. The highest matching row is used only once.</p>
+          <p className="muted small">Set your own bill threshold and stamp reward for each slab. The highest matching slab is applied once. No slabs means no stamps are awarded.</p>
           {settings.tiers.map((tier, index) => <div className="item-row" key={index} style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 8, alignItems: "end" }}>
             <label>Bill from (₹)
               <input className="field" type="number" min="0.01" step="0.01" value={tier.minimumPurchaseAmount}
@@ -82,21 +82,18 @@ export default function LoyaltySettingsPage() {
               <input className="field" type="number" min="1" max="50" step="1" value={tier.stampsAwarded}
                 onChange={e => updateTier(index, "stampsAwarded", Number(e.target.value))} required />
             </label>
-            <button className="secondary" type="button" disabled={settings.tiers.length <= 1} onClick={() => setSettings(s => ({ ...s, tiers: s.tiers.filter((_, i) => i !== index) }))}>Remove</button>
+            <button className="secondary" type="button" onClick={() => setSettings(s => ({ ...s, tiers: s.tiers.filter((_, i) => i !== index) }))}>Remove</button>
           </div>)}
-          <button className="secondary" type="button" disabled={settings.tiers.length >= 20 || Math.max(...settings.tiers.map(t => t.stampsAwarded)) >= 50}
-            onClick={() => setSettings(s => {
-              const highestAmount = Math.max(0, ...s.tiers.map(t => Number(t.minimumPurchaseAmount) || 0));
-              const highestStamps = Math.max(0, ...s.tiers.map(t => Number(t.stampsAwarded) || 0));
-              return { ...s, tiers: [...s.tiers, { minimumPurchaseAmount: Math.max(1000, highestAmount + 10000), stampsAwarded: Math.min(50, highestStamps + 1) }] };
-            })}>Add Purchase Slab</button>
+          <button className="secondary" type="button" disabled={settings.tiers.length >= 20}
+            onClick={() => setSettings(s => ({ ...s, tiers: [...s.tiers, { minimumPurchaseAmount: 0, stampsAwarded: 1 }] }))}>Add Purchase Slab</button>
+          {!settings.tiers.length && <p className="muted small">No purchase slabs configured. This shop currently awards no loyalty stamps. Add your own first slab to start.</p>}
           <label>Reward description (optional; no automatic discount is applied)
             <textarea className="field" rows={3} maxLength={500} value={settings.rewardDescription}
               onChange={e => setSettings(s => ({ ...s, rewardDescription: e.target.value }))} placeholder="Example: Owner will decide the reward at redemption." />
           </label>
           <button className="primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save Loyalty Rules"}</button>
         </form>
-        <p className="muted small">Default slabs: ₹1,000 and above = 1 stamp; ₹10,000 and above = 2 stamps. Therefore ₹1,000–₹9,999 earns 1 stamp and ₹10,000–₹49,999 earns 2 stamps unless the Owner adds another slab (for example ₹50,000 = 3). A ₹50,000 or ₹1,00,000 bill will not automatically get 50 or 100 stamps. Existing cards keep their original stamp target.</p>
+        <p className="muted small">There are no software-prescribed purchase amounts or stamp offers. Every shop Owner sets, edits, or removes its own slabs. Each bill uses only the highest matching slab; it never multiplies stamps across lower slabs. Existing cards keep their original stamp target.</p>
       </>}
     </section>
   </main>;
