@@ -1,7 +1,9 @@
+import { appendFileSync } from "node:fs";
 const baseValue=process.env.TEST_BASE_URL;
 const ownerCookie=process.env.TEST_OWNER_COOKIE||"";
-const managerCookie=process.env.TEST_MANAGER_COOKIE||"";
-if(!baseValue||!ownerCookie||!managerCookie){console.error("Set TEST_BASE_URL, TEST_OWNER_COOKIE and TEST_MANAGER_COOKIE.");process.exit(2);}
+const bootstrapSecret=process.env.TEST_AUTH_BOOTSTRAP_SECRET||"";
+const githubEnv=process.env.GITHUB_ENV||"";
+if(!baseValue||!ownerCookie||bootstrapSecret.length<32||!githubEnv){console.error("Set TEST_BASE_URL, TEST_OWNER_COOKIE, TEST_AUTH_BOOTSTRAP_SECRET and GITHUB_ENV.");process.exit(2);}
 const base=new URL(baseValue);
 if(base.protocol!=="https:"||base.hostname!=="siva-billing-erp-test.sivaramtotti.workers.dev")throw new Error("Safety stop: loyalty E2E only runs on the dedicated Test Worker.");
 async function req(path,cookie,method="GET",body){
@@ -13,6 +15,17 @@ async function req(path,cookie,method="GET",body){
 }
 function expect(r,status,label){if(r.status!==status)throw new Error(label+" expected HTTP "+status+", received "+r.status+": "+String(r.data?.error||"request failed").slice(0,250));}
 function assert(ok,message){if(!ok)throw new Error(message);}
+async function bootstrapManager(){
+ const response=await fetch(new URL("/api/test-auth/bootstrap",base),{method:"POST",redirect:"manual",headers:{accept:"application/json","content-type":"application/json",authorization:"Bearer "+bootstrapSecret},body:JSON.stringify({role:"manager",email:"ci-manager@siva-test.invalid"}),signal:AbortSignal.timeout(15000)});
+ const data=await response.json().catch(()=>({}));
+ const cookie=(response.headers.get("set-cookie")||"").split(";")[0];
+ if(response.status!==200||data.success!==true||!cookie.startsWith("siva_erp_session="))throw new Error("Could not create a fresh isolated Manager session for loyalty E2E (HTTP "+response.status+").");
+ const identity=await req("/api/auth/me",cookie);expect(identity,200,"Fresh Manager session");assert(identity.data.user?.role==="manager","Fresh loyalty session is not Manager.");
+ console.log("::add-mask::"+cookie);
+ appendFileSync(githubEnv,"TEST_MANAGER_COOKIE="+cookie+"\\n",{mode:0o600});
+ return cookie;
+}
+const managerCookie=await bootstrapManager();
 const owner=await req("/api/auth/me",ownerCookie);expect(owner,200,"Owner session");assert(owner.data.user?.role==="owner","Owner session required.");
 const manager=await req("/api/auth/me",managerCookie);expect(manager,200,"Manager session");assert(manager.data.user?.role==="manager","Manager session required.");
 const settingsBefore=await req("/api/admin/loyalty/settings",ownerCookie);expect(settingsBefore,200,"Read original loyalty settings");
