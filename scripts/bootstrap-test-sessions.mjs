@@ -59,3 +59,49 @@ for (const role of ["OWNER", "ADMIN", "MANAGER", "CASHIER"]) {
   appendFileSync(githubEnv, "TEST_" + role + "_COOKIE=" + cookie + "\n", { mode: 0o600 });
   console.log("PASS " + role + " isolated TEST session created and identity verified.");
 }
+
+// A second, synthetic tenant is allowlisted only on the dedicated Test Worker.
+// Its Owner session is used exclusively by the cross-tenant isolation smoke test.
+const tenantBId = process.env.TEST_TENANT_B_ID || "";
+const tenantBOwnerEmail = process.env.TEST_TENANT_B_OWNER_EMAIL || "";
+if (!/^[0-9a-f-]{36}$/i.test(tenantBId) || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(tenantBOwnerEmail)) {
+  console.error("Missing or invalid TEST_TENANT_B_ID / TEST_TENANT_B_OWNER_EMAIL.");
+  process.exit(2);
+}
+const tenantBResponse = await fetch(new URL("/api/test-auth/bootstrap", base), {
+  method: "POST",
+  redirect: "manual",
+  headers: {
+    accept: "application/json",
+    "content-type": "application/json",
+    authorization: "Bearer " + secret,
+  },
+  body: JSON.stringify({ role: "owner", email: tenantBOwnerEmail, tenantId: tenantBId }),
+  signal: AbortSignal.timeout(15000),
+});
+const tenantBData = await tenantBResponse.json().catch(() => ({}));
+if (tenantBResponse.status !== 200 || tenantBData.success !== true || tenantBData.role !== "owner") {
+  console.error("Could not bootstrap synthetic Tenant B Owner session (HTTP " + tenantBResponse.status + ").");
+  process.exit(1);
+}
+const tenantBSetCookie = tenantBResponse.headers.get("set-cookie") || "";
+const tenantBCookie = tenantBSetCookie.split(";")[0];
+if (!tenantBCookie.startsWith("siva_erp_session=") || !tenantBCookie.includes("=")) {
+  console.error("Test Worker did not issue the expected Tenant B Owner session cookie.");
+  process.exit(1);
+}
+const tenantBIdentity = await fetch(new URL("/api/auth/me", base), {
+  method: "GET",
+  redirect: "manual",
+  headers: { accept: "application/json", cookie: tenantBCookie },
+  signal: AbortSignal.timeout(10000),
+});
+const tenantBIdentityData = await tenantBIdentity.json().catch(() => ({}));
+if (tenantBIdentity.status !== 200 || tenantBIdentityData.user?.role !== "owner" || tenantBIdentityData.tenantId !== tenantBId) {
+  console.error("Synthetic Tenant B session failed tenant/role identity verification.");
+  process.exit(1);
+}
+console.log("::add-mask::" + tenantBCookie);
+appendFileSync(githubEnv, "TEST_TENANT_B_OWNER_COOKIE=" + tenantBCookie + "\\n", { mode: 0o600 });
+console.log("PASS synthetic Tenant B Owner session created and tenant identity verified.");
+
