@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { requireSession, isValidDateOnly } from "@/lib/http";
 import { requireFeature } from "@/lib/features";
 export const runtime="nodejs";
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 export async function GET(request:NextRequest){
  const {session,response}=await requireSession();if(response)return response;
  const disabled=await requireFeature(session!.tenantId,"reports");if(disabled)return disabled;
@@ -20,5 +22,5 @@ export async function GET(request:NextRequest){
   sql`SELECT count(*)::int AS refund_transactions,coalesce(sum(r.amount),0)::numeric(14,2) AS refunded_total,count(DISTINCT r.sale_id)::int AS bills_refunded,count(DISTINCT r.created_by)::int AS refund_actors,min(r.created_at) AS first_refund_at,max(r.created_at) AS last_refund_at FROM sale_refunds r WHERE r.tenant_id=${tenant} AND r.created_at >= (${from}::date::timestamp AT TIME ZONE 'Asia/Kolkata') AND r.created_at < ((${to}::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')`,
   sql`SELECT r.reason,count(*)::int AS transactions,coalesce(sum(r.amount),0)::numeric(14,2) AS total FROM sale_refunds r WHERE r.tenant_id=${tenant} AND r.created_at >= (${from}::date::timestamp AT TIME ZONE 'Asia/Kolkata') AND r.created_at < ((${to}::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata') GROUP BY r.reason ORDER BY total DESC,transactions DESC LIMIT 20`
  ]);
- return NextResponse.json({from,to,timezone:"Asia/Kolkata",sales:sales[0],cancellations:cancellations[0],refunds:refunds[0],refundReasons,topProducts:top,lowStock:low,expenses:expenses[0]},{headers:{"Cache-Control":"no-store"}});
+ return NextResponse.json({from,to,timezone:"Asia/Kolkata",sales:sales[0],cancellations:cancellations[0],refunds:refunds[0],refundReasons,topProducts:top,lowStock:low,expenses:expenses[0]},{headers:{"Cache-Control":"no-store","Vary":"Cookie"}});
 }
