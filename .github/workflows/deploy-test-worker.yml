@@ -56,6 +56,7 @@ jobs:
         run: |
           node --check scripts/smoke-billing-e2e.mjs
           node --check scripts/smoke-trace360-e2e.mjs
+          node --check scripts/smoke-trace360-print-browser.mjs
 
       - name: Verify standard Next.js production build (Vercel)
         run: npm run build
@@ -136,12 +137,6 @@ jobs:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
         run: npm run smoke:billing
 
-      - name: Revoke temporary TEST sessions
-        if: always()
-        env:
-          TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
-        run: npm run smoke:cleanup
-
       - name: Install Playwright for browser smoke test
         if: always() && steps.deploy_test_worker.outcome == 'success'
         run: |
@@ -153,6 +148,18 @@ jobs:
         run: node scripts/smoke-browser.mjs
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+
+      - name: Verify Trace360 QR receipt and print in a real browser
+        if: always() && steps.deploy_test_worker.outcome == 'success'
+        run: node scripts/smoke-trace360-print-browser.mjs
+        env:
+          TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+
+      - name: Revoke temporary TEST sessions
+        if: always()
+        env:
+          TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+        run: npm run smoke:cleanup
 
       - name: Publish deployment result
         if: always()
