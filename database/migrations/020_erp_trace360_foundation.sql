@@ -21,7 +21,7 @@ ALTER TABLE public.tenant_feature_flags
   DROP CONSTRAINT IF EXISTS tenant_feature_flags_feature_key_check;
 ALTER TABLE public.tenant_feature_flags
   ADD CONSTRAINT tenant_feature_flags_feature_key_check
-  CHECK (feature_key IN ('purchases','expenses','reports','dues','staff','restaurant','online_orders','trace360'));
+  CHECK (feature_key IN ('purchases','expenses','reports','dues','staff','online_orders','trace360'));
 
 -- Every existing tenant gets one stable default branch; existing data is backfilled to it.
 INSERT INTO public.branches(tenant_id, branch_code, name, town, address)
