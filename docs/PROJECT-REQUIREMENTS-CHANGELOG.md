@@ -265,3 +265,9 @@ This file is the durable source of truth for requested behavior in this reposito
 - The run passed authenticated cross-tenant isolation E2E, ERP module E2E, cashier billing E2E, authenticated role access checks, temporary test-session cleanup and real-browser smoke. The cross-tenant test confirmed Tenant A cannot list Tenant B's test records, Tenant B can still read its own records after Tenant A reads, and the tested cross-tenant product update/purchase/sale attempts are rejected.
 - Updated README to distinguish the passing tested scenarios from broader adversarial coverage that remains a release-hardening task.
 - Test Branch and isolated Test Worker only. No production deployment, merge, production database, secrets or DNS changes.
+
+
+### 2026-12-25 — Refresh isolated Test Environment runbook
+- Updated the Test Environment Setup guide to record the passing cross-tenant isolation E2E in run [51776230981](https://github.com/Rakesh8888/Business-code/actions/runs/51776230981), including the tested read/write isolation scenarios.
+- Corrected stale pending-status text and malformed `main` references. Clarified that complete Trace360 sale-to-QR-print and broader adversarial isolation coverage remain unverified.
+- Documentation-only change on `cloudflare-migration-test`; no deployment or production resources changed.
