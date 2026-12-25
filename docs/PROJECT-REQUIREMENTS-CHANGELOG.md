@@ -258,3 +258,10 @@ This file is the durable source of truth for requested behavior in this reposito
 - Added force-dynamic, zero-revalidation and `Vary: Cookie` to Customer, Sales, Payments, Staff and Summary Report GET routes. The other core lists (Supplier, Product, Purchase, Expense) already use the same protection.
 - Added security regression assertions for session-cookie variance on all nine core tenant list/report APIs. Source validation and test-script syntax passed. A fresh Test Worker deployment and cross-tenant E2E rerun are queued; the first cross-tenant run remains FAILED until the rerun passes.
 - Test Branch only. Production database, Worker, secrets, main branch and DNS were not changed.
+
+
+### 2026-12-25 — Cross-tenant cache isolation fix verified on Test Worker
+- Follow-up Test Worker run [51776230981](https://github.com/Rakesh8888/Business-code/actions/runs/51776230981) passed after deploying the per-session cache protections.
+- The run passed authenticated cross-tenant isolation E2E, ERP module E2E, cashier billing E2E, authenticated role access checks, temporary test-session cleanup and real-browser smoke. The cross-tenant test confirmed Tenant A cannot list Tenant B's test records, Tenant B can still read its own records after Tenant A reads, and the tested cross-tenant product update/purchase/sale attempts are rejected.
+- Updated README to distinguish the passing tested scenarios from broader adversarial coverage that remains a release-hardening task.
+- Test Branch and isolated Test Worker only. No production deployment, merge, production database, secrets or DNS changes.
