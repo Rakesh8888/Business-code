@@ -30,3 +30,19 @@ if (failures.length) {
   console.error("TEST session cleanup failed: " + failures.join("; "));
   process.exit(1);
 }
+
+const tenantBCookie = process.env.TEST_TENANT_B_OWNER_COOKIE || "";
+if (tenantBCookie) {
+  try {
+    const response = await fetch(new URL("/api/auth/logout", base), {
+      method: "POST",
+      redirect: "manual",
+      headers: { accept: "application/json", origin: base.origin, cookie: tenantBCookie },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (response.status !== 200) failures.push("Tenant B Owner logout returned HTTP " + response.status);
+    else console.log("PASS Tenant B Owner TEST session cleanup.");
+  } catch {
+    failures.push("Tenant B Owner logout request failed.");
+  }
+}
