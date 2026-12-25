@@ -56,6 +56,7 @@ jobs:
         run: |
           node --check scripts/smoke-billing-e2e.mjs
           node --check scripts/smoke-trace360-e2e.mjs
+          node --check scripts/smoke-loyalty-e2e.mjs
           node --check scripts/smoke-trace360-print-browser.mjs
 
       - name: Verify standard Next.js production build (Vercel)
@@ -136,6 +137,11 @@ jobs:
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
         run: npm run smoke:billing
+
+      - name: Run authenticated digital loyalty slab and card E2E
+        env:
+          TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+        run: npm run smoke:loyalty
 
       - name: Install Playwright for browser smoke test
         if: always() && steps.deploy_test_worker.outcome == 'success'
