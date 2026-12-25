@@ -5,6 +5,8 @@ import { requireFeature } from "@/lib/features";
 import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 const managementRoles = ["owner", "admin", "manager"];
 
@@ -24,7 +26,7 @@ export async function GET() {
     ORDER BY spent_on DESC, created_at DESC
     LIMIT 200
   `;
-  return NextResponse.json({ expenses: rows }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ expenses: rows }, { headers: { "Cache-Control": "no-store", "Vary": "Cookie" } });
 }
 
 export async function POST(request: NextRequest) {
