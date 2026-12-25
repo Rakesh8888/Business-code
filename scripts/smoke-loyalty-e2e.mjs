@@ -1,0 +1,65 @@
+const baseValue=process.env.TEST_BASE_URL;
+const ownerCookie=process.env.TEST_OWNER_COOKIE||"";
+const managerCookie=process.env.TEST_MANAGER_COOKIE||"";
+if(!baseValue||!ownerCookie||!managerCookie){console.error("Set TEST_BASE_URL, TEST_OWNER_COOKIE and TEST_MANAGER_COOKIE.");process.exit(2);}
+const base=new URL(baseValue);
+if(base.protocol!=="https:"||base.hostname!=="siva-billing-erp-test.sivaramtotti.workers.dev")throw new Error("Safety stop: loyalty E2E only runs on the dedicated Test Worker.");
+async function req(path,cookie,method="GET",body){
+ const r=await fetch(new URL(path,base),{method,redirect:"manual",headers:{accept:"application/json",cookie,origin:base.origin,...(body===undefined?{}:{"content-type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(20000)});
+ const data=await r.json().catch(()=>({}));
+ return {status:r.status,data};
+}
+function expect(r,status,label){if(r.status!==status)throw new Error(label+" expected HTTP "+status+", received "+r.status+": "+String(r.data?.error||"request failed").slice(0,250));}
+function assert(ok,message){if(!ok)throw new Error(message);}
+const owner=await req("/api/auth/me",ownerCookie);expect(owner,200,"Owner session");assert(owner.data.user?.role==="owner","Owner session required.");
+const manager=await req("/api/auth/me",managerCookie);expect(manager,200,"Manager session");assert(manager.data.user?.role==="manager","Manager session required.");
+const settingsBefore=await req("/api/admin/loyalty/settings",ownerCookie);expect(settingsBefore,200,"Read original loyalty settings");
+const featureBefore=await req("/api/admin/features",ownerCookie);expect(featureBefore,200,"Read original module flags");
+const loyaltyFeature=(featureBefore.data.features||[]).find(x=>x.key==="loyalty");assert(loyaltyFeature,"Loyalty feature flag missing.");
+const previous=settingsBefore.data.settings;
+let featureChanged=false;
+try{
+ const cashierDenied=await req("/api/admin/loyalty/settings",process.env.TEST_CASHIER_COOKIE||"");
+ assert(cashierDenied.status===403,"Cashier must not read Owner/Admin loyalty settings.");
+ const enable=await req("/api/admin/features",ownerCookie,"PATCH",{featureKey:"loyalty",enabled:true});expect(enable,200,"Enable loyalty for isolated TEST tenant");featureChanged=true;
+ const save=await req("/api/admin/loyalty/settings",ownerCookie,"PATCH",{stampsRequired:2,rewardDescription:"CI-only loyalty reward",tiers:[{minimumPurchaseAmount:1000,stampsAwarded:1},{minimumPurchaseAmount:10000,stampsAwarded:2},{minimumPurchaseAmount:50000,stampsAwarded:3}]});expect(save,200,"Save custom purchase slabs");
+ const deniedPatch=await req("/api/admin/loyalty/settings",process.env.TEST_CASHIER_COOKIE||"","PATCH",{stampsRequired:2,tiers:[{minimumPurchaseAmount:1,stampsAwarded:1}]});
+ assert(deniedPatch.status===403,"Cashier must not change loyalty settings.");
+ const suffix=Date.now().toString(36);
+ const customerResult=await req("/api/customers",managerCookie,"POST",{name:"CI Loyalty "+suffix});expect(customerResult,201,"Create isolated loyalty customer");
+ const customerId=String(customerResult.data.customer?.id||"");assert(customerId,"Customer ID missing.");
+ const amounts=[499,1000,9999,10000,50000];
+ const expected=[0,1,1,2,3];
+ const saleIds=[];
+ for(let i=0;i<amounts.length;i++){
+  const product=await req("/api/products",managerCookie,"POST",{name:"CI Loyalty "+suffix+" "+amounts[i],sellingPrice:amounts[i],purchasePrice:0,stock:5,taxRate:0,unit:"pcs"});
+  expect(product,201,"Create loyalty test product ₹"+amounts[i]);
+  const productId=String(product.data.product?.id||"");assert(productId,"Product ID missing.");
+  const sale=await req("/api/sales",managerCookie,"POST",{items:[{productId,quantity:1}],customerId,paymentStatus:"paid",paymentMethod:"card",notes:"Automated TEST loyalty slab E2E"});
+  expect(sale,201,"Create fully paid ₹"+amounts[i]+" test bill");
+  assert(Number(sale.data.loyalty?.stamps??-1)===expected[i],"Wrong stamps for ₹"+amounts[i]+": expected "+expected[i]+", got "+String(sale.data.loyalty?.stamps));
+  saleIds.push(String(sale.data.sale?.id||""));assert(saleIds[i],"Sale ID missing.");
+  console.log("PASS purchase slab ₹"+amounts[i]+" => "+expected[i]+" stamps");
+ }
+ const loyalty=await req("/api/loyalty?customerId="+encodeURIComponent(customerId),managerCookie);expect(loyalty,200,"Read customer loyalty card history");
+ const cards=loyalty.data.cards||[];
+ assert(cards.length===4,"Seven stamps at two per card should create four cards; got "+cards.length);
+ assert(cards.filter(c=>c.status==="completed"&&Number(c.stamp_count)===2).length===3,"Expected three completed cards before cancellation.");
+ assert(cards.filter(c=>c.status==="active"&&Number(c.stamp_count)===1).length===1,"Expected one active card with one stamp before cancellation.");
+ const cancelled=await req("/api/sales/"+encodeURIComponent(saleIds[4])+"/cancel",ownerCookie,"POST",{reason:"Automated loyalty stamp reversal test"});
+ expect(cancelled,200,"Cancel ₹50,000 loyalty test bill");
+ const afterCancel=await req("/api/loyalty?customerId="+encodeURIComponent(customerId),managerCookie);expect(afterCancel,200,"Read loyalty cards after cancellation");
+ const afterCards=afterCancel.data.cards||[];
+ const totalAfter=afterCards.reduce((sum,c)=>sum+Number(c.stamp_count||0),0);
+ assert(totalAfter===4,"Cancellation must reverse all three stamps; expected four remaining, got "+totalAfter);
+ assert(afterCards.every(c=>c.status!=="completed"||Number(c.stamp_count)===2),"Card completion state inconsistent after reversal.");
+ console.log("PASS excess-stamp card rollover and cancellation reversal");
+ const partial=await req("/api/sales",managerCookie,"POST",{items:[{productId:(await req("/api/products",managerCookie)).data.products?.find(p=>String(p.name).includes("CI Loyalty "+suffix+" 1000"))?.id,quantity:1}],customerId,paymentStatus:"partial",amountPaid:100,paymentMethod:"card",notes:"Automated TEST partial-payment loyalty check"});
+ expect(partial,201,"Create partially paid loyalty test bill");
+ assert(Number(partial.data.loyalty?.stamps??0)===0,"Partially paid bill must not earn loyalty stamps.");
+ console.log("PASS partial payment earns zero stamps");
+}finally{
+ await req("/api/admin/loyalty/settings",ownerCookie,"PATCH",{stampsRequired:Number(previous.stampsRequired||10),rewardDescription:String(previous.rewardDescription||""),tiers:(previous.tiers||[{minimumPurchaseAmount:1000,stampsAwarded:1},{minimumPurchaseAmount:10000,stampsAwarded:2}])});
+ if(featureChanged||loyaltyFeature.enabled!==true)await req("/api/admin/features",ownerCookie,"PATCH",{featureKey:"loyalty",enabled:loyaltyFeature.enabled===true});
+}
+console.log("Loyalty E2E passed.");
