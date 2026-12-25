@@ -9,6 +9,7 @@ export const OPTIONAL_FEATURES = {
   staff: { label: "Staff Management", description: "Create staff accounts and manage staff access." },
   online_orders: { label: "Online Orders", description: "Orders from marketplaces and local delivery apps. Optional for shops that sell online." },
   trace360: { label: "ERP Trace360 · Multi-Branch Control", description: "Branch and employee invoice provenance, verification, incident tickets and centralized audit monitoring. Pro/Enterprise entitlement required." },
+  loyalty: { label: "Digital Loyalty Stamp Cards", description: "Ten-stamp customer loyalty cards. Owner/Admin controls the module and qualifying bill value." },
 } as const;
 
 export type OptionalFeatureKey = keyof typeof OPTIONAL_FEATURES;
@@ -36,7 +37,7 @@ export async function featureEnabled(tenantId: string, key: OptionalFeatureKey) 
     db()`SELECT enabled FROM tenant_feature_flags WHERE tenant_id=${tenantId} AND feature_key=${key} LIMIT 1`,
   ]);
   if (!planAllowed) return false;
-  return flagRows.length ? flagRows[0].enabled === true : key !== "online_orders";
+  return flagRows.length ? flagRows[0].enabled === true : key !== "online_orders" && key !== "loyalty";
 }
 
 export async function requireFeature(tenantId: string, key: OptionalFeatureKey) {
