@@ -121,7 +121,10 @@ export async function POST(request:NextRequest){
       WHERE tenant_id=${session!.tenantId}
       ORDER BY minimum_purchase_amount DESC`;
     // Exactly one highest matching slab; custom Owner rules replace defaults.
-    const selectedTier = resolveLoyaltyTier(grand, tiers);
+    const selectedTier = resolveLoyaltyTier(grand, tiers.map(tier => ({
+      minimum_purchase_amount: Number(tier.minimum_purchase_amount),
+      stamps_awarded: Number(tier.stamps_awarded),
+    })));
     if (paymentStatus !== "paid" || paidAmount < grand) {
      loyaltyResult = { stamps: 0, stampsRequired, stampCount: 0, cardNumber: 0, completedCards: 0, reason: "Full payment is required to earn loyalty stamps." };
     } else if (!selectedTier) {
