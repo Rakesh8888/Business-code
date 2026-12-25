@@ -176,7 +176,7 @@ try {
     sourceBranchId: originalBranchId, destinationBranchId: testBranchId,
     items: [{ productId, quantity: 1 }], notes: marker + " reject path",
   });
-  expect(rejectedPath, 201, rejectedPath.data, "Dispatch transfer for rejection");
+  expect(rejectedPath, 201, "Dispatch transfer for rejection");
   const rejectId = String(rejectedPath.data.transfer?.id || "");
   assert(rejectId, "Reject-path transfer did not return an ID.");
   transferIds.push(rejectId);
