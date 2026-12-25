@@ -54,11 +54,13 @@ Observed in `cloudflare-migration-test`:
 - Forms become one column on narrow screens; tables are placed in an overflow container with a minimum table width.
 - Global focus-visible styling exists.
 - The root layout imports the global stylesheet, but does not explicitly declare a viewport export in `src/app/layout.tsx`.
-- The root app layout has no main-app PWA manifest reference in the inspected file. A separate manifest and network-only service worker exist under `public/platform-admin/`.
-- `package.json` has smoke/E2E scripts but no Playwright, WebdriverIO, or Puppeteer dependency/script was found in the inspected project manifest.
-- Existing browser smoke scripts are not proof of Safari, iOS, Android, Windows, and macOS coverage.
+- The root app layout now declares an explicit device-width viewport with `viewportFit: cover` and links `/manifest.webmanifest`.
+- The main app now has a standalone PWA manifest and `/icon.svg`. No root service worker was added: authenticated data must not be cached, and offline behavior is not yet implemented.
+- A responsive browser smoke script now checks Chromium, Firefox, and WebKit at 320, 390, 768, 1024, and 1440 CSS-pixel widths, verifies no horizontal page overflow, and validates the PWA manifest/icon.
+- The deployment workflow installs all three Playwright browser engines and runs the responsive smoke script against the dedicated TEST Worker.
+- Playwright is installed only in the CI workflow with `--no-save`; it is not added as a production/runtime dependency.
 
-These are source-code observations, not live-device test results.
+These are source-code and test-harness changes, not proof of physical-device or OS-level compatibility. CI results must pass before the browser matrix is considered validated.
 
 ## Test execution and release gate
 
@@ -74,3 +76,12 @@ For every supported release candidate:
 ## Safety
 
 All compatibility work and tests must run on `cloudflare-migration-test` and isolated test services. Do not merge to `main`, alter production secrets/data/DNS, or deploy production without explicit approval.
+
+
+## Implementation completed in test branch (2026-12-26)
+
+- Added explicit viewport metadata and safe-area handling for notched devices.
+- Added 44px minimum touch controls for key mobile actions and 16px mobile form text to avoid iOS Safari input auto-zoom.
+- Added reduced-motion handling and 320px narrow-screen layout safeguards.
+- Added the main app PWA manifest and app icon. This provides an installable-app declaration; it does not provide offline operation or background sync.
+- Added automated Chromium, Firefox, and WebKit viewport smoke coverage. Real iPhone/iPad and Android hardware, OS-level share/install, camera permissions, and physical printer checks remain manual release gates.
