@@ -25,8 +25,8 @@ CREATE TABLE IF NOT EXISTS loyalty_cards (
   UNIQUE (tenant_id, customer_id, card_number),
   FOREIGN KEY (customer_id, tenant_id) REFERENCES customers(id, tenant_id)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS loyalty_one_active_card_per_customer_idx
-  ON loyalty_cards(tenant_id, customer_id) WHERE status='active';
+CREATE INDEX IF NOT EXISTS loyalty_active_cards_customer_idx
+  ON loyalty_cards(tenant_id, customer_id, card_number DESC) WHERE status='active';
 CREATE INDEX IF NOT EXISTS loyalty_cards_customer_history_idx
   ON loyalty_cards(tenant_id, customer_id, card_number DESC);
 
