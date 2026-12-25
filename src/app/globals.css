@@ -784,3 +784,66 @@ label,
 .global-language-switch span { font-weight:700; white-space:nowrap; }
 .global-language-switch select { min-width:0; max-width:195px; border:0; outline:0; background:transparent; color:inherit; font:inherit; font-size:12px; }
 html[dir="rtl"] .global-language-switch { right:auto; left:10px; }
+
+
+/* Cross-platform baseline: iOS viewport, notched devices, touch and motion. */
+html {
+  width: 100%;
+  min-width: 320px;
+  min-height: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: max(12px, env(safe-area-inset-top));
+  scroll-padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+body {
+  width: 100%;
+  min-width: 320px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+button, a, input, select, textarea, summary {
+  touch-action: manipulation;
+}
+button, input, select, textarea {
+  max-width: 100%;
+}
+.shell {
+  padding-left: max(0px, env(safe-area-inset-left));
+  padding-right: max(0px, env(safe-area-inset-right));
+  padding-bottom: max(28px, env(safe-area-inset-bottom));
+}
+.global-language-switch {
+  bottom: max(10px, env(safe-area-inset-bottom));
+}
+@media (max-width: 760px) {
+  /* Avoid Safari's automatic input zoom and make primary touch actions easier. */
+  .field, input, select, textarea { font-size: 16px; }
+  .action, .secondary, .tab, .nav-item, .nav-more summary,
+  .back-button, .signout-button {
+    min-height: 44px;
+  }
+  .nav-item, .nav-more summary { padding-left: 12px; padding-right: 12px; }
+  .top-actions > a.secondary, .top-actions > button.secondary {
+    min-height: 40px;
+  }
+  .table-wrap { overscroll-behavior-x: contain; }
+}
+@media (max-width: 360px) {
+  .shell { width: calc(100% - 16px); }
+  .card { padding: 11px; }
+  .top-actions { flex-wrap: wrap; }
+  .overview-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .overview-strip>div { min-width: 0; padding-left: 5px; padding-right: 5px; }
+  .overview-strip strong { overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
