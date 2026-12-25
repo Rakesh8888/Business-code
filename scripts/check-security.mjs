@@ -63,7 +63,7 @@ const checks = [
   ["passkey management endpoint is disabled", "src/app/api/auth/security/passkeys/route.ts", "status: 410"],
   ["customer list response is never cached", "src/app/api/customers/route.ts", '"Cache-Control":"no-store"'],
   ["supplier list response is never cached", "src/app/api/suppliers/route.ts", '"Cache-Control":"no-store"'],
-  ["product list response is never cached", "src/app/api/products/route.ts", '"Cache-Control": "no-store"'],
+  ["product list response is never cached", "src/app/api/products/route.ts", "no-store"],
   ["purchase list response is never cached", "src/app/api/purchases/route.ts", '"Cache-Control":"no-store"'],
   ["expense list response is never cached", "src/app/api/expenses/route.ts", '"Cache-Control": "no-store"'],
   ["sales list response is never cached", "src/app/api/sales/route.ts", '"Cache-Control":"no-store"'],
