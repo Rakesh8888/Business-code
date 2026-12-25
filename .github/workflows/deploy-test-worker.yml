@@ -52,8 +52,10 @@ jobs:
       - name: TypeScript check
         run: npm run typecheck
 
-      - name: Validate authenticated billing E2E script syntax
-        run: node --check scripts/smoke-billing-e2e.mjs
+      - name: Validate authenticated billing and Trace360 E2E script syntax
+        run: |
+          node --check scripts/smoke-billing-e2e.mjs
+          node --check scripts/smoke-trace360-e2e.mjs
 
       - name: Verify standard Next.js production build (Vercel)
         run: npm run build
@@ -122,6 +124,12 @@ jobs:
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
         run: npm run smoke:modules
+
+      - name: Run authenticated Trace360 and branch-transfer E2E
+        env:
+          TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+          TEST_AUTH_BOOTSTRAP_SECRET: ${{ secrets.TEST_AUTH_BOOTSTRAP_SECRET }}
+        run: node scripts/smoke-trace360-e2e.mjs
 
       - name: Run authenticated cashier billing E2E
         env:
