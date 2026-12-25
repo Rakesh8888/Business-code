@@ -4,7 +4,6 @@ import { requireSession, requireSameOrigin } from "@/lib/http";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-const DEFAULT_TIERS = [{ minimumPurchaseAmount: 1000, stampsAwarded: 1 }, { minimumPurchaseAmount: 10000, stampsAwarded: 2 }];
 
 export async function GET() {
   const { session, response } = await requireSession({ roles: ["owner", "admin"] });
@@ -17,7 +16,7 @@ export async function GET() {
   return NextResponse.json({ settings: {
     stampsRequired: Number(rows[0]?.stamps_required ?? 10),
     rewardDescription: rows[0]?.reward_description ?? "",
-    tiers: tiers.length ? tiers.map(t => ({ minimumPurchaseAmount: Number(t.minimum_purchase_amount), stampsAwarded: Number(t.stamps_awarded) })) : DEFAULT_TIERS,
+    tiers: tiers.map(t => ({ minimumPurchaseAmount: Number(t.minimum_purchase_amount), stampsAwarded: Number(t.stamps_awarded) })),
     moduleEnabled: flag[0]?.enabled === true,
   } }, { headers: { "Cache-Control": "no-store", Vary: "Cookie" } });
 }
@@ -37,10 +36,10 @@ export async function PATCH(request: NextRequest) {
     })) : [];
     if (!Number.isInteger(stampsRequired) || stampsRequired < 2 || stampsRequired > 50)
       return NextResponse.json({ error: "Stamps per card must be a whole number from 2 to 50." }, { status: 400 });
-    if (!tiers.length || tiers.length > 20 || tiers.some((t: any) =>
+    if (tiers.length > 20 || tiers.some((t: any) =>
       !Number.isFinite(t.minimumPurchaseAmount) || t.minimumPurchaseAmount <= 0 ||
       !Number.isInteger(t.stampsAwarded) || t.stampsAwarded < 1 || t.stampsAwarded > 50))
-      return NextResponse.json({ error: "Add 1 to 20 valid purchase slabs. Each slab needs a minimum bill value and 1 to 50 stamps." }, { status: 400 });
+      return NextResponse.json({ error: "Add up to 20 valid purchase slabs. With no slabs configured, no stamps are awarded. Each slab needs a minimum bill value and 1 to 50 stamps." }, { status: 400 });
     const sorted = [...tiers].sort((a: any, b: any) => a.minimumPurchaseAmount - b.minimumPurchaseAmount);
     if (sorted.some((t: any, i: number) => i > 0 && t.minimumPurchaseAmount === sorted[i - 1].minimumPurchaseAmount))
       return NextResponse.json({ error: "Each purchase slab must have a different minimum bill value." }, { status: 400 });
@@ -48,7 +47,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Reward description must be 500 characters or fewer." }, { status: 400 });
     await db().begin(async tx => {
       await tx`INSERT INTO loyalty_program_settings(tenant_id,stamps_required,legacy_amount_per_stamp,reward_description,updated_by,updated_at)
-        VALUES(${session!.tenantId},${stampsRequired},1000,${rewardDescription || null},${session!.userId},now())
+        VALUES(${session!.tenantId},${stampsRequired},DEFAULT,${rewardDescription || null},${session!.userId},now())
         ON CONFLICT(tenant_id) DO UPDATE SET stamps_required=EXCLUDED.stamps_required,
           reward_description=EXCLUDED.reward_description,updated_by=EXCLUDED.updated_by,updated_at=now()`;
       await tx`DELETE FROM loyalty_stamp_tiers WHERE tenant_id=${session!.tenantId}`;
