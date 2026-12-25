@@ -23,7 +23,8 @@
     "smoke:cleanup": "node scripts/cleanup-test-sessions.mjs",
     "smoke:modules": "node scripts/smoke-module-e2e.mjs",
     "smoke:tenant-isolation": "node scripts/smoke-tenant-isolation.mjs",
-    "check:loyalty": "node scripts/check-loyalty-slabs.mjs"
+    "check:loyalty": "node scripts/check-loyalty-slabs.mjs",
+    "smoke:loyalty": "node scripts/smoke-loyalty-e2e.mjs"
   },
   "dependencies": {
     "next": "^15.3.0",
