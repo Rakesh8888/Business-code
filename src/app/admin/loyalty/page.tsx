@@ -5,7 +5,7 @@ import Link from "next/link";
 import BackButton from "@/components/BackButton";
 import { ThemeToggle } from "@/components/ThemeProvider";
 
-type Settings = { stampsRequired: number; minimumBillAmount: number; rewardDescription: string; moduleEnabled: boolean };
+type Settings = { stampsRequired: number; amountPerStamp: number; rewardDescription: string; moduleEnabled: boolean };
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, credentials: "same-origin", cache: "no-store",
     headers: { "Content-Type": "application/json", ...(init?.headers || {}) } });
@@ -15,7 +15,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export default function LoyaltySettingsPage() {
-  const [settings, setSettings] = useState<Settings>({ stampsRequired: 10, minimumBillAmount: 0, rewardDescription: "", moduleEnabled: false });
+  const [settings, setSettings] = useState<Settings>({ stampsRequired: 10, amountPerStamp: 1000, rewardDescription: "", moduleEnabled: false });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -36,7 +36,7 @@ export default function LoyaltySettingsPage() {
     try {
       const result = await api<{ success: boolean; settings: Settings }>("/api/admin/loyalty/settings", {
         method: "PATCH",
-        body: JSON.stringify({ stampsRequired: settings.stampsRequired, minimumBillAmount: settings.minimumBillAmount, rewardDescription: settings.rewardDescription }),
+        body: JSON.stringify({ stampsRequired: settings.stampsRequired, amountPerStamp: settings.amountPerStamp, rewardDescription: settings.rewardDescription }),
       });
       if (!result.success) throw new Error("The server did not confirm the settings.");
       setNotice("Loyalty rules saved. New qualifying bills will use these settings.");
@@ -53,7 +53,7 @@ export default function LoyaltySettingsPage() {
     <section className="card">
       <p className="eyebrow">CUSTOMER RETENTION</p>
       <h1>Digital Stamp Card</h1>
-      <p className="muted">A customer earns one stamp for each completed, fully paid invoice that meets the minimum bill value. Cashiers cannot change these rules.</p>
+      <p className="muted">A fully paid invoice earns one stamp for each complete purchase-value unit set by the Owner/Admin. Higher-value bills can earn multiple stamps. Cashiers cannot change these rules.</p>
       {error && <p className="alert" role="alert">{error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}
       {loading ? <p className="muted">Loading settings…</p> : <>
@@ -64,9 +64,9 @@ export default function LoyaltySettingsPage() {
             <input className="field" type="number" min="2" max="50" step="1" value={settings.stampsRequired}
               onChange={e => setSettings(s => ({ ...s, stampsRequired: Number(e.target.value) }))} required />
           </label>
-          <label>Minimum qualifying bill value (₹)
-            <input className="field" type="number" min="0" max="100000000" step="0.01" value={settings.minimumBillAmount}
-              onChange={e => setSettings(s => ({ ...s, minimumBillAmount: Number(e.target.value) }))} required />
+          <label>Purchase value required for each stamp (₹)
+            <input className="field" type="number" min="0.01" max="100000000" step="0.01" value={settings.amountPerStamp}
+              onChange={e => setSettings(s => ({ ...s, amountPerStamp: Number(e.target.value) }))} required />
           </label>
           <label>Reward description (optional; no automatic discount is applied)
             <textarea className="field" rows={3} maxLength={500} value={settings.rewardDescription}
@@ -74,7 +74,7 @@ export default function LoyaltySettingsPage() {
           </label>
           <button className="primary" type="submit" disabled={saving}>{saving ? "Saving…" : "Save Loyalty Rules"}</button>
         </form>
-        <p className="muted small">Default: 10 stamps, ₹0 minimum. Existing cards keep their original stamp target. New settings apply to cards created after the change. Reward redemption and automatic discounting are not enabled in this first version.</p>
+        <p className="muted small">Default: 10 stamps per card and ₹1,000 purchase value per stamp. Example: ₹5,000 fully paid bill = 5 stamps; ₹10,000 = 10 stamps. Existing cards keep their original stamp target. New settings apply to cards created after the change. Reward redemption and automatic discounting are not enabled in this first version.</p>
       </>}
     </section>
   </main>;
