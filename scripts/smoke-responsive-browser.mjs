@@ -31,6 +31,8 @@ for (const item of engines) {
         reducedMotion: "reduce",
       });
       const page = await context.newPage();
+      // Keep every engine on the same deterministic English login screen.
+      await page.addInitScript(() => localStorage.setItem("siva-erp-language", "en"));
       const pageErrors = [];
       page.on("pageerror", error => pageErrors.push(error.message));
       try {
