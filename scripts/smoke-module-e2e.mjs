@@ -119,7 +119,11 @@ expect(purchases, 200, "Purchase list after create");
 const listedPurchase = (purchases.data.purchases || []).find(row => String(row.id) === String(purchase.id));
 assert(listedPurchase, "Created TEST purchase " + String(purchase.id) + " is missing from tenant list. Returned purchase IDs: " + (purchases.data.purchases || []).map(row => String(row.id)).join(", "));
 assert(listedPurchase.reference_no === purchaseReference, "Purchase list returned an unexpected reference for " + String(purchase.id) + ".");
-console.log("PASS purchase create/read");
+const productsAfterPurchase = await request("/api/products", managerCookie);
+expect(productsAfterPurchase, 200, "Product list after purchase");
+const purchasedProduct = (productsAfterPurchase.data.products || []).find(row => String(row.id) === String(product.id));
+assert(purchasedProduct && Number(purchasedProduct.stock) >= 1, "Purchase did not increase the assigned-branch product stock.");
+console.log("PASS purchase create/read and branch stock increment");
 
 // Expense create/read flow.
 let expenses = await request("/api/expenses", managerCookie);
@@ -136,6 +140,7 @@ expenses = await request("/api/expenses", managerCookie);
 expect(expenses, 200, "Expense list after create");
 const listedExpense = (expenses.data.expenses || []).find(row => String(row.id) === String(expense.id));
 assert(listedExpense, "Created TEST expense " + String(expense.id) + " is missing from tenant list. Returned expense IDs: " + (expenses.data.expenses || []).map(row => String(row.id)).join(", "));
+assert(listedExpense.note === expenseNote && Number(listedExpense.amount) === 1, "Expense list returned incorrect saved values.");
 console.log("PASS expense create/read");
 
 // Staff create/deactivate flow; the fixture is deliberately disabled after the check.
@@ -156,7 +161,11 @@ if (employee.active) {
   expect(disabled, 200, "Deactivate TEST staff account");
   assert(disabled.data.staff?.active === false, "TEST staff account was not deactivated.");
 }
-console.log("PASS staff create/deactivate");
+staff = await request("/api/staff", ownerCookie);
+expect(staff, 200, "Staff list after deactivation");
+const deactivatedEmployee = (staff.data.staff || []).find(row => String(row.id) === String(employee.id));
+assert(deactivatedEmployee && deactivatedEmployee.active === false, "Deactivated TEST staff account is still active in the staff list.");
+console.log("PASS staff create/deactivate/read");
 
 // Summary read must reflect the TEST tenant's persisted module fixtures.
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
