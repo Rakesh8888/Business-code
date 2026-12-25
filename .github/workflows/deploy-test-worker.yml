@@ -103,12 +103,20 @@ jobs:
           TEST_ADMIN_EMAIL: ci-admin@siva-test.invalid
           TEST_MANAGER_EMAIL: ci-manager@siva-test.invalid
           TEST_CASHIER_EMAIL: ci-cashier@siva-test.invalid
+          TEST_TENANT_B_ID: 16a9403a-0b7f-4a5b-bc9b-29ed02aceed5
+          TEST_TENANT_B_OWNER_EMAIL: ci-owner-b@siva-test.invalid
         run: npm run smoke:bootstrap
 
       - name: Verify authenticated role access matrix
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
         run: npm run smoke:roles
+
+      - name: Verify cross-tenant data isolation
+        env:
+          TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+          TEST_TENANT_B_ID: 16a9403a-0b7f-4a5b-bc9b-29ed02aceed5
+        run: npm run smoke:tenant-isolation
 
       - name: Run authenticated ERP module E2E
         env:
