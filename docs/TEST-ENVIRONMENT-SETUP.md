@@ -46,7 +46,7 @@ Use the current [GitHub Actions history](https://github.com/Rakesh8888/Business-
 
 Previously verified full pipeline run [51752471710](https://github.com/Rakesh8888/Business-code/actions/runs/51752471710) passed dependency audit, schema/security/API-route/billing checks, TypeScript, Next.js and Cloudflare builds, Test Worker deployment, PostgreSQL health, authenticated role checks, cashier billing E2E and browser smoke.
 
-The later module E2E run [51761820821](https://github.com/Rakesh8888/Business-code/actions/runs/51761820821) deployed the Test Worker and passed health, unauthenticated route protection and authenticated role checks, but failed during Product update/list verification. Cashier Billing E2E was skipped in that run. The latest source now includes stronger product-list no-cache settings and more detailed E2E diagnostics; a new Test Worker run is required to establish whether this fixes the failure.
+The later module E2E run [51773955740](https://github.com/Rakesh8888/Business-code/actions/runs/51773955740) deployed the Test Worker and passed health, unauthenticated route protection, all 52 authenticated role checks, Customer/Supplier/Product/Purchase create/read checks, and browser smoke. It failed at the Expense list assertion; Cashier Billing E2E was skipped. The database confirms the purchase fixture was saved and branch stock increased. The current source normalizes product/purchase/expense IDs, applies dynamic no-cache protections to product/supplier/purchase/expense lists, and strengthens purchase-stock, expense-value and staff-deactivation assertions. The next full Test Worker run is queued.
 
 ## Authenticated CI tests
 
