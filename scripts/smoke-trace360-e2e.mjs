@@ -135,6 +135,11 @@ try {
   expect(dispatched, 201, "Dispatch stock to destination");
   const receiveId = String(dispatched.data.transfer?.id || "");
   assert(receiveId, "Dispatch did not return a transfer ID.");
+  const dispatchStock = (dispatched.data.stockChanges || []).find(x => String(x.productId) === productId);
+  assert(dispatchStock && Number(dispatchStock.sourceBranchStock) === initialSourceStock - 2,
+    "Dispatch transaction stock mismatch: " + JSON.stringify(dispatchStock || null) + "; expected source stock " + (initialSourceStock - 2) + ".");
+  assert(Number(dispatchStock.totalStock) === initialTotalStock - 2,
+    "Dispatch transaction total-stock mismatch: expected " + (initialTotalStock - 2) + ", got " + String(dispatchStock?.totalStock));
   transferIds.push(receiveId);
   const sourceAfterDispatch = await request("/api/products", ownerCookie);
   const destinationBeforeReceive = await request("/api/products", managerCookie);
@@ -278,16 +283,13 @@ try {
       if (result.status !== 200) console.error("WARN: could not cancel the test sale during failure cleanup (HTTP " + result.status + ").");
     } catch { console.error("WARN: test sale cleanup request failed."); }
   }
-  // Revoke any lingering CI test transfers by rejecting only this suite's pending transfers.
-  try {
-    const list = await request("/api/trace360/transfers", ownerCookie);
-    if (list.status !== 200) console.error("WARN: pending transfer cleanup list returned HTTP " + list.status + ".");
-    if (list.status === 200) for (const row of (list.data.transfers || []).filter(x => x.status === "pending" && String(x.notes || "").startsWith(marker))) {
-      const settled = await request("/api/trace360/transfers", ownerCookie, "PATCH", { transferId: row.id, decision: "rejected" });
-      if (settled.status !== 200) console.error("WARN: could not reject pending test transfer " + row.transfer_no + " (HTTP " + settled.status + "): " + String(settled.data?.error || "").slice(0,160));
-      else console.log("PASS pending test transfer cleanup: " + row.transfer_no);
-    }
-  } catch { console.error("WARN: could not inspect pending transfer cleanup."); }
+  // Reject only transfer IDs created by this run; do not depend on a paginated list.
+  for (const transferId of transferIds) {
+    try {
+      const settled = await request("/api/trace360/transfers", ownerCookie, "PATCH", { transferId, decision: "rejected" });
+      if (settled.status !== 200 && settled.status !== 409) console.error("WARN: could not reject test transfer (HTTP " + settled.status + "): " + String(settled.data?.error || "").slice(0,160));
+    } catch { console.error("WARN: test transfer cleanup request failed."); }
+  }
   // Restore the dedicated Manager to its original TEST branch, then issue a fresh cleanup cookie.
   if (managerPreviousBranchId && testBranchId && managerPreviousBranchId !== testBranchId) {
     try {
