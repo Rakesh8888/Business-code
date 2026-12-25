@@ -26,6 +26,9 @@ function expect(result, status, label) {
   if (result.status !== status) throw new Error(label + " expected HTTP " + status + ", received " + result.status + ": " + String(result.data?.error || "request failed").slice(0, 200));
 }
 function assert(condition, message) { if (!condition) throw new Error(message); }
+function assertVaryCookie(result, label) {
+  assert((result.headers.get("vary") || "").toLowerCase().split(",").map(x => x.trim()).includes("cookie"), label + " must vary by Cookie.");
+}
 const marker = "CI-CROSS-TENANT-20261225";
 const customerName = marker + " Customer B";
 const supplierName = marker + " Supplier B";
@@ -111,7 +114,7 @@ productsB = await request("/api/products", tenantBCookie);
 expect(customersB, 200, "Tenant B customer list after cross-tenant attempts");
 expect(suppliersB, 200, "Tenant B supplier list after cross-tenant attempts");
 expect(productsB, 200, "Tenant B product list after cross-tenant attempts");
-assert((customersB.data.customers || []).some(row => String(row.id) === String(customerB.id)), "Tenant B customer was changed or hidden.");
+assert((customersB.data.customers || []).some(row => String(row.id) === String(customerB.id)), "Tenant B customer " + String(customerB.id) + " was changed or hidden. Returned customer IDs: " + (customersB.data.customers || []).map(row => String(row.id)).join(", "));
 assert((suppliersB.data.suppliers || []).some(row => String(row.id) === String(supplierB.id)), "Tenant B supplier was changed or hidden.");
 assert((productsB.data.products || []).some(row => String(row.id) === String(productB.id) && row.name === productName), "Tenant B product was changed or hidden.");
 console.log("PASS cross-tenant read/write isolation: customer, supplier, product, purchase and sale APIs.");
