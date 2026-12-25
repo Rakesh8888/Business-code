@@ -22,7 +22,7 @@ async function bootstrapManager(){
  if(response.status!==200||data.success!==true||!cookie.startsWith("siva_erp_session="))throw new Error("Could not create a fresh isolated Manager session for loyalty E2E (HTTP "+response.status+").");
  const identity=await req("/api/auth/me",cookie);expect(identity,200,"Fresh Manager session");assert(identity.data.user?.role==="manager","Fresh loyalty session is not Manager.");
  console.log("::add-mask::"+cookie);
- appendFileSync(githubEnv,"TEST_MANAGER_COOKIE="+cookie+"\\n",{mode:0o600});
+ appendFileSync(githubEnv,"TEST_MANAGER_COOKIE="+cookie+"\n",{mode:0o600});
  return cookie;
 }
 const managerCookie=await bootstrapManager();
