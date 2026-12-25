@@ -30,11 +30,13 @@ try{
  const customerId=String(customerResult.data.customer?.id||"");assert(customerId,"Customer ID missing.");
  const amounts=[499,1000,9999,10000,50000];
  const expected=[0,1,1,2,3];
- const saleIds=[];\n const productIds=[];
+ const saleIds=[];
+ const productIds=[];
  for(let i=0;i<amounts.length;i++){
   const product=await req("/api/products",managerCookie,"POST",{name:"CI Loyalty "+suffix+" "+amounts[i],sellingPrice:amounts[i],purchasePrice:0,stock:5,taxRate:0,unit:"pcs"});
   expect(product,201,"Create loyalty test product ₹"+amounts[i]);
-  const productId=String(product.data.product?.id||"");assert(productId,"Product ID missing.");\n  productIds.push(productId);
+  const productId=String(product.data.product?.id||"");assert(productId,"Product ID missing.");
+  productIds.push(productId);
   const sale=await req("/api/sales",managerCookie,"POST",{items:[{productId,quantity:1}],customerId,paymentStatus:"paid",paymentMethod:"card",notes:"Automated TEST loyalty slab E2E"});
   expect(sale,201,"Create fully paid ₹"+amounts[i]+" test bill");
   assert(Number(sale.data.loyalty?.stamps??-1)===expected[i],"Wrong stamps for ₹"+amounts[i]+": expected "+expected[i]+", got "+String(sale.data.loyalty?.stamps));
