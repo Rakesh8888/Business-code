@@ -29,10 +29,10 @@ const checks = [
   ["digital loyalty stamp cards", loyalty, [
     "CREATE TABLE IF NOT EXISTS loyalty_program_settings",
     "stamps_required integer NOT NULL DEFAULT 10",
-    "minimum_bill_amount numeric(14,2) NOT NULL DEFAULT 0",
+    "amount_per_stamp numeric(14,2) NOT NULL DEFAULT 1000",
     "CREATE TABLE IF NOT EXISTS loyalty_cards",
     "CREATE TABLE IF NOT EXISTS loyalty_stamp_events",
-    "UNIQUE (tenant_id, sale_id)",
+    "UNIQUE (tenant_id, sale_id, card_id)",
     "reverse_loyalty_stamp_on_sale_cancel",
     "'loyalty'",
   ]],
