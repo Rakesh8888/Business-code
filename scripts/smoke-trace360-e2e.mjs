@@ -18,7 +18,7 @@ if (base.protocol !== "https:" || base.hostname !== "siva-billing-erp-test.sivar
 }
 async function request(path, cookie, method = "GET", body) {
   const response = await fetch(new URL(path, base), {
-    method, redirect: "manual",
+    method, redirect: "manual", cache: "no-store",
     headers: { accept: "application/json", cookie, origin: base.origin,
       ...(body === undefined ? {} : { "content-type": "application/json" }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -130,7 +130,9 @@ try {
   const destinationBeforeReceive = await request("/api/products", managerCookie);
   expect(sourceAfterDispatch, 200, "Source stock after dispatch");
   expect(destinationBeforeReceive, 200, "Destination stock before receipt");
-  assert(Number((sourceAfterDispatch.data.products || []).find(p => p.id === productId)?.stock) === initialSourceStock - 2, "Dispatch did not decrement source branch stock by two.");
+  const sourceStockAfterDispatch = Number((sourceAfterDispatch.data.products || []).find(p => p.id === productId)?.stock);
+  assert(sourceStockAfterDispatch === initialSourceStock - 2,
+    "Dispatch source-stock mismatch: before=" + initialSourceStock + ", after=" + sourceStockAfterDispatch + ", expected=" + (initialSourceStock - 2) + ".");
   assert(Number((destinationBeforeReceive.data.products || []).find(p => p.id === productId)?.stock) === 0, "Destination branch stock changed before receipt.");
   const received = await request("/api/trace360/transfers", managerCookie, "PATCH", { transferId: receiveId, decision: "received" });
   expect(received, 200, "Destination Manager receives transfer");
@@ -268,8 +270,11 @@ try {
   // Revoke any lingering CI test transfers by rejecting only this suite's pending transfers.
   try {
     const list = await request("/api/trace360/transfers", ownerCookie);
+    if (list.status !== 200) console.error("WARN: pending transfer cleanup list returned HTTP " + list.status + ".");
     if (list.status === 200) for (const row of (list.data.transfers || []).filter(x => x.status === "pending" && String(x.notes || "").startsWith(marker))) {
-      await request("/api/trace360/transfers", ownerCookie, "PATCH", { transferId: row.id, decision: "rejected" });
+      const settled = await request("/api/trace360/transfers", ownerCookie, "PATCH", { transferId: row.id, decision: "rejected" });
+      if (settled.status !== 200) console.error("WARN: could not reject pending test transfer " + row.transfer_no + " (HTTP " + settled.status + "): " + String(settled.data?.error || "").slice(0,160));
+      else console.log("PASS pending test transfer cleanup: " + row.transfer_no);
     }
   } catch { console.error("WARN: could not inspect pending transfer cleanup."); }
   // Restore the dedicated Manager to its original TEST branch, then issue a fresh cleanup cookie.
