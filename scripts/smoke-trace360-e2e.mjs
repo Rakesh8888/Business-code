@@ -51,6 +51,7 @@ async function bootstrapManager() {
 }
 let managerCookie = initialManagerCookie;
 let originalBranchId = "";
+let managerPreviousBranchId = "";
 let managerUserId = "";
 let testBranchId = "";
 let testSaleId = "";
@@ -67,8 +68,17 @@ try {
   const staffBeforeMove = await request("/api/staff", ownerCookie);
   expect(staffBeforeMove, 200, "Owner staff directory before branch transfer");
   const managerRecordBeforeMove = (staffBeforeMove.data.staff || []).find(x => x.id === managerUserId);
-  originalBranchId = String(managerRecordBeforeMove?.branchId || "");
-  assert(originalBranchId, "Could not resolve the test Manager's assigned branch from the Owner staff directory.");
+  const ownerRecord = (staffBeforeMove.data.staff || []).find(x => x.id === identity.data.user.id);
+  managerPreviousBranchId = String(managerRecordBeforeMove?.branchId || "");
+  originalBranchId = String(ownerRecord?.branchId || "");
+  assert(managerPreviousBranchId && originalBranchId, "Could not resolve Owner/Manager branch assignments from the Owner staff directory.");
+  // Owner product-list stock is scoped to the Owner's assigned branch. Align the
+  // dedicated Manager to that same source branch before testing dispatch/receipt.
+  if (managerPreviousBranchId !== originalBranchId) {
+    const aligned = await request("/api/staff", ownerCookie, "PATCH", { userId: managerUserId, branchId: originalBranchId });
+    expect(aligned, 200, "Align CI Manager to Owner source branch");
+    managerCookie = await bootstrapManager();
+  }
   const branchList = await request("/api/branches", ownerCookie);
   expect(branchList, 200, "Owner branch list");
   const existing = (branchList.data.branches || []).find(b => b.name === marker + " Destination");
@@ -278,12 +288,12 @@ try {
     }
   } catch { console.error("WARN: could not inspect pending transfer cleanup."); }
   // Restore the dedicated Manager to its original TEST branch, then issue a fresh cleanup cookie.
-  if (originalBranchId && testBranchId && originalBranchId !== testBranchId) {
+  if (managerPreviousBranchId && testBranchId && managerPreviousBranchId !== testBranchId) {
     try {
       const current = await request("/api/auth/me", ownerCookie);
       const managerId = current.data?.tenantId === tenantId ? managerUserId : "";
       if (managerId) {
-        const restored = await request("/api/staff", ownerCookie, "PATCH", { userId: managerId, branchId: originalBranchId });
+        const restored = await request("/api/staff", ownerCookie, "PATCH", { userId: managerId, branchId: managerPreviousBranchId });
         if (restored.status === 200) managerCookie = await bootstrapManager();
         else console.error("WARN: could not restore TEST Manager to its original branch (HTTP " + restored.status + ").");
       }
