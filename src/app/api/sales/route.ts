@@ -123,7 +123,7 @@ export async function POST(request:NextRequest){
      loyaltyResult = { stamps: 0, stampsRequired, stampCount: 0, cardNumber: 0, completed: false, reason: "Bill value is below the loyalty minimum." };
     } else {
      await tx`SELECT id FROM customers WHERE id=${resolvedCustomerId} AND tenant_id=${session!.tenantId} FOR UPDATE`;
-     let cards = await tx`SELECT id, card_number, stamp_count, stamps_required FROM loyalty_cards WHERE tenant_id=${session!.tenantId} AND customer_id=${resolvedCustomerId} AND status='active' FOR UPDATE`;
+     let cards = await tx`SELECT id, card_number, stamp_count, stamps_required FROM loyalty_cards WHERE tenant_id=${session!.tenantId} AND customer_id=${resolvedCustomerId} AND status='active' ORDER BY card_number DESC LIMIT 1 FOR UPDATE`;
      if (!cards.length) {
       const numbers = await tx`SELECT COALESCE(MAX(card_number),0)+1 AS next_number FROM loyalty_cards WHERE tenant_id=${session!.tenantId} AND customer_id=${resolvedCustomerId}`;
       cards = await tx`INSERT INTO loyalty_cards(tenant_id,customer_id,card_number,stamp_count,stamps_required,status) VALUES(${session!.tenantId},${resolvedCustomerId},${Number(numbers[0].next_number)},0,${stampsRequired},'active') RETURNING id,card_number,stamp_count,stamps_required`;
