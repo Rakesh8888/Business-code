@@ -116,7 +116,9 @@ if (!purchase) {
 assert(purchase?.id, "Purchase create/read did not return an ID.");
 purchases = await request("/api/purchases", managerCookie);
 expect(purchases, 200, "Purchase list after create");
-assert((purchases.data.purchases || []).some(row => row.id === purchase.id), "Created TEST purchase is missing from the tenant list.");
+const listedPurchase = (purchases.data.purchases || []).find(row => String(row.id) === String(purchase.id));
+assert(listedPurchase, "Created TEST purchase " + String(purchase.id) + " is missing from tenant list. Returned purchase IDs: " + (purchases.data.purchases || []).map(row => String(row.id)).join(", "));
+assert(listedPurchase.reference_no === purchaseReference, "Purchase list returned an unexpected reference for " + String(purchase.id) + ".");
 console.log("PASS purchase create/read");
 
 // Expense create/read flow.
@@ -132,7 +134,8 @@ if (!expense) {
 assert(expense?.id, "Expense create/read did not return an ID.");
 expenses = await request("/api/expenses", managerCookie);
 expect(expenses, 200, "Expense list after create");
-assert((expenses.data.expenses || []).some(row => row.id === expense.id), "Created TEST expense is missing from the tenant list.");
+const listedExpense = (expenses.data.expenses || []).find(row => String(row.id) === String(expense.id));
+assert(listedExpense, "Created TEST expense " + String(expense.id) + " is missing from tenant list. Returned expense IDs: " + (expenses.data.expenses || []).map(row => String(row.id)).join(", "));
 console.log("PASS expense create/read");
 
 // Staff create/deactivate flow; the fixture is deliberately disabled after the check.
