@@ -17,7 +17,7 @@ jobs:
   validate-build-deploy:
     if: github.ref == 'refs/heads/cloudflare-migration-test' || github.ref == 'refs/heads/free-auto-repair-upgrade'
     concurrency:
-      group: siva-billing-erp-test-deploy-v4
+      group: siva-billing-erp-test-deploy-v5
       cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: test
