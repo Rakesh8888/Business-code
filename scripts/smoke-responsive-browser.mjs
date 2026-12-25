@@ -28,9 +28,6 @@ for (const item of engines) {
     for (const viewport of viewports) {
       const context = await browser.newContext({
         viewport: { width: viewport.width, height: viewport.height },
-        isMobile: viewport.isMobile,
-        hasTouch: viewport.hasTouch,
-        deviceScaleFactor: viewport.isMobile ? 2 : 1,
         reducedMotion: "reduce",
       });
       const page = await context.newPage();
