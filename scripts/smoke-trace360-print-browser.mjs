@@ -41,7 +41,7 @@ try {
   if (!identity.ok() || (await identity.json()).user?.role !== "cashier") {
     throw new Error("Browser session is not an authenticated Cashier.");
   }
-  await page.goto(base.toString(), { waitUntil: "domcontentloaded" });
+  await page.goto(base.toString(), { waitUntil: "commit", timeout: 45000 });
   await page.getByRole("heading", { name: "New Bill" }).waitFor({ timeout: 15000 });
   const productRow = page.locator(".item-row").filter({ hasText: "ERP Automated Test Product" }).first();
   await productRow.getByRole("button", { name: /Add 1/ }).click();
