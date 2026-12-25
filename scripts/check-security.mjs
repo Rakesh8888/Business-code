@@ -49,6 +49,8 @@ const checks = [
   ["CI session bootstrap uses constant-time secret comparison", "src/app/api/test-auth/bootstrap/route.ts", "timingSafeEqual"],
   ["CI session bootstrap requires an explicitly isolated TEST tenant", "src/app/api/test-auth/bootstrap/route.ts", "TEST_AUTH_TENANT_ID"],
   ["CI session bootstrap uses the normal database-backed session creator", "src/app/api/test-auth/bootstrap/route.ts", "createSession("],
+  ["CI session bootstrap restricts requested tenant to the explicit TEST allowlist", "src/app/api/test-auth/bootstrap/route.ts", "allowedTestTenantIds.includes(requestedTenantId)"],
+  ["Worker config declares only the synthetic TEST tenant allowlist", "wrangler.jsonc", "TEST_AUTH_TENANT_IDS"],
   ["security events are tenant scoped", "src/app/api/auth/security/events/route.ts", "WHERE tenant_id = $1"],
   ["security responses are not cached", "src/app/api/auth/security/sessions/route.ts", "Cache-Control"],
   ["WhatsApp webhook validates HMAC signature", "src/app/api/webhooks/whatsapp/route.ts", "x-hub-signature-256"],
