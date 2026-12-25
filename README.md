@@ -18,6 +18,9 @@ Private source repository for Siva Billing ERP.
 - Explicit login and logout events are written to the audit log. Automatic expiry or browser closure is not counted as a user logout.
 - Owner/Admin can view active sessions; the current session screen is read-only and does not remotely revoke another user's session.
 
+## Product separation
+- This repository contains the Siva Billing ERP only. CRM, Restaurant POS, Fashion POS (including hardware workflows), and Pharmacy POS are separate products with separate application code and release cycles. Shared platform foundations may be maintained in the master-code architecture without bundling each product into this ERP.
+
 ## ERP modules present in the Test Branch
 - Billing and sales, products, customers and suppliers.
 - Purchases, stock movements and branch inventory.
@@ -49,7 +52,7 @@ Private source repository for Siva Billing ERP.
 - These results verify the listed flows in the isolated TEST environment only. They do not establish production readiness or prove every ERP module end-to-end.
 - Real SMS OTP delivery/provider reliability, external UPI/bank settlement, database backup-and-restore drills, cross-tenant isolation under adversarial tests, and full CRUD workflows for every module remain unverified.
 - The current automated role matrix is read-only for its listed routes. A successful GET permission check is not proof that every create/edit/delete workflow works.
-- Restaurant POS remains incomplete: the repository has only a schema/requirements foundation; public booking pages, APIs, dashboards, payment workflows and kitchen screens are not implemented.
+- Restaurant POS is excluded from this ERP and will be developed as a separate product. Historical migration 004 is retained for database migration safety; migration 013 removes its tables, and migration 025 removes the leftover feature flag. Trace360 `pos_terminals` is only ERP invoice-terminal provenance, not a restaurant or fashion POS application.
 - Production `main`, production database, production Worker, production secrets and DNS have not been deployed by this TEST workflow.
  
 ## Secrets, privacy and release safety
