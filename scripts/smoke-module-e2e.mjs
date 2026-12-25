@@ -18,12 +18,13 @@ async function request(path, cookie, method = "GET", body = undefined) {
     signal: AbortSignal.timeout(15000),
   });
   const data = await response.json().catch(() => ({}));
-  return { status: response.status, data };
+  return { status: response.status, data, headers: response.headers };
 }
 function expect(result, status, label) {
   if (result.status !== status) throw new Error(label + " expected HTTP " + status + ", received " + result.status + ": " + String(result.data?.error || "request failed").slice(0, 240));
 }
 function assert(condition, message) { if (!condition) throw new Error(message); }
+function assertNoStore(result, label) { assert((result.headers?.get("cache-control") || "").toLowerCase().includes("no-store"), label + " response must send Cache-Control: no-store."); }
 
 const marker = "CI-MODULE-E2E-20261225";
 const customerName = marker + " Customer";
@@ -52,12 +53,14 @@ if (!customer) {
 assert(customer?.id, "Customer create/read did not return an ID.");
 customers = await request("/api/customers", ownerCookie);
 expect(customers, 200, "Customer list after create");
+assertNoStore(customers, "Customer list");
 assert((customers.data.customers || []).some(row => row.id === customer.id), "Created TEST customer is missing from the tenant list.");
 console.log("PASS customer create/read");
 
 // Supplier create/read flow.
 let suppliers = await request("/api/suppliers", managerCookie);
 expect(suppliers, 200, "Supplier list");
+assertNoStore(suppliers, "Supplier list");
 let supplier = (suppliers.data.suppliers || []).find(row => row.name === supplierName);
 if (!supplier) {
   const created = await request("/api/suppliers", managerCookie, "POST", { name: supplierName, email: "ci-module-supplier@siva-test.invalid" });
@@ -73,6 +76,7 @@ console.log("PASS supplier create/read");
 // Product create/update/read flow.
 let products = await request("/api/products", managerCookie);
 expect(products, 200, "Product list");
+assertNoStore(products, "Product list");
 let product = (products.data.products || []).find(row => row.name === productName);
 if (!product) {
   const created = await request("/api/products", managerCookie, "POST", { name: productName, sellingPrice: 25, purchasePrice: 10, stock: 0, taxRate: 0, unit: "pcs" });
