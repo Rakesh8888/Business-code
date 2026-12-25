@@ -51,6 +51,7 @@ async function bootstrapManager() {
 }
 let managerCookie = initialManagerCookie;
 let originalBranchId = "";
+let managerUserId = "";
 let testBranchId = "";
 let branchCreated = false;
 let testSaleId = "";
@@ -63,6 +64,7 @@ try {
   const managerIdentity = await request("/api/auth/me", managerCookie);
   expect(managerIdentity, 200, "Manager identity");
   assert(managerIdentity.data.user?.role === "manager" && managerIdentity.data.tenantId === tenantId, "Manager session does not belong to the dedicated TEST tenant.");
+  managerUserId = String(managerIdentity.data.user.id || "");
   originalBranchId = String(managerIdentity.data.user.branchId || managerIdentity.data.user.branch_id || "");
   const branchList = await request("/api/branches", ownerCookie);
   expect(branchList, 200, "Owner branch list");
@@ -269,7 +271,7 @@ try {
   if (originalBranchId && testBranchId && originalBranchId !== testBranchId) {
     try {
       const current = await request("/api/auth/me", ownerCookie);
-      const managerId = current.data?.tenantId === tenantId ? "19e1c000-48c7-40bc-b3db-a6b1dbc30961" : "";
+      const managerId = current.data?.tenantId === tenantId ? managerUserId : "";
       if (managerId) {
         const restored = await request("/api/staff", ownerCookie, "PATCH", { userId: managerId, branchId: originalBranchId });
         if (restored.status === 200) managerCookie = await bootstrapManager();
