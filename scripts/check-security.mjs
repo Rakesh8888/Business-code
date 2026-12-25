@@ -70,6 +70,15 @@ const checks = [
   ["payment ledger response is never cached", "src/app/api/payments/route.ts", '"Cache-Control": "no-store"'],
   ["staff list response is never cached", "src/app/api/staff/route.ts", '"Cache-Control": "no-store"'],
   ["business report response is never cached", "src/app/api/reports/summary/route.ts", '"Cache-Control":"no-store"'],
+  ["customer list varies by session cookie", "src/app/api/customers/route.ts", '"Vary":"Cookie"'],
+  ["supplier list varies by session cookie", "src/app/api/suppliers/route.ts", '"Vary":"Cookie"'],
+  ["product list varies by session cookie", "src/app/api/products/route.ts", '"Vary": "Cookie"'],
+  ["purchase list varies by session cookie", "src/app/api/purchases/route.ts", '"Vary":"Cookie"'],
+  ["expense list varies by session cookie", "src/app/api/expenses/route.ts", '"Vary": "Cookie"'],
+  ["sales list varies by session cookie", "src/app/api/sales/route.ts", '"Vary":"Cookie"'],
+  ["payment ledger varies by session cookie", "src/app/api/payments/route.ts", '"Vary": "Cookie"'],
+  ["staff list varies by session cookie", "src/app/api/staff/route.ts", '"Vary": "Cookie"'],
+  ["business report varies by session cookie", "src/app/api/reports/summary/route.ts", '"Vary":"Cookie"'],
 ];
 
 const negativeChecks = [
