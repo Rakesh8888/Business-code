@@ -57,6 +57,7 @@ jobs:
           node --check scripts/smoke-trace360-e2e.mjs
           node --check scripts/smoke-loyalty-e2e.mjs
           node --check scripts/smoke-trace360-print-browser.mjs
+          node --check scripts/smoke-responsive-browser.mjs
 
       - name: Verify standard Next.js production build (Vercel)
         run: npm run build
@@ -136,11 +137,17 @@ jobs:
         if: always() && steps.deploy_test_worker.outcome == 'success'
         run: |
           npm install --no-save --package-lock=false playwright
-          npx playwright install chromium
+          npx playwright install chromium firefox webkit
 
       - name: Verify Test Worker in a real browser
         if: always() && steps.deploy_test_worker.outcome == 'success'
         run: node scripts/smoke-browser.mjs
+        env:
+          TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+
+      - name: Verify responsive layouts in Chromium, Firefox and WebKit
+        if: always() && steps.deploy_test_worker.outcome == 'success'
+        run: node scripts/smoke-responsive-browser.mjs
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
 
