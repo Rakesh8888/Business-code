@@ -22,6 +22,9 @@
       "remote": true
     }
   ],
+  "vars": {
+    "TEST_AUTH_TENANT_IDS": "642fd4d0-9d6d-4345-9818-f9922213df50,16a9403a-0b7f-4a5b-bc9b-29ed02aceed5"
+  },
   "observability": {
     "enabled": true
   }
