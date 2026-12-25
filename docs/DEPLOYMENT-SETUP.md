@@ -1,58 +1,76 @@
-# SIVA Billing ERP — deployment runbook
+# Siva Billing ERP — deployment runbook
 
-## Deployment target
-Use Cloudflare Workers with OpenNext and Neon PostgreSQL through Cloudflare Hyperdrive. Keep the GitHub repository private.
+## Scope and deployment boundary
 
-- Test branch: `cloudflare-migration-test`
-- Test Worker name: `siva-billing-erp-test`
-- Test Neon branch: `siva-erp-test` (`br-still-flower-be1rf189`)
-- Hyperdrive binding name: `HYPERDRIVE`
+This runbook applies only to Siva Billing ERP.
 
-Do not deploy this test branch to the production Worker. Do not merge the draft PR into `main` without explicit approval.
+- Development branch: `cloudflare-migration-test`
+- Test Worker: `siva-billing-erp-test`
+- Test Neon project: `flat-wave-81453268`
+- Test Neon branch: `br-still-flower-be1rf189`
+- Hyperdrive binding: `HYPERDRIVE`
+
+CRM, Restaurant POS, Fashion POS/hardware and Pharmacy POS are separate products. Do not deploy or include their application modules in this ERP repository.
+
+Do not merge the draft PR into `main), alter Production resources, or deploy the Production Worker without separate explicit authorization.
+
+## Runtime configuration
+
+Configure the Test Worker only:
+- `HYPERDRIVE` → isolated Test Neon branch.
+- `DEFAULT_TENANT_ID` → synthetic test tenant UUID.
+- `NEXT_PUBLIC_TURNSTILE_SITE_KEY` → public site key for the test hostname.
+- Secrets: `SESSION_SECRET`, `SECURITY_ENCRYPTION_KEY`, `TURNSTILE_SECRET_KEY`, `TEXTBEE_API_KEY`.
+- Optional TextBee variables: `TEXTBEE_DEVICE_ID`, `TEXTBEE_BASE_URL`.
+
+Never print secret values or store them in source control. Confirm binding names/types only. Do not reuse Production credentials in Test.
+
+## Authentication configuration
+
+Owner/Admin login uses registered mobile + SMS OTP through TextBee, with Turnstile. Cashier/Staff login uses email + password, with Turnstile. SMS provider acceptance is not proof of handset delivery. Do not send a live SMS test without explicit authorization because provider use may incur cost.
 
 ## Database migrations
-Migrations 001–005 have already been applied to the existing Neon test branch. The migration files are:
-1. `database/migrations/001_initial.sql`
-2. `database/migrations/002_customer_due_ledger.sql`
-3. `database/migrations/003_mobile_whatsapp_otp.sql`
-4. `database/migrations/004_restaurant_core.sql`
-5. `database/migrations/005_password_mfa.sql`
 
-Migration 001 now creates the composite unique index on `sales(id, tenant_id)` before `sale_items` references it. Migration 002 no longer duplicates that index.
+Migration files are in `database/migrations/`. Apply them in numeric order to the isolated Test database only, after reviewing the current schema and confirming which migrations have already been applied. The repository does not rely on blindly replaying all migration files against an existing database.
 
-Never apply these migrations to production or to an existing database containing unrelated important records.
+Historical migration 004 is retained for migration-history compatibility. Migration 013 removes Restaurant POS tables; migration 025 removes the leftover Restaurant POS feature key and audit entries. The Test database currently has no Restaurant-named tables and no Restaurant feature flag in the inspected tenant. Do not delete unrelated ERP tables or Trace360 terminal provenance.
 
-## Cloudflare test Worker configuration
-Create/deploy the Worker only from the test branch after CI passes. Configure:
-- Hyperdrive binding `HYPERDRIVE` → the existing Neon test branch only.
-- Variable `DEFAULT_TENANT_ID` → the test tenant UUID.
-- Variable `NEXT_PUBLIC_TURNSTILE_SITE_KEY` → public Turnstile Site Key.
-- Secret `SESSION_SECRET` → strong random value.
-- Secret `OTP_HASH_SECRET` → a different strong random value.
-- Secret `TURNSTILE_SECRET_KEY` → matching Turnstile secret.
+Do not run destructive migrations against Production. For an existing database, verify the exact schema and current data before applying a migration.
 
-The application reads Cloudflare Worker variables/secrets at request time. Do not add secrets to GitHub source or expose them in browser code.
+## CI and Test Worker release gates
 
-WhatsApp OTP requires a Meta WhatsApp Business sender, approved Authentication template, and provider credentials. Keep OTP testing blocked until these exist; never use a fixed OTP in a deployed environment.
+The Test Branch workflow should run:
+1. Dependency audit.
+2. Database schema checks.
+3. Security and API-route access checks.
+4. Core billing regression checks.
+5. TypeScript validation.
+6. Standard Next.js build.
+7. Cloudflare/OpenNext build.
+8. Test Worker deployment.
+9. Test Worker and PostgreSQL health.
+10. Unauthenticated API protection.
+11. Authenticated Owner/Admin/Manager/Cashier role checks.
+12. Authenticated module CRUD E2E.
+13. Authenticated cashier billing E2E.
+14. Real-browser smoke test.
+15. Temporary test-session cleanup.
 
-## First tenant and owner
-A test tenant row must be created in the test database, then its UUID must be configured as `DEFAULT_TENANT_ID`. The owner account script is `scripts/create-owner.mjs`. It requires:
-- `DATABASE_URL` in a trusted secure environment (or use an approved secure admin path),
-- `DEFAULT_TENANT_ID`,
-- `OWNER_PHONE` in international E.164 format,
-- `OWNER_NAME`,
-- optional `OWNER_EMAIL`.
+A skipped test is not a pass. A successful deployment does not mean every module has passed end-to-end testing. See the current GitHub Actions run for the actual result.
 
-Do not send database URLs, tokens, or OTP secrets through chat. Do not invent the owner's phone/name. Run the script only once after confirming the test tenant.
+## Required acceptance tests before production
 
-## End-to-end test gates
-- `/api/health` returns HTTP 200 and database connected.
-- Turnstile accepts a valid challenge and rejects invalid/missing tokens.
-- Login, OTP expiry, replay protection, attempt limits, logout and session expiry work.
-- Cross-tenant isolation is verified for every tenant-owned resource.
-- Purchase, stock, sale, payment, due ledger, expense and report workflows work with transactional consistency.
-- Restaurant reservations reject overlapping active table bookings; order, KOT, waiter-call and table-session flows work.
-- Backup and restore are tested before production.
+- Owner/Admin SMS OTP flow, expiry, replay protection and rate limits (live SMS only after authorization).
+- Cashier/Staff password login, lockout and logout.
+- Role permissions and cross-tenant isolation.
+- Customer, supplier, product, purchase, expense and staff CRUD.
+- Sale, payment ledger, customer due, cancellation, refund, inventory restoration.
+- Cashier shift opening/closing and reconciliation.
+- Branch stock transfer and Trace360 invoice-to-print/verification.
+- Feature entitlement and subscription controls.
+- Database backup and restore drill.
+- Manual review of all known limitations and documentation.
 
 ## Current status
-The test database migrations are complete. The source migration order has been corrected. Cloudflare Worker deployment, Hyperdrive binding, test tenant, owner account, live CAPTCHA/OTP checks, and end-to-end workflows are still pending. Therefore the ERP is not yet production-ready.
+
+Use [GitHub Actions](https://github.com/Rakesh8888/Business-code/actions) for the current Test Branch status. Historical passing runs are not proof that the latest commit is passing. Production remains a separate release requiring explicit authorization.
