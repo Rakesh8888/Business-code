@@ -15,6 +15,7 @@ const moduleCopy: Record<string, { title: string; detail: string; mark: string }
   staff: { title: "Staff", detail: "Team accounts and access", mark: "S" },
   online_orders: { title: "Online Orders", detail: "Orders from marketplaces and local delivery apps", mark: "O" },
   trace360: { title: "ERP Trace360", detail: "Multi-branch tracking, bill verification and incident monitoring · Pro", mark: "T" },
+  loyalty: { title: "Digital Loyalty Cards", detail: "10-stamp rewards for qualifying completed bills", mark: "★" },
 };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
