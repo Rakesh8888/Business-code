@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requireSession, requireSameOrigin, isValidDateOnly } from "@/lib/http";
 import { writeAudit } from "@/lib/audit";
 import { requireFeature, featureEnabled } from "@/lib/features";
+import { resolveLoyaltyTier } from "@/lib/loyalty-slabs.mjs";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -119,10 +120,8 @@ export async function POST(request:NextRequest){
     let tiers = await tx`SELECT minimum_purchase_amount, stamps_awarded FROM loyalty_stamp_tiers
       WHERE tenant_id=${session!.tenantId}
       ORDER BY minimum_purchase_amount DESC`;
-    // Safe defaults until the Owner/Admin saves custom slabs: ₹1,000–₹9,999 = 1 stamp; ₹10,000+ = 2.
-    const selectedTier = tiers.length ? tiers.find(tier => grand >= Number(tier.minimum_purchase_amount)) ?? null
-      : (grand >= 10000 ? { minimum_purchase_amount: 10000, stamps_awarded: 2 }
-        : grand >= 1000 ? { minimum_purchase_amount: 1000, stamps_awarded: 1 } : null);
+    // Exactly one highest matching slab; custom Owner rules replace defaults.
+    const selectedTier = resolveLoyaltyTier(grand, tiers);
     if (paymentStatus !== "paid" || paidAmount < grand) {
      loyaltyResult = { stamps: 0, stampsRequired, stampCount: 0, cardNumber: 0, completedCards: 0, reason: "Full payment is required to earn loyalty stamps." };
     } else if (!selectedTier) {
