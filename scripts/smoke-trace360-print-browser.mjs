@@ -24,7 +24,7 @@ try {
   }]);
   page = await context.newPage();
   await page.addInitScript(() => {
-    localStorage.setItem("siva-erp-language", "te");
+    localStorage.setItem("siva-erp-language", "en");
     window.__trace360PrintCalled = false;
     window.print = () => { window.__trace360PrintCalled = true; };
   });
@@ -42,7 +42,10 @@ try {
     throw new Error("Browser session is not an authenticated Cashier.");
   }
   await page.goto(base.toString(), { waitUntil: "commit", timeout: 45000 });
-  await page.getByRole("heading", { name: "New Bill" }).waitFor({ timeout: 15000 });
+  await page.getByRole("heading", { name: "New Bill" }).waitFor({ timeout: 15000 }).catch(async () => {
+    const bodyText = await page.locator("body").innerText().catch(() => "");
+    throw new Error("Cashier billing screen did not render after authentication: " + bodyText.slice(0, 1000));
+  });
   const productRow = page.locator(".item-row").filter({ hasText: "ERP Automated Test Product" }).first();
   await productRow.getByRole("button", { name: /Add 1/ }).click();
   const paymentLabel = page.locator("label").filter({ hasText: "Payment method" }).first();
