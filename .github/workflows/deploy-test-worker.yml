@@ -137,7 +137,7 @@ jobs:
         if: always() && steps.deploy_test_worker.outcome == 'success'
         run: |
           npm install --no-save --package-lock=false playwright
-          npx playwright install chromium firefox webkit
+          npx playwright install --with-deps chromium firefox webkit
 
       - name: Verify Test Worker in a real browser
         if: always() && steps.deploy_test_worker.outcome == 'success'
