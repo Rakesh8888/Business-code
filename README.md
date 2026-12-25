@@ -1,67 +1,135 @@
-# SIVA Billing ERP
+# Siva Billing ERP
 
-Private source repository for Siva Billing ERP.
+**Siva Billing ERP** is a multi-tenant billing, sales, inventory and shop-management application. This repository is exclusively for the ERP product.
+
+## Product separation — strict boundary
+
+This repository contains **Siva Billing ERP only**. Keep these as separate products in the master-code architecture; do not add their application modules, tables, menus, APIs or tests to this repository:
+- CRM
+- Restaurant POS
+- Fashion POS and hardware workflows
+- Pharmacy POS
+
+The ERP's Trace360 terminal records are invoice provenance only. They are not Restaurant/Fashion/Pharmacy POS applications.
+
+## Feature catalogue
+
+| Area | Features in the codebase |
+|---|---|
+| Sign-in and accounts | Owner/Admin mobile + SMS OTP, Cashier/Staff email + password, Turnstile, password setup/change, session records, login/logout audit |
+| Billing and sales | Product search, invoice date, walk-in/online channel metadata, customer link, optional WhatsApp consent capture, paid/partial/due status, cash/UPI/card/bank/other and split Cash + UPI |
+| Products and inventory | Product catalogue, generated tenant SKU, barcode field, categories, units, selling/purchase price, tax, stock, reorder level, expiry date, branch-specific stock |
+| Customers and suppliers | Tenant-scoped customer and supplier records |
+| Purchases | Supplier-linked purchase entry, purchase items and transactional stock increment |
+| Customer dues | Outstanding customer invoices, partial collections and immutable payment history |
+| Expenses and reports | Expense records, date-range sales/tax/discount reports, top products, low stock, expenses, cancellation/refund metrics |
+| Cashier operations | Shift opening/closing, expected-vs-counted cash, variance, cashier login/logout and sales performance reports |
+| Bill lifecycle | Bill history, authorized cancellation with reason and stock restoration, separate refund records and audit attribution |
+| Trace360 | Public bill verification token, local QR receipt/print view, employee codes, branch inventory/transfers, terminal provenance, discount controls and exception alerts |
+| Administration | Admin dashboard, staff management, optional feature controls, subscription entitlements, audit/activity history |
+| Support and releases | Tenant-scoped bug reports and release notices |
+| GST retention support | Financial-year mapping, 72-month ordinary retention calculations, case-scoped legal holds, extended deadline checks, storage-cost ledger and CA export |
+
+This catalogue describes source-code features; it does **not** mean every feature has passed complete live end-to-end verification. See [Test status and known limitations](#test-status-and-known-limitations).
+
+## How to use the application
+
+The full step-by-step guide is in **[docs/USER-MANUAL.md](docs/USER-MANUAL.md)**. It covers:
+1. First-time Owner setup, language selection and sign-in.
+2. Billing, payment methods and invoice/receipt flow.
+3. Products, stock units, branch inventory and purchases.
+4. Customers, suppliers, customer dues and payment collection.
+5. Expenses, reports, cashier shifts and cashier performance.
+6. Bill cancellation, refunds, Trace360 and audit history.
+7. Staff, feature settings, security, subscriptions and retention controls.
+8. Troubleshooting, test gates and known limitations.
 
 ## Architecture
+
 - Next.js 15, React 19 and TypeScript.
-- Cloudflare Workers through OpenNext.
-- Neon PostgreSQL through the Cloudflare Hyperdrive binding `HYPERDRIVE`.
-- Tenant-scoped business records and Cloudflare Turnstile.
+- Cloudflare Workers via OpenNext.
+- Neon PostgreSQL via Cloudflare Hyperdrive binding `HYPERDRIVE`.
+- Tenant-scoped business records and API-level role authorization.
+- Cloudflare Turnstile for bot protection.
 
 ## Authentication and security
-- Owner/Admin: registered mobile number + SMS OTP through TextBee.
-- Cashier/Staff: email + password.
-- Google Authenticator/TOTP enrollment is not part of the intended sign-in flow.
-- SMS OTP expires after five minutes; verification allows at most three incorrect attempts.
-- OTP hashes are HMAC-protected and sending is rate-limited by phone and IP.
-- Login uses a signed HttpOnly session cookie backed by database session records.
-- Explicit login and logout events are written to the audit log. Automatic expiry or browser closure is not counted as a user logout.
-- Owner/Admin can view active sessions; the current session screen is read-only and does not remotely revoke another user's session.
 
-## Product separation
-- This repository contains the Siva Billing ERP only. CRM, Restaurant POS, Fashion POS (including hardware workflows), and Pharmacy POS are separate products with separate application code and release cycles. Shared platform foundations may be maintained in the master-code architecture without bundling each product into this ERP.
+- Owner/Admin: registered mobile number + six-digit SMS OTP via TextBee, with Turnstile.
+- Cashier/Staff: email + password, with Turnstile.
+- OTP expiry: five minutes; maximum three incorrect verification attempts; sending is rate-limited.
+- Passwords are hashed; sessions use signed HttpOnly cookies and database-backed session records.
+- Explicit login/logout events are written to the audit log.
+- Idle session expiry is four hours; absolute expiry is twelve hours; maximum ten active sessions per user.
+- Active-session monitoring is read-only and does not remotely revoke another user's session.
+- All business APIs must enforce tenant scope and role permissions server-side.
 
-## ERP modules present in the Test Branch
-- Billing and sales, products, customers and suppliers.
-- Purchases, stock movements and branch inventory.
-- Partial payments, customer due ledger and payment history.
-- Expenses and date-range sales reports.
-- Staff administration, role controls and optional-module settings.
-- Owner/Admin bill cancellation with a required reason, stock restoration and audit attribution.
-- Owner/Admin refund recording with amount limits, reason, actor and timestamp.
-- Cashier shift opening and daily closing with expected-vs-counted cash variance.
-- Cashier performance reports: successful login/logout counts, daily login counts, bills created, sales totals, cancelled-bill attribution and shift history.
-- Read-only activity/audit history.
-- Owner/Admin Legal Hold & Extended Storage Cost Manager: annual-return due date to 72-month GST deadline, case-scoped record references, final-disposal + one-year deadline calculation, overlapping-hold release checks, storage-cost ledger, cost-basis report and CA CSV export.
-- Trace360 bill verification and locally generated receipt QR code / print view.
+See [Security Operations](docs/SECURITY-OPERATIONS.md) and [API Reference](docs/API-REFERENCE.md).
 
-## Test environment boundary
-- Private repository: `Rakesh8888/Business-code`.
-- Test branch: `cloudflare-migration-test`.
-- Test Neon branch: `siva-erp-test` (`br-still-flower-be1rf189`).
-- Test Worker: `siva-billing-erp-test`.
-- Production `main`, production database, production Worker, production secrets and DNS remain out of scope until separately authorized.
+## Online Orders — exact scope
 
-## Verification status
-- Latest authenticated Test Worker validation passed on 2026-12-25: GitHub Actions run [51752471710](https://github.com/Rakesh8888/Business-code/actions/runs/51752471710), workflow head commit `f7e8209aae2412b396b585eb3e7bace21a33cdf1`.
-- Passed: production dependency audit, schema/security/API-route guards, core billing regression assertions, TypeScript, standard Next.js build, Cloudflare build, Test Worker deployment, PostgreSQL health, and real-browser smoke.
-- Unauthenticated API protection passed for 28 protected GET routes.
-- Four isolated TEST identities (Owner, Admin, Manager, Cashier) were bootstrapped and verified. The authenticated role matrix passed 52 permission checks.
-- Authenticated cashier billing E2E passed: cashier identity and logout audit, shift opening, sale creation, payment ledger and partial-payment collection, Owner cancellation, over-refund rejection, partial refund ledger record, stock restoration, Trace360 public bill verification when enabled, cashier activity reporting, and zero-variance shift closing. Temporary TEST sessions were revoked after the run.
-- The browser smoke test passed for the login page, Owner/Admin SMS OTP interface, Cashier email/password interface, legacy login redirect, unauthenticated Admin guard, and absence of uncaught browser errors.
-- These results verify the listed flows in the isolated TEST environment only. They do not establish production readiness or prove every ERP module end-to-end.
-- Real SMS OTP delivery/provider reliability, external UPI/bank settlement, database backup-and-restore drills, cross-tenant isolation under adversarial tests, and full CRUD workflows for every module remain unverified.
-- The current automated role matrix is read-only for its listed routes. A successful GET permission check is not proof that every create/edit/delete workflow works.
-- Restaurant POS is excluded from this ERP and will be developed as a separate product. Historical migration 004 is retained for database migration safety; migration 013 removes its tables, and migration 025 removes the leftover feature flag. Trace360 `pos_terminals` is only ERP invoice-terminal provenance, not a restaurant or fashion POS application.
-- Production `main`, production database, production Worker, production secrets and DNS have not been deployed by this TEST workflow.
- 
-## Secrets, privacy and release safety
-- Keep this repository private.
-- Never commit or paste API keys, database URLs, session secrets, OTP secrets, Turnstile secrets, SMS codes, cookies or customer data.
-- Keep credentials in the appropriate Test Worker Secret bindings or GitHub Actions `test` environment secrets.
-- Never use real customer or production transaction data in automated tests.
-- Keep application changes on `cloudflare-migration-test`; do not merge to `main` or deploy Production without separate authorization.
-- Do not send SMS, make real payments, change database retention, create snapshots or perform restore operations without the necessary explicit authorization and confirmation of any cost.
+The optional Online Orders feature records an order channel and marketplace metadata on ERP sales. It does not automatically fetch marketplace orders, synchronize third-party inventory, or verify marketplace settlement. It is not a separate marketplace integration product.
 
-## Universal Auto-Repair
-A repository-specific Universal Auto-Repair workflow is available on `universal-auto-repair`. It retries validation and may use a local Ollama + Aider model on a GitHub-hosted runner for narrowly scoped source fixes. It protects authentication, authorization, payments, sales, cash shifts, database/migrations, secrets, deployment configuration and workflow files. It does not deploy Production. ERP-specific recovery on `cloudflare-migration-test` remains separate.
+## GST retention and Legal Hold — exact scope
+
+The module provides financial-year mapping, ordinary retention calculations, case-scoped holds, extended-deadline checks, audit evidence, storage-cost tracking/reporting and CA/accountant export. Automatic archive movement, provider billing ingestion and a complete tenant-wide deletion/review workflow are not implemented. The module is an administrative aid, not legal/tax advice.
+
+## Documentation map
+
+- [User Manual](docs/USER-MANUAL.md) — how to use each application area.
+- [API Reference](docs/API-REFERENCE.md) — endpoints, request behavior and security.
+- [Deployment Setup](docs/DEPLOYMENT-SETUP.md) — isolated Test Worker configuration and release gates.
+- [Test Environment Setup](docs/TEST-ENVIRONMENT-SETUP.md) — test accounts and environment.
+- [Security Operations](docs/SECURITY-OPERATIONS.md) — authentication, roles and security controls.
+- [Project Requirements and Change History](docs/PROJECT-REQUIREMENTS-CHANGELOG.md) — durable requirements and dated changes.
+- [Legal Hold and Extended Storage specification](docs/product/legal-hold-extended-storage-cost-manager.md) — scope and limitations.
+
+## Test environment
+
+- Repository: `Rakesh8888/Business-code`
+- Active development branch: `cloudflare-migration-test`
+- Test Worker: [siva-billing-erp-test.sivaramtotti.workers.dev](https://siva-billing-erp-test.sivaramtotti.workers.dev)
+- Test Neon project: `flat-wave-81453268`
+- Test Neon branch: `br-still-flower-be1rf189`
+- Test tenant: isolated CI tenant only.
+
+All changes must be developed and verified on `cloudflare-migration-test`. Do not merge the draft PR, alter `main), or deploy/change Production Worker, database, secrets or DNS without separate explicit authorization.
+
+## Test commands
+
+```bash
+npm run check:schema
+npm run check:security
+npm run check:routes
+npm run check:billing
+npm run typecheck
+npm run build
+npm run cf:build
+npm run smoke:health
+npm run smoke:security
+npm run smoke:roles
+npm run smoke:modules
+npm run smoke:billing
+```
+
+Authenticated E2E scripts require dedicated TEST Worker session cookies and must only target the dedicated Test Worker. Never print cookie values or commit secrets.
+
+## Test status and known limitations
+
+A prior full Test Worker run [51752471710](https://github.com/Rakesh8888/Business-code/actions/runs/51752471710) passed dependency audit, schema/security/route/billing guards, TypeScript, Next.js and Cloudflare builds, Test Worker deployment, PostgreSQL health, authenticated role checks, cashier billing E2E and browser smoke. These historical results do not certify later changes or all modules.
+
+The latest module E2E attempt before the current fixes failed at the Product update/list assertion; the Cashier Billing E2E was consequently skipped in that attempt. A new validation/deployment run is in progress for the current Test Branch revision. Always use the current [GitHub Actions history](https://github.com/Rakesh8888/Business-code/actions) for live status; do not rely on this paragraph as a real-time status feed.
+
+Still requires explicit runtime verification:
+- complete CRUD for all core modules;
+- authenticated sale-to-print and Trace360 workflows;
+- branch stock transfer and cross-tenant isolation;
+- real SMS gateway delivery (requires explicit permission and may incur provider cost);
+- external UPI/bank settlement (a local ledger entry is not settlement proof);
+- database backup and restore drill;
+- archive movement/provider billing ingestion and full retention review lifecycle.
+
+A successful build, source-level assertion, browser smoke or health check alone is not proof of production readiness.
+
+## Secrets and data safety
+
+Never commit or paste database URLs, API keys, session/OTP secrets, Turnstile secrets, SMS codes, cookies or customer data. Use Cloudflare Worker secrets and the dedicated GitHub Actions TEST environment. Automated tests must use synthetic test data only.
