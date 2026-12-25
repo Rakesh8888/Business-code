@@ -3,7 +3,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import LanguageTranslator from "@/components/LanguageTranslator";
 
-export const metadata: Metadata = { title: "Siva Billing ERP", description: "Private billing, inventory and shop management system" };
+export const metadata: Metadata = { title: "Siva Billing ERP", description: "Private billing, inventory and shop management system", manifest: "/manifest.webmanifest" };
 
 // Explicit device viewport and safe-area support for iPhone/iPad browsers.
 export const viewport: Viewport = {
