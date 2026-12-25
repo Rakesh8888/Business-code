@@ -17,9 +17,10 @@ jobs:
   validate-build-deploy:
     if: github.ref == 'refs/heads/cloudflare-migration-test' || github.ref == 'refs/heads/free-auto-repair-upgrade'
     concurrency:
-      group: siva-billing-erp-test-deploy-v6
+      group: siva-billing-erp-test-deploy-v7
       cancel-in-progress: false
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     environment: test
     steps:
       - name: Checkout private source
@@ -128,6 +129,7 @@ jobs:
         run: npm run smoke:modules
 
       - name: Run authenticated Trace360 and branch-transfer E2E
+        timeout-minutes: 10
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
           TEST_AUTH_BOOTSTRAP_SECRET: ${{ secrets.TEST_AUTH_BOOTSTRAP_SECRET }}
@@ -146,6 +148,7 @@ jobs:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
 
       - name: Verify responsive layouts in Chromium, Firefox and WebKit
+        timeout-minutes: 12
         if: always() && steps.deploy_test_worker.outcome == 'success'
         run: node scripts/smoke-responsive-browser.mjs
         env:
