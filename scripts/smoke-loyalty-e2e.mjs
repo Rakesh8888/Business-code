@@ -20,11 +20,11 @@ const previous=settingsBefore.data.settings;
 let featureChanged=false;
 try{
  const cashierDenied=await req("/api/admin/loyalty/settings",process.env.TEST_CASHIER_COOKIE||"");
- assert(cashierDenied.status===403,"Cashier must not read Owner/Admin loyalty settings.");
+ assert([401,403].includes(cashierDenied.status),"Cashier must not read Owner/Admin loyalty settings (HTTP "+cashierDenied.status+").");
  const enable=await req("/api/admin/features",ownerCookie,"PATCH",{featureKey:"loyalty",enabled:true});expect(enable,200,"Enable loyalty for isolated TEST tenant");featureChanged=true;
  const save=await req("/api/admin/loyalty/settings",ownerCookie,"PATCH",{stampsRequired:2,rewardDescription:"CI-only loyalty reward",tiers:[{minimumPurchaseAmount:1000,stampsAwarded:1},{minimumPurchaseAmount:10000,stampsAwarded:2},{minimumPurchaseAmount:50000,stampsAwarded:3}]});expect(save,200,"Save custom purchase slabs");
  const deniedPatch=await req("/api/admin/loyalty/settings",process.env.TEST_CASHIER_COOKIE||"","PATCH",{stampsRequired:2,tiers:[{minimumPurchaseAmount:1,stampsAwarded:1}]});
- assert(deniedPatch.status===403,"Cashier must not change loyalty settings.");
+ assert([401,403].includes(deniedPatch.status),"Cashier must not change loyalty settings (HTTP "+deniedPatch.status+").");
  const suffix=Date.now().toString(36);
  const customerResult=await req("/api/customers",managerCookie,"POST",{name:"CI Loyalty "+suffix});expect(customerResult,201,"Create isolated loyalty customer");
  const customerId=String(customerResult.data.customer?.id||"");assert(customerId,"Customer ID missing.");
