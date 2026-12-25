@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
     customer: customer[0],
     settings: {
       stampsRequired: Number(settings[0]?.stamps_required ?? 10),
-      tiers: tiers.length ? tiers.map(t => ({ minimumPurchaseAmount: Number(t.minimum_purchase_amount), stampsAwarded: Number(t.stamps_awarded) })) : [{ minimumPurchaseAmount: 1000, stampsAwarded: 1 }, { minimumPurchaseAmount: 10000, stampsAwarded: 2 }],
+      tiers: tiers.map(t => ({ minimumPurchaseAmount: Number(t.minimum_purchase_amount), stampsAwarded: Number(t.stamps_awarded) })),
       rewardDescription: settings[0]?.reward_description ?? "",
     },
     activeCard: active,
