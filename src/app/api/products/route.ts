@@ -8,7 +8,7 @@ export const revalidate = 0;
 export async function GET() {
   const { session, response } = await requireSession(); if (response) return response;
   const rows = await db()`SELECT p.id,p.sku,p.barcode,p.name,p.category,p.unit,p.selling_price,p.tax_rate,COALESCE(bi.quantity,0) AS stock,p.stock AS total_stock,p.reorder_level,p.expiry_date FROM products p LEFT JOIN users employee ON employee.id=${session!.userId} AND employee.tenant_id=p.tenant_id LEFT JOIN branch_inventory bi ON bi.tenant_id=p.tenant_id AND bi.branch_id=employee.branch_id AND bi.product_id=p.id WHERE p.tenant_id=${session!.tenantId} AND p.active=true ORDER BY p.name`;
-  return NextResponse.json({ products: rows }, { headers: { "Cache-Control": "no-store", "Vary": "Cookie" } });
+  return NextResponse.json({ products: rows }, { headers: { "Cache-Control": "private, no-store, no-cache, max-age=0, must-revalidate", "CDN-Cache-Control": "no-store", "Cloudflare-CDN-Cache-Control": "no-store", "Vary": "Cookie" } });
 }
 export async function POST(request: NextRequest) {
   const originError = requireSameOrigin(request);
