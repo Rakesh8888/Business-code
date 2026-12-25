@@ -18,7 +18,7 @@ export async function GET() {
   );
   const features = (Object.keys(OPTIONAL_FEATURES) as OptionalFeatureKey[]).map(key => ({
     key,
-    enabled: saved.has(key) ? saved.get(key)! : key !== "online_orders",
+    enabled: saved.has(key) ? saved.get(key)! : key !== "online_orders" && key !== "loyalty",
   }));
   return NextResponse.json({ features }, { headers: { "Cache-Control": "no-store, max-age=0" } });
 }
