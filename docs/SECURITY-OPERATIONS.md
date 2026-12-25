@@ -1,77 +1,78 @@
 # Siva Billing ERP — Security Operations
 
 ## Authentication policy
-- Owner/Admin: registered mobile number in E.164 format plus SMS OTP via TextBee.
-- Cashier/Staff: email plus password.
-- Do not use Google Authenticator, TOTP enrollment, recovery codes, or passkey flows as a prerequisite for ERP login.
-- Owner/Admin password login is rejected; their login flow uses the registered mobile number and SMS OTP.
-- Turnstile verification is required when requesting an OTP and for staff email/password login.
+
+- Owner/Admin: registered mobile number in E.164 format + six-digit SMS OTP through TextBee, with Cloudflare Turnstile.
+- Cashier/Staff: email + password, with Cloudflare Turnstile.
+- OTP expires after five minutes and allows at most three incorrect attempts.
+- OTP values are generated cryptographically, HMAC-hashed before storage, consumed once, and rate-limited by phone and source IP.
+- Passwords are stored as salted PBKDF2-SHA256 hashes; never as plaintext.
+- Do not enable TOTP, passkey or authenticator setup as a prerequisite for the intended ERP login flow.
 
 ## Test Worker configuration
-Configure only the isolated TEST Worker. Never paste secret values into chat, GitHub, logs, or support messages.
 
-Required runtime values:
-- `DEFAULT_TENANT_ID`: UUID for the isolated test tenant.
-- `SESSION_SECRET`: random secret of at least 32 characters.
-- `SECURITY_ENCRYPTION_KEY`: independent random secret of at least 32 characters; used as the HMAC key for OTP hashes in the current SMS flow.
-- `TEXTBEE_API_KEY`: Cloudflare Worker Secret, never plain text.
-- `TURNSTILE_SECRET_KEY`: Cloudflare Worker Secret matching the test hostname's Turnstile widget.
+Configure only the dedicated Test Worker:
+- `DEFAULT_TENANT_ID`: synthetic test tenant UUID.
+- `SESSION_SECRET`: independent random secret, at least 32 characters.
+- `SECURITY_ENCRYPTION_KEY`: independent random key used for OTP HMAC protection.
+- `TEXTBEE_API_KEY`: secret for the SMS provider.
+- `TURNSTILE_SECRET_KEY`: matching test-hostname Turnstile secret.
+- `NEXT_PUBLIC_TURNSTILE_SITE_KEY`: public site key (not secret).
+- `HYPERDRIVE`: binding to the isolated Test Neon branch only.
 
-TextBee configuration:
-- `TEXTBEE_DEVICE_ID`: Worker variable for the authorized TextBee device ID, if required by the gateway account.
-- `TEXTBEE_BASE_URL`: optional Worker variable; defaults in source to `https://api.textbee.dev/api/v1`.
-- The source sends SMS to TextBee's `/gateway/send-sms` endpoint. A successful provider HTTP response means accepted by the gateway, not proof of handset delivery.
-- Do not send a real test SMS until the account owner explicitly authorizes the test because provider usage may incur cost.
+Optional TextBee variables: `TEXTBEE_DEVICE_ID` and `TEXTBEE_BASE_URL`. The source sends SMS through TextBee's gateway. A successful provider HTTP response means accepted by the gateway, not confirmed delivery to a handset.
 
-Public build-time configuration:
-- `NEXT_PUBLIC_TURNSTILE_SITE_KEY`: public Turnstile site key for the test hostname. This is not a secret.
-- `HYPERDRIVE`: binding connected only to the isolated test Neon branch.
+Never read, print, log, paste or commit secret values to verify their presence. Verify only the binding name and type. Do not use Production secrets in Test.
 
-Never read, print, log, or copy the value of a Secret to verify its presence. Verify only its binding name and type.
+## Session controls
 
-## OTP controls in source
-- OTP is six digits and expires after five minutes.
-- OTP is stored as an HMAC hash, not as the plaintext code.
-- A maximum of three incorrect verification attempts is allowed.
-- OTP sending is rate-limited by phone number and source IP.
-- A newly requested OTP consumes previous active challenges for the same tenant and phone.
-- Verification consumes the challenge under a database row lock.
-- Do not bypass these controls or introduce a fixed OTP.
+- Signed HttpOnly session cookie; SameSite=Lax.
+- Session records are stored in the database and can be revoked.
+- Absolute session expiry: 12 hours.
+- Idle session expiry: 4 hours.
+- Maximum 10 active sessions per user; older sessions are revoked when the cap is exceeded.
+- Successful sign-in and explicit logout write audit events.
+- Owner/Admin active-session view is read-only and does not remotely terminate another user's session.
 
-## Session controls in source
-- Session cookie is HttpOnly and SameSite=Lax; production cookies are Secure.
-- Session token is signed using `SESSION_SECRET`.
-- Sessions are stored in the database and can be revoked.
-- Absolute session expiry is 12 hours; idle expiry is four hours.
-- Maximum ten active sessions per user; excess older sessions are revoked.
-- Sign-in and sign-out events are written to the application audit log.
+## Role and tenant boundaries
 
-## Role access policy
-- Owner/Admin can access Admin APIs, feature controls and tenant activity history.
-- Manager and Cashier access is restricted by API-level role checks.
+- Owner/Admin can access permitted administrative APIs, feature settings and tenant activity history.
+- Manager and Cashier access is restricted by server-side API role checks.
 - Staff administration is Owner/Admin only; only Owner may assign the Admin role.
 - Owner account cannot be deactivated or demoted through staff administration.
-- All business queries must remain tenant-scoped.
-- UI hiding is not authorization: every sensitive API must enforce its own role and tenant checks.
+- Every business query and mutation must be scoped to the signed-in tenant.
+- UI hiding is not authorization. Every sensitive API must enforce its own role and tenant checks.
+- Public Trace360 verification must not expose customer personal information.
 
-## Admin and audit boundaries
-- Feature controls can enable/disable optional modules; core billing, products, authentication, security and audit are protected.
-- Feature changes are written to tenant-scoped feature audit history.
-- Activity history is read-only and depends on the audit migrations being applied.
-- Bill cancellation and cashier cash closing are implemented in the Test branch but are not production-ready until migration 012 and runtime tests pass. Active session monitoring is read-only and approximate; it does not remotely terminate sessions.
+## Business-operation controls
 
-## Required test gates before release
-1. Verify TEST Worker binding names and binding types without reading Secret values.
-2. Verify test Hyperdrive points only to the test Neon branch.
-3. Verify the test database migrations and schema.
-4. Verify `/api/health` returns database connected.
-5. Test Owner/Admin SMS OTP request and verification only after explicit authorization for a real SMS.
-6. Test Staff email/password login and lockout behavior.
-7. Test Owner/Admin, Manager and Cashier API authorization.
-8. Test tenant isolation between two test tenants.
-9. Test billing, stock, partial payments, dues, expenses and reports.
-10. Test Admin Dashboard, feature controls and audit history.
-11. Apply migration 012 only to the isolated TEST database; test cancellation stock restoration, Owner/Admin refund recording, cashier shift reconciliation and audit events.
-12. Test backup and restore before any production release.
+- Product, purchase, sale, payment and stock mutations must be transactionally consistent.
+- Sale creation validates stock and recalculates totals server-side.
+- Cash receipts require an open cashier shift.
+- Bill cancellation requires a reason, records actor/time, and restores stock.
+- Refunds are restricted to authorized roles and cannot exceed the amount actually collected.
+- UPI/card/bank payment or refund ledger entries are not proof of external settlement.
+- Audit history is read-only and must not be mutable by normal application users.
+- Feature settings cannot bypass subscription entitlements or turn off core authentication, billing, security or audit protections.
 
-A passing build or source assertion is not an end-to-end security test. Do not merge or deploy to production until the required test gates are complete and the owner explicitly authorizes the release.
+## Test and release security gates
+
+1. Confirm Test Worker binding names/types without revealing secrets.
+2. Confirm Hyperdrive points only to the isolated Test Neon branch.
+3. Validate schema and migration state before applying any migration.
+4. Verify `/api/health` and database readiness.
+5. Test Owner/Admin SMS OTP only after explicit authorization for a real SMS.
+6. Test Cashier/Staff password login, lockout, session expiry and logout.
+7. Test Owner/Admin, Manager and Cashier authorization for reads and writes.
+8. Test cross-tenant isolation for every tenant-owned resource.
+9. Test sale, payment, due, cancellation, refund, stock restoration and cashier reconciliation.
+10. Test branch transfer, Trace360, feature entitlement and audit history.
+11. Complete a backup and restore drill before production release.
+
+A source assertion, successful build, HTTP health check or read-only role matrix is not a full end-to-end security test. A skipped test is not a pass.
+
+## Operational restrictions
+
+- Use synthetic data in automated tests; never use real customer or production transaction data.
+- Do not send real SMS, perform real payments, change database retention, create snapshots or perform restore operations without the necessary explicit authorization and cost review.
+- Never merge the Test Branch or deploy Production without separate explicit authorization.
