@@ -236,3 +236,10 @@ This file is the durable source of truth for requested behavior in this reposito
 - Test Branch only. The new validation and Test Worker deployment must pass before these changes are considered verified. No Production resource was changed.
 
 - Applied migration 025 to the isolated Neon Test Branch after confirming there were zero Restaurant feature-flag and audit rows. Verified the feature-key constraint now excludes `restaurant`; no production database was touched.
+
+### 2026-12-25 — Tenant-scoped list cache and module E2E hardening
+- Product, supplier, purchase and expense list GET handlers are explicitly dynamic, non-revalidated, `Cache-Control: no-store`, and `Vary: Cookie`.
+- Module E2E compares database IDs as strings to avoid false negatives from JSON identifier representation differences.
+- Module E2E now checks purchase-driven branch-stock increment, saved expense values and staff deactivation persistence.
+- A Test Worker run after the first product-list fix passed customer, supplier, product and purchase create/read checks; it then failed the expense-list assertion because that earlier script still used strict ID equality. The updated E2E script now normalizes expense IDs and includes stronger diagnostics. A fresh full Test Worker run is pending.
+- Test Branch only; no Production resources were changed.
