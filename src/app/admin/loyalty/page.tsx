@@ -84,8 +84,12 @@ export default function LoyaltySettingsPage() {
             </label>
             <button className="secondary" type="button" disabled={settings.tiers.length <= 1} onClick={() => setSettings(s => ({ ...s, tiers: s.tiers.filter((_, i) => i !== index) }))}>Remove</button>
           </div>)}
-          <button className="secondary" type="button" disabled={settings.tiers.length >= 20}
-            onClick={() => setSettings(s => ({ ...s, tiers: [...s.tiers, { minimumPurchaseAmount: 20000, stampsAwarded: 3 }] }))}>Add Purchase Slab</button>
+          <button className="secondary" type="button" disabled={settings.tiers.length >= 20 || Math.max(...settings.tiers.map(t => t.stampsAwarded)) >= 50}
+            onClick={() => setSettings(s => {
+              const highestAmount = Math.max(0, ...s.tiers.map(t => Number(t.minimumPurchaseAmount) || 0));
+              const highestStamps = Math.max(0, ...s.tiers.map(t => Number(t.stampsAwarded) || 0));
+              return { ...s, tiers: [...s.tiers, { minimumPurchaseAmount: Math.max(1000, highestAmount + 10000), stampsAwarded: Math.min(50, highestStamps + 1) }] };
+            })}>Add Purchase Slab</button>
           <label>Reward description (optional; no automatic discount is applied)
             <textarea className="field" rows={3} maxLength={500} value={settings.rewardDescription}
               onChange={e => setSettings(s => ({ ...s, rewardDescription: e.target.value }))} placeholder="Example: Owner will decide the reward at redemption." />
