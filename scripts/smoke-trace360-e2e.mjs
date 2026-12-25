@@ -186,8 +186,9 @@ try {
   const finalDestination = await request("/api/products", managerCookie);
   expect(finalSource, 200, "Source stock after rejection");
   expect(finalDestination, 200, "Destination stock after rejection");
-  assert(Number((finalSource.data.products || []).find(p => p.id === productId)?.stock) === initialSourceStock, "Rejected transfer did not restore source stock.");
+  assert(Number((finalSource.data.products || []).find(p => p.id === productId)?.stock) === initialSourceStock - 1, "Rejected transfer did not restore source stock while preserving the one unit already reverse-transferred.");
   assert(Number((finalDestination.data.products || []).find(p => p.id === productId)?.stock) === 1, "Rejected transfer incorrectly removed destination stock.");
+  assert(Number((finalSource.data.products || []).find(p => p.id === productId)?.total_stock) === initialTotalStock, "Transfer receive/reject lifecycle changed total business stock.");
   const transferHistory = await request("/api/trace360/transfers", ownerCookie);
   expect(transferHistory, 200, "Transfer history");
   for (const id of transferIds) assert((transferHistory.data.transfers || []).some(x => x.id === id && x.status !== "pending"), "Transfer status was not persisted for " + id);
