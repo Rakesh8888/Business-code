@@ -61,7 +61,7 @@ The full step-by-step guide is in **[docs/USER-MANUAL.md](docs/USER-MANUAL.md)**
 - Explicit login/logout events are written to the audit log.
 - Idle session expiry is four hours; absolute expiry is twelve hours; maximum ten active sessions per user.
 - Active-session monitoring is read-only and does not remotely revoke another user's session.
-- All business APIs must enforce tenant scope and role permissions server-side.
+- All business APIs must enforce tenant scope and role permissions server-side. Product, supplier, purchase and expense list endpoints are explicitly dynamic, disable caching and vary by the session Cookie so one tenant's data cannot be reused for another session.
 
 See [Security Operations](docs/SECURITY-OPERATIONS.md) and [API Reference](docs/API-REFERENCE.md).
 
