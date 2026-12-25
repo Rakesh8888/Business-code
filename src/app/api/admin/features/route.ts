@@ -4,6 +4,8 @@ import { requireSession, requireSameOrigin } from "@/lib/http";
 import { OPTIONAL_FEATURES, featurePlanEntitled, type OptionalFeatureKey } from "@/lib/features";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 const keys = Object.keys(OPTIONAL_FEATURES) as OptionalFeatureKey[];
 
 export async function GET() {
@@ -22,7 +24,7 @@ export async function GET() {
       updatedAt: saved.get(key)?.updated_at ?? null,
     };
   }));
-  return NextResponse.json({ features, protectedFeatures: ["billing", "products", "authentication", "security", "audit"] }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ features, protectedFeatures: ["billing", "products", "authentication", "security", "audit"] }, { headers: { "Cache-Control": "private, no-store, no-cache, max-age=0, must-revalidate", "CDN-Cache-Control": "no-store", "Cloudflare-CDN-Cache-Control": "no-store", Vary: "Cookie" } });
 }
 
 export async function PATCH(request: NextRequest) {
