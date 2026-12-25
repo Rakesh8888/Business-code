@@ -4,12 +4,14 @@ import { requireSession, requireSameOrigin, isValidDateOnly } from "@/lib/http";
 import { writeAudit } from "@/lib/audit";
 import { requireFeature, featureEnabled } from "@/lib/features";
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 const money=(n:number)=>Math.round((n+Number.EPSILON)*100)/100;
 export async function GET(request:NextRequest){
  const {session,response}=await requireSession();if(response)return response;
  const limit=Math.min(100,Math.max(1,Number(request.nextUrl.searchParams.get("limit")||50)));
  const rows=await db()`SELECT s.id,s.invoice_no,s.subtotal,s.tax_total,s.discount,s.grand_total,s.payment_method,s.payment_status,s.status,s.order_channel,s.marketplace,s.marketplace_order_id,s.cancellation_reason,s.cancelled_at,s.cancelled_by,COALESCE(c.full_name,'Former / unavailable user') AS cancelled_by_name,s.created_at, COALESCE(p.paid,0)::numeric(14,2) AS paid_amount, COALESCE(r.refunded,0)::numeric(14,2) AS refunded_amount, COALESCE(r.refund_history,'[]'::json) AS refund_history FROM sales s LEFT JOIN users c ON c.id=s.cancelled_by AND c.tenant_id=s.tenant_id LEFT JOIN (SELECT sale_id,tenant_id,SUM(amount) AS paid FROM sale_payments GROUP BY sale_id,tenant_id) p ON p.sale_id=s.id AND p.tenant_id=s.tenant_id LEFT JOIN LATERAL (SELECT SUM(rf.amount) AS refunded, json_agg(json_build_object('id',rf.id,'amount',rf.amount,'payment_method',rf.payment_method,'reference_no',rf.reference_no,'reason',rf.reason,'status',rf.status,'created_at',rf.created_at,'created_by',rf.created_by,'created_by_name',COALESCE(u.full_name,'Former / unavailable user')) ORDER BY rf.created_at DESC) AS refund_history FROM sale_refunds rf LEFT JOIN users u ON u.id=rf.created_by AND u.tenant_id=rf.tenant_id WHERE rf.sale_id=s.id AND rf.tenant_id=s.tenant_id) r ON true WHERE s.tenant_id=${session!.tenantId} AND (${["owner","admin"].includes(session!.role)?null:session!.userId}::uuid IS NULL OR s.branch_id=(SELECT branch_id FROM users WHERE id=${session!.userId} AND tenant_id=${session!.tenantId})) ORDER BY s.created_at DESC LIMIT ${limit}`;
- return NextResponse.json({sales:rows},{headers:{"Cache-Control":"no-store"}});
+ return NextResponse.json({sales:rows},{headers:{"Cache-Control":"no-store","Vary":"Cookie"}});
 }
 export async function POST(request:NextRequest){
   const originError = requireSameOrigin(request);
