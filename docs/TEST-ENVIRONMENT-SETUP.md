@@ -62,7 +62,7 @@ These remain unverified:
 - Real SMS delivery through TextBee. Do not send a live SMS without explicit authorization and confirmation of possible provider cost.
 - External UPI/bank settlement. ERP payment/refund records are not external settlement proof.
 - Backup/restore drill. Do not create paid snapshots, extend retention or restore over the active Test branch without explicit approval and cost review. A safe restore drill should use a disposable isolated branch.
-- Cross-tenant adversarial runtime tests. The current test database contains one tenant; a second isolated synthetic tenant/session must be provisioned before this can be claimed complete.
+- Cross-tenant adversarial runtime tests are now provisioned with a second synthetic tenant and bootstrap Owner session. The first run found a stale per-session customer-list response: Tenant A did not see Tenant B data, but Tenant B's subsequent read received a stale Tenant A list. Core list/report APIs now vary by Cookie and the cross-tenant E2E rerun is pending; do not mark isolation fully passed until that rerun succeeds.
 - Full authenticated Trace360 sale-to-QR-print runtime test.
 
 ## Release safety
