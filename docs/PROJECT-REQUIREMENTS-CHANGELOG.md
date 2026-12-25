@@ -250,3 +250,11 @@ This file is the durable source of truth for requested behavior in this reposito
 - Cashier E2E passed shift opening/closing, sale, payment collection, cancellation, over-refund rejection, refund ledger record, stock restoration, Trace360 verification when enabled, logout audit and zero-variance reconciliation.
 - README now records the verified run and links the complete user manual. Deployment workflow ignores README-only commits to avoid unnecessary Test Worker redeploys.
 - This is Test Branch verification only. Cross-tenant adversarial tests and backup/restore remain open release gates; real SMS delivery and external settlement remain external checks.
+
+### 2026-12-25 — Synthetic second tenant and cross-tenant cache isolation
+- Added a second synthetic CI tenant and Owner account to the isolated Test database. The TEST bootstrap endpoint accepts it only when its tenant UUID is in the explicit `TEST_AUTH_TENANT_IDS` Worker allowlist, and only on the exact Test Worker hostname with the bootstrap secret.
+- Added a cross-tenant E2E test that creates Customer/Supplier/Product records in Tenant B, checks Tenant A cannot list them, and attempts cross-tenant product update, purchase and sale writes.
+- First run confirmed Tenant A did not see Tenant B records, but Tenant B's later customer list returned a stale Tenant A list. The database still contained Tenant B's customer, indicating per-session list-cache contamination rather than a database write failure.
+- Added force-dynamic, zero-revalidation and `Vary: Cookie` to Customer, Sales, Payments, Staff and Summary Report GET routes. The other core lists (Supplier, Product, Purchase, Expense) already use the same protection.
+- Added security regression assertions for session-cookie variance on all nine core tenant list/report APIs. Source validation and test-script syntax passed. A fresh Test Worker deployment and cross-tenant E2E rerun are queued; the first cross-tenant run remains FAILED until the rerun passes.
+- Test Branch only. Production database, Worker, secrets, main branch and DNS were not changed.
