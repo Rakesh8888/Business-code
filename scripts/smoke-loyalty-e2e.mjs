@@ -5,7 +5,9 @@ if(!baseValue||!ownerCookie||!managerCookie){console.error("Set TEST_BASE_URL, T
 const base=new URL(baseValue);
 if(base.protocol!=="https:"||base.hostname!=="siva-billing-erp-test.sivaramtotti.workers.dev")throw new Error("Safety stop: loyalty E2E only runs on the dedicated Test Worker.");
 async function req(path,cookie,method="GET",body){
- const r=await fetch(new URL(path,base),{method,redirect:"manual",headers:{accept:"application/json",cookie,origin:base.origin,...(body===undefined?{}:{"content-type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(20000)});
+ const target=new URL(path,base);
+ if(method==="GET"&&(target.pathname==="/api/admin/features"||target.pathname==="/api/loyalty"))target.searchParams.set("_fresh",crypto.randomUUID());
+ const r=await fetch(target,{method,redirect:"manual",cache:"no-store",headers:{accept:"application/json",cookie,origin:base.origin,...(body===undefined?{}:{"content-type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(20000)});
  const data=await r.json().catch(()=>({}));
  return {status:r.status,data};
 }
