@@ -64,6 +64,12 @@ const checks = [
   ["customer list response is never cached", "src/app/api/customers/route.ts", '"Cache-Control":"no-store"'],
   ["supplier list response is never cached", "src/app/api/suppliers/route.ts", '"Cache-Control":"no-store"'],
   ["product list response is never cached", "src/app/api/products/route.ts", '"Cache-Control": "no-store"'],
+  ["purchase list response is never cached", "src/app/api/purchases/route.ts", '"Cache-Control":"no-store"'],
+  ["expense list response is never cached", "src/app/api/expenses/route.ts", '"Cache-Control": "no-store"'],
+  ["sales list response is never cached", "src/app/api/sales/route.ts", '"Cache-Control":"no-store"'],
+  ["payment ledger response is never cached", "src/app/api/payments/route.ts", '"Cache-Control": "no-store"'],
+  ["staff list response is never cached", "src/app/api/staff/route.ts", '"Cache-Control": "no-store"'],
+  ["business report response is never cached", "src/app/api/reports/summary/route.ts", '"Cache-Control":"no-store"'],
 const negativeChecks = [
   ["session helper has no mandatory authenticator gate", "src/lib/session.ts", "mfaSetupRequired"],
   ["HTTP guard has no MFA setup block", "src/lib/http.ts", "MFA_SETUP_REQUIRED"],

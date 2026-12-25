@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
     ORDER BY p.received_at DESC
     LIMIT 500
   `;
-  return NextResponse.json({ outstanding: rows, payments });
+  return NextResponse.json({ outstanding: rows, payments }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: NextRequest) {

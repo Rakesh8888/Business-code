@@ -24,7 +24,7 @@ export async function GET() {
     ORDER BY spent_on DESC, created_at DESC
     LIMIT 200
   `;
-  return NextResponse.json({ expenses: rows });
+  return NextResponse.json({ expenses: rows }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: NextRequest) {

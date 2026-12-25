@@ -96,6 +96,7 @@ console.log("PASS product create/update/read");
 // Purchase create/read flow; a stable reference prevents duplicate stock receipts on reruns.
 let purchases = await request("/api/purchases", managerCookie);
 expect(purchases, 200, "Purchase list");
+assertNoStore(purchases, "Purchase list");
 let purchase = (purchases.data.purchases || []).find(row => row.reference_no === purchaseReference);
 if (!purchase) {
   const created = await request("/api/purchases", managerCookie, "POST", {
@@ -116,6 +117,7 @@ console.log("PASS purchase create/read");
 // Expense create/read flow.
 let expenses = await request("/api/expenses", managerCookie);
 expect(expenses, 200, "Expense list");
+assertNoStore(expenses, "Expense list");
 let expense = (expenses.data.expenses || []).find(row => row.note === expenseNote);
 if (!expense) {
   const created = await request("/api/expenses", managerCookie, "POST", { category: "CI Module Test", amount: 1, note: expenseNote });
@@ -152,6 +154,7 @@ console.log("PASS staff create/deactivate");
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 const report = await request("/api/reports/summary?from=" + today + "&to=" + today, ownerCookie);
 expect(report, 200, "Owner business summary");
+assertNoStore(report, "Business summary");
 assert(report.data.sales && report.data.expenses, "Business summary response is missing expected sections.");
 console.log("PASS tenant-scoped business summary");
 console.log("PASS module E2E: customers, suppliers, products, purchases, expenses, staff and reports.");
