@@ -66,8 +66,14 @@ export async function POST(request: NextRequest) {
         const inventory=await tx`SELECT quantity FROM branch_inventory WHERE tenant_id=${session!.tenantId} AND branch_id=${sourceBranchId} AND product_id=${productId} FOR UPDATE`;
         if (!inventory.length || Number(inventory[0].quantity)<quantity) throw new Error("Insufficient source-branch stock for "+String(product[0].name)+".");
         if (Number(product[0].stock)<quantity) throw new Error("Insufficient total business stock for "+String(product[0].name)+".");
-        await tx`UPDATE branch_inventory SET quantity=quantity-${quantity},updated_at=now() WHERE tenant_id=${session!.tenantId} AND branch_id=${sourceBranchId} AND product_id=${productId}`;
-        await tx`UPDATE products SET stock=stock-${quantity},updated_at=now() WHERE id=${productId} AND tenant_id=${session!.tenantId}`;
+        const inventoryUpdate=await tx`UPDATE branch_inventory SET quantity=quantity-${quantity},updated_at=now() WHERE tenant_id=${session!.tenantId} AND branch_id=${sourceBranchId} AND product_id=${productId} RETURNING quantity`;
+        if(inventoryUpdate.length!==1 || Number(inventoryUpdate[0].quantity)!==Number(inventory[0].quantity)-quantity) {
+          throw new Error("Source branch stock update failed; transfer was not dispatched.");
+        }
+        const productUpdate=await tx`UPDATE products SET stock=stock-${quantity},updated_at=now() WHERE id=${productId} AND tenant_id=${session!.tenantId} RETURNING stock`;
+        if(productUpdate.length!==1 || Number(productUpdate[0].stock)!==Number(product[0].stock)-quantity) {
+          throw new Error("Business stock update failed; transfer was not dispatched.");
+        }
         await tx`INSERT INTO branch_stock_transfer_items(tenant_id,transfer_id,product_id,product_name,quantity)
           VALUES(${session!.tenantId},${header[0].id},${productId},${product[0].name},${quantity})`;
         prepared.push({productId,productName:product[0].name,quantity});
