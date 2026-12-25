@@ -53,7 +53,6 @@ let managerCookie = initialManagerCookie;
 let originalBranchId = "";
 let managerUserId = "";
 let testBranchId = "";
-let branchCreated = false;
 let testSaleId = "";
 const transferIds = [];
 let failure;
@@ -64,7 +63,6 @@ try {
   const managerIdentity = await request("/api/auth/me", managerCookie);
   expect(managerIdentity, 200, "Manager identity");
   assert(managerIdentity.data.user?.role === "manager" && managerIdentity.data.tenantId === tenantId, "Manager session does not belong to the dedicated TEST tenant.");
-  managerUserId = String(managerIdentity.data.user.id || "");
   managerUserId = String(managerIdentity.data.user.id || "");
   const staffBeforeMove = await request("/api/staff", ownerCookie);
   expect(staffBeforeMove, 200, "Owner staff directory before branch transfer");
@@ -79,7 +77,6 @@ try {
     const created = await request("/api/branches", ownerCookie, "POST", { name: marker + " Destination", town: "CI Test Town" });
     expect(created, 201, "Create isolated Trace360 destination branch");
     testBranch = created.data.branch;
-    branchCreated = true;
   }
   testBranchId = String(testBranch?.id || "");
   assert(testBranchId && testBranchId !== originalBranchId, "Destination branch was not created or differs from Manager's source branch.");
