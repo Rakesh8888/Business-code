@@ -5,8 +5,6 @@ on:
     branches:
       - cloudflare-migration-test
       - free-auto-repair-upgrade
-    # Documentation-only changes do not need a Worker redeploy.
-    # Test harness changes must run the full Test Worker validation and browser smoke suite.
     paths-ignore:
       - "docs/**"
   workflow_dispatch:
@@ -100,10 +98,10 @@ jobs:
         env:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
           TEST_AUTH_BOOTSTRAP_SECRET: ${{ secrets.TEST_AUTH_BOOTSTRAP_SECRET }}
-          TEST_OWNER_EMAIL: ${{ vars.TEST_OWNER_EMAIL }}
-          TEST_ADMIN_EMAIL: ${{ vars.TEST_ADMIN_EMAIL }}
-          TEST_MANAGER_EMAIL: ${{ vars.TEST_MANAGER_EMAIL }}
-          TEST_CASHIER_EMAIL: ${{ vars.TEST_CASHIER_EMAIL }}
+          TEST_OWNER_EMAIL: ci-owner@siva-test.invalid
+          TEST_ADMIN_EMAIL: ci-admin@siva-test.invalid
+          TEST_MANAGER_EMAIL: ci-manager@siva-test.invalid
+          TEST_CASHIER_EMAIL: ci-cashier@siva-test.invalid
         run: npm run smoke:bootstrap
 
       - name: Verify authenticated role access matrix
