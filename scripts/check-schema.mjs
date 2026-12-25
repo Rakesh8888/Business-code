@@ -24,7 +24,18 @@ const staffPhone = readFileSync(new URL("../database/migrations/021_staff_phone_
 const retention = readFileSync(new URL("../database/migrations/022_legal_hold_storage_cost_manager.sql", import.meta.url), "utf8");
 const retentionCA = readFileSync(new URL("../database/migrations/023_retention_ca_review_signoff.sql", import.meta.url), "utf8");
 const gstFY = readFileSync(new URL("../database/migrations/024_gst_financial_year_mapping.sql", import.meta.url), "utf8");
+const loyalty = readFileSync(new URL("../database/migrations/026_digital_loyalty_stamp_cards.sql", import.meta.url), "utf8");
 const checks = [
+  ["digital loyalty stamp cards", loyalty, [
+    "CREATE TABLE IF NOT EXISTS loyalty_program_settings",
+    "stamps_required integer NOT NULL DEFAULT 10",
+    "minimum_bill_amount numeric(14,2) NOT NULL DEFAULT 0",
+    "CREATE TABLE IF NOT EXISTS loyalty_cards",
+    "CREATE TABLE IF NOT EXISTS loyalty_stamp_events",
+    "UNIQUE (tenant_id, sale_id)",
+    "reverse_loyalty_stamp_on_sale_cancel",
+    "'loyalty'",
+  ]],
   ["GST financial year mapping", gstFY, [
     "ADD COLUMN IF NOT EXISTS document_date date",
     "CREATE TABLE IF NOT EXISTS public.gst_financial_years",
@@ -202,4 +213,4 @@ if (failures.length) {
 "));
   process.exit(1);
 }
-console.log("Database schema guard passed: tenant-scoped ERP data, payments, cashier shifts, security foundation, standalone Restaurant POS exclusion, optional Online Orders, bug reports/releases and Platform Admin access mapping are present.");
+console.log("Database schema guard passed: tenant-scoped ERP data, payments, cashier shifts, security foundation, digital loyalty stamp cards, standalone Restaurant POS exclusion, optional Online Orders, bug reports/releases and Platform Admin access mapping are present.");
