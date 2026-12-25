@@ -1,89 +1,74 @@
-# SIVA ERP — Isolated Test Environment
+# Siva Billing ERP — Isolated Test Environment
 
-This guide describes the existing Test Branch resources and the verified status as of 2026-12-22. Use only these resources. Do not create another database or use Production.
+Use only these existing Test resources. Do not create another database or use Production.
 
-## Existing test resources
-- Private GitHub repository: `Rakesh8888/Business-code`
-- Test branch: `cloudflare-migration-test`
+## Test resources
+
+- Repository: `Rakesh8888/Business-code`
+- Development branch: `cloudflare-migration-test`
 - Neon project: `flat-wave-81453268`
-- Neon test branch: `siva-erp-test` (`br-still-flower-be1rf189`)
+- Neon branch: `siva-erp-test` (`br-still-flower-be1rf189`)
 - Database: `neondb`
-- Test tenant: isolated test tenant
-- Cloudflare Test Worker: `siva-billing-erp-test`
-- Test app: https://siva-billing-erp-test.sivaramtotti.workers.dev
+- Test tenant: `642fd4d0-9d6d-4345-9818-f9922213df50`
+- Cloudflare Worker: `siva-billing-erp-test`
+- Test URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
 
-Production `main`, production Neon data, production Worker, production secrets and DNS are out of scope.
+Production `main), Production Neon data, Production Worker, Production secrets and DNS are out of scope.
 
 ## Authentication and secrets
-- Owner/Admin login: registered E.164 mobile number + SMS OTP via TextBee.
-- Cashier/Staff login: email + password.
-- Turnstile protects OTP requests and Staff password login.
-- OTP expires after five minutes; no hard-coded OTP or authenticator-app enrollment is used.
-- Never paste cookies, passwords, OTPs, API keys, session tokens or secret values into chat, source files or logs.
-- Worker bindings must be checked by name/type only; never print Secret values.
 
-Required Test Worker bindings:
-- `HYPERDRIVE`: connected only to the isolated test Neon branch.
-- `DEFAULT_TENANT_ID`: test tenant UUID.
-- `SESSION_SECRET`: Worker Secret, at least 32 random characters.
-- `SECURITY_ENCRYPTION_KEY`: separate Worker Secret, at least 32 random characters.
-- `TEXTBEE_API_KEY`: Worker Secret, not a plain-text variable.
-- `TURNSTILE_SECRET_KEY`: Worker Secret.
-- `TEXTBEE_DEVICE_ID`: optional variable when required by the TextBee device.
-- `TEXTBEE_BASE_URL`: optional; source default is `https://api.textbee.dev/api/v1`.
-- `NEXT_PUBLIC_TURNSTILE_SITE_KEY`: public Turnstile site key for the Test hostname.
+- Owner/Admin: registered E.164 mobile + SMS OTP through TextBee.
+- Cashier/Staff: email + password.
+- Turnstile protects OTP requests and staff password login.
+- OTP expires after five minutes and permits at most three incorrect attempts.
+- Never paste cookies, passwords, OTPs, API keys, session tokens, database URLs or secret values into chat, source files or logs.
+- Verify Worker binding names/types only; never print Secret values.
 
-## Verified code/build/deployment status
-Latest full Test Worker pipeline: GitHub Actions run [51055675007](https://github.com/Rakesh8888/Business-code/actions/runs/51055675007), commit `a4aabbec7e1113825a1edeafe76cff113372f1c4` (success). Application source remains unchanged since `f9d68c806fd2a704083cbc3343766cd14ff536be`; the later pipeline commit contained documentation changes only. The updated authenticated E2E script's JavaScript syntax was separately verified by [test-harness run 51056188667](https://github.com/Rakesh8888/Business-code/actions/runs/51056188667).
+Required Test Worker configuration:
+- `HYPERDRIVE`: isolated Test Neon branch only.
+- `DEFAULT_TENANT_ID`: the synthetic test tenant UUID.
+- `SESSION_SECRET`, `SECURITY_ENCRYPTION_KEY`, `TEXTBEE_API_KEY`, `TURNSTILE_SECRET_KEY`: Worker Secrets.
+- `NEXT_PUBLIC_TURNSTILE_SITE_KEY`: public build-time Turnstile key.
+- Optional `TEXTBEE_DEVICE_ID`, `TEXTBEE_BASE_URL`.
 
-Passed:
-1. Production dependency audit.
-2. Source schema, security, API route-access and billing regression checks (108 billing assertions).
-3. TypeScript and Next.js production build.
-4. OpenNext/Cloudflare build and Test Worker deployment.
-5. PostgreSQL health and unauthenticated protected-API checks.
-6. Real-browser smoke: sign-in screen, Owner/Admin SMS OTP UI, Cashier email/password UI, legacy `/login` route, protected Admin page, registered shop-town field, and no uncaught browser JavaScript errors.
+## Database boundary and Restaurant POS removal
 
-Verified on the Test database by read-only schema inspection:
-- Staff phone verification table and user phone verification column.
-- Sales cancellation fields and cancellation actor/reason.
-- Refund ledger and cashier shift tables with their constraints/indexes.
-- Branch inventory, POS terminal/branch schema and Trace360 bill verification data.
-- Incident ticket and append-only audit log tables.
+- Historical migration 004 remains in the repository for migration-history safety.
+- Migration 013 removes Restaurant POS tables.
+- Migration 025 removes the Restaurant feature key from the feature-key constraint and deletes any remaining Restaurant feature/audit rows.
+- Migration 025 was applied to this isolated Test branch on 2026-12-25 after confirming there were zero Restaurant feature and audit rows. The constraint was re-read and verified to exclude `restaurant`.
+- A read-only schema check found no Restaurant-named tables in the public schema.
+- Trace360 `pos_terminals` is invoice-terminal provenance only; it is not Restaurant, Fashion or Pharmacy POS software.
 
-The latest full validation passed before a documentation-only commit. No application source changed after that successful run.
+## Latest validation notes
 
-## Authenticated tests still requiring isolated test sessions
-The workflow can run:
-- Owner/Admin/Manager/Cashier role-access matrix when all four secrets exist.
-- Cashier billing lifecycle E2E when the Owner and Cashier secrets exist.
+Use the current [GitHub Actions history](https://github.com/Rakesh8888/Business-code/actions) for live status. A historical passing run does not prove the current commit is passing.
 
-Add secrets only in GitHub Settings → Environments → `test`:
-- `TEST_OWNER_COOKIE`
-- `TEST_CASHIER_COOKIE`
-- Optional for the full role matrix: `TEST_ADMIN_COOKIE`, `TEST_MANAGER_COOKIE`
+Previously verified full pipeline run [51752471710](https://github.com/Rakesh8888/Business-code/actions/runs/51752471710) passed dependency audit, schema/security/API-route/billing checks, TypeScript, Next.js and Cloudflare builds, Test Worker deployment, PostgreSQL health, authenticated role checks, cashier billing E2E and browser smoke.
 
-Use dedicated Test Worker sessions only. Never send cookie values in chat. If only Owner and Cashier sessions are configured, billing E2E can run while the four-role matrix remains skipped.
+The later module E2E run [51761820821](https://github.com/Rakesh8888/Business-code/actions/runs/51761820821) deployed the Test Worker and passed health, unauthenticated route protection and authenticated role checks, but failed during Product update/list verification. Cashier Billing E2E was skipped in that run. The latest source now includes stronger product-list no-cache settings and more detailed E2E diagnostics; a new Test Worker run is required to establish whether this fixes the failure.
 
-The authenticated E2E test uses the isolated fixture SKU `TEST-E2E-001`; it must not use real customer or production data. It confirms the supplied session is a Cashier and that a successful login is already present in the audit report, opens and closes its own test shift, creates and cancels a test bill, checks refund validation and stock restoration, records a ledger-only UPI refund, explicitly logs out the test cashier, and verifies that the Admin report's logout count increases. A ledger entry is not external UPI settlement proof.
+## Authenticated CI tests
 
-## External actions and backup/restore limitations
-These are intentionally not marked complete:
-- **Real SMS delivery:** not tested. Do not send an SMS until the account owner explicitly authorizes a test send and confirms any possible provider cost. ₹0-only operation means leave this untested for now.
-- **External UPI settlement:** not tested. Payment method/ledger records do not prove money reached a bank account. Requires an authorized provider/bank test environment.
-- **Backup/restore drill:** not verified. Current Neon project reports 6-hour history retention, no manual snapshots and no automatic snapshot schedule. Do not create snapshots, extend retention, or initiate restore without confirming free-tier eligibility and explicit approval; avoid unexpected charges or branch replacement.
-- **Authenticated Trace360 sale-to-QR-print runtime:** code/build checks pass, but this needs the authenticated billing E2E session and a real browser print test.
+The workflow creates short-lived Owner, Admin, Manager and Cashier sessions through a secret-protected endpoint restricted to the exact Test Worker hostname. It verifies role identity, masks cookies in logs and revokes temporary sessions during cleanup.
 
-## Product limitations / permission boundaries
-- Admin Dashboard summarizes reports, audit history, staff, active sessions, module controls and cash shifts. Active-session view is read-only; it does not remotely terminate sessions.
-- Cashier Reports show login/logout counts, bills, sales and cancellation attribution once actual activity exists. The Test database currently has no test sales, payments, refunds or cashier shifts, so these workflows are not runtime-proven.
-- Cashiers do not have bill-cancellation permission; Owner/Admin/Manager cancellation is audited.
-- Restaurant POS is only a database foundation; do not represent it as a complete operational workflow.
-- UPI payment method recorded on a bill is not settlement verification.
+The authenticated module E2E covers customer, supplier, product, purchase, expense, staff and summary-report workflows. Cashier billing E2E covers shift open/close, sale, payment, cancellation, refund validation, stock restoration, logout audit and reports. A skipped test is not a pass.
+
+Dedicated synthetic account emails use the `.invalid` domain and must never be copied to Production. Do not expose cookie values or add them to source control.
+
+## External actions and backup/restore limits
+
+These remain unverified:
+- Real SMS delivery through TextBee. Do not send a live SMS without explicit authorization and confirmation of possible provider cost.
+- External UPI/bank settlement. ERP payment/refund records are not external settlement proof.
+- Backup/restore drill. Do not create paid snapshots, extend retention or restore over the active Test branch without explicit approval and cost review. A safe restore drill should use a disposable isolated branch.
+- Cross-tenant adversarial runtime tests. The current test database contains one tenant; a second isolated synthetic tenant/session must be provisioned before this can be claimed complete.
+- Full authenticated Trace360 sale-to-QR-print runtime test.
 
 ## Release safety
-1. Keep all changes on `cloudflare-migration-test`.
-2. Run the Test Worker validation/build/browser workflow after application changes.
-3. Do not merge to `main` or deploy Production.
-4. Do not run database migrations, create snapshots, replace branches, send SMS, or make real payments without the required explicit authorization.
-5. Do not mark skipped authenticated tests as passed.
+
+1. Keep code changes on `cloudflare-migration-test`.
+2. Run the full Test Worker validation/deployment workflow after application changes.
+3. Do not merge the draft PR into `main) or deploy Production.
+4. Do not send real SMS, make real payments, change retention, create snapshots or overwrite/restore databases without the necessary explicit authorization.
+5. Do not represent a skipped or failed test as passed.
