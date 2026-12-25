@@ -30,11 +30,11 @@ try{
  const customerId=String(customerResult.data.customer?.id||"");assert(customerId,"Customer ID missing.");
  const amounts=[499,1000,9999,10000,50000];
  const expected=[0,1,1,2,3];
- const saleIds=[];
+ const saleIds=[];\n const productIds=[];
  for(let i=0;i<amounts.length;i++){
   const product=await req("/api/products",managerCookie,"POST",{name:"CI Loyalty "+suffix+" "+amounts[i],sellingPrice:amounts[i],purchasePrice:0,stock:5,taxRate:0,unit:"pcs"});
   expect(product,201,"Create loyalty test product ₹"+amounts[i]);
-  const productId=String(product.data.product?.id||"");assert(productId,"Product ID missing.");
+  const productId=String(product.data.product?.id||"");assert(productId,"Product ID missing.");\n  productIds.push(productId);
   const sale=await req("/api/sales",managerCookie,"POST",{items:[{productId,quantity:1}],customerId,paymentStatus:"paid",paymentMethod:"card",notes:"Automated TEST loyalty slab E2E"});
   expect(sale,201,"Create fully paid ₹"+amounts[i]+" test bill");
   assert(Number(sale.data.loyalty?.stamps??-1)===expected[i],"Wrong stamps for ₹"+amounts[i]+": expected "+expected[i]+", got "+String(sale.data.loyalty?.stamps));
@@ -54,7 +54,7 @@ try{
  assert(totalAfter===4,"Cancellation must reverse all three stamps; expected four remaining, got "+totalAfter);
  assert(afterCards.every(c=>c.status!=="completed"||Number(c.stamp_count)===2),"Card completion state inconsistent after reversal.");
  console.log("PASS excess-stamp card rollover and cancellation reversal");
- const partial=await req("/api/sales",managerCookie,"POST",{items:[{productId:(await req("/api/products",managerCookie)).data.products?.find(p=>String(p.name).includes("CI Loyalty "+suffix+" 1000"))?.id,quantity:1}],customerId,paymentStatus:"partial",amountPaid:100,paymentMethod:"card",notes:"Automated TEST partial-payment loyalty check"});
+ const partial=await req("/api/sales",managerCookie,"POST",{items:[{productId:productIds[1],quantity:1}],customerId,paymentStatus:"partial",amountPaid:100,paymentMethod:"card",notes:"Automated TEST partial-payment loyalty check"});
  expect(partial,201,"Create partially paid loyalty test bill");
  assert(Number(partial.data.loyalty?.stamps??0)===0,"Partially paid bill must not earn loyalty stamps.");
  console.log("PASS partial payment earns zero stamps");
