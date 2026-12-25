@@ -23,15 +23,17 @@ export async function GET(request: NextRequest) {
     db()`SELECT id,card_number,stamp_count,stamps_required,status,completed_at,redeemed_at,created_at
       FROM loyalty_cards WHERE tenant_id=${session!.tenantId} AND customer_id=${customerId}
       ORDER BY card_number DESC LIMIT 20`,
-    db()`SELECT stamps_required,amount_per_stamp,reward_description FROM loyalty_program_settings
+    db()`SELECT stamps_required,reward_description FROM loyalty_program_settings
       WHERE tenant_id=${session!.tenantId} LIMIT 1`,
+    db()`SELECT minimum_purchase_amount,stamps_awarded FROM loyalty_stamp_tiers
+      WHERE tenant_id=${session!.tenantId} ORDER BY minimum_purchase_amount ASC`,
   ]);
   const active = cards.find(card => card.status === "active") ?? null;
   return NextResponse.json({
     customer: customer[0],
     settings: {
       stampsRequired: Number(settings[0]?.stamps_required ?? 10),
-      amountPerStamp: Number(settings[0]?.amount_per_stamp ?? 1000),
+      tiers: [],
       rewardDescription: settings[0]?.reward_description ?? "",
     },
     activeCard: active,
