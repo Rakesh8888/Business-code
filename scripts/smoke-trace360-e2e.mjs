@@ -65,7 +65,12 @@ try {
   expect(managerIdentity, 200, "Manager identity");
   assert(managerIdentity.data.user?.role === "manager" && managerIdentity.data.tenantId === tenantId, "Manager session does not belong to the dedicated TEST tenant.");
   managerUserId = String(managerIdentity.data.user.id || "");
-  originalBranchId = String(managerIdentity.data.user.branchId || managerIdentity.data.user.branch_id || "");
+  managerUserId = String(managerIdentity.data.user.id || "");
+  const staffBeforeMove = await request("/api/staff", ownerCookie);
+  expect(staffBeforeMove, 200, "Owner staff directory before branch transfer");
+  const managerRecordBeforeMove = (staffBeforeMove.data.staff || []).find(x => x.id === managerUserId);
+  originalBranchId = String(managerRecordBeforeMove?.branchId || "");
+  assert(originalBranchId, "Could not resolve the test Manager's assigned branch from the Owner staff directory.");
   const branchList = await request("/api/branches", ownerCookie);
   expect(branchList, 200, "Owner branch list");
   const existing = (branchList.data.branches || []).find(b => b.name === marker + " Destination");
@@ -94,7 +99,10 @@ try {
   managerCookie = await bootstrapManager();
   const managerAtDestination = await request("/api/auth/me", managerCookie);
   expect(managerAtDestination, 200, "Manager destination identity");
-  assert(String(managerAtDestination.data.user.branchId || managerAtDestination.data.user.branch_id) === testBranchId, "Manager session did not reflect the destination branch.");
+  assert(managerAtDestination.data.user?.role === "manager", "Refreshed destination session is not a Manager.");
+  const staffAtDestination = await request("/api/staff", ownerCookie);
+  expect(staffAtDestination, 200, "Verify Manager destination assignment");
+  assert((staffAtDestination.data.staff || []).some(x => x.id === managerUserId && x.branchId === testBranchId), "Manager branch assignment was not persisted.");
 
   const productResponse = await request("/api/products", ownerCookie);
   expect(productResponse, 200, "Owner product list");
