@@ -135,12 +135,14 @@ try {
   expect(dispatched, 201, "Dispatch stock to destination");
   const receiveId = String(dispatched.data.transfer?.id || "");
   assert(receiveId, "Dispatch did not return a transfer ID.");
+  // Track the transfer before assertions so finally cleanup can reject it even
+  // when a stock assertion fails immediately after dispatch.
+  transferIds.push(receiveId);
   const dispatchStock = (dispatched.data.stockChanges || []).find(x => String(x.productId) === productId);
   assert(dispatchStock && Number(dispatchStock.sourceBranchStock) === initialSourceStock - 2,
     "Dispatch transaction stock mismatch: " + JSON.stringify(dispatchStock || null) + "; expected source stock " + (initialSourceStock - 2) + ".");
   assert(Number(dispatchStock.totalStock) === initialTotalStock - 2,
     "Dispatch transaction total-stock mismatch: expected " + (initialTotalStock - 2) + ", got " + String(dispatchStock?.totalStock));
-  transferIds.push(receiveId);
   const sourceAfterDispatch = await request("/api/products", ownerCookie);
   const destinationBeforeReceive = await request("/api/products", managerCookie);
   expect(sourceAfterDispatch, 200, "Source stock after dispatch");
