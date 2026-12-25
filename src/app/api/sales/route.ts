@@ -117,11 +117,12 @@ export async function POST(request:NextRequest){
     const settingsRows = await tx`SELECT stamps_required FROM loyalty_program_settings WHERE tenant_id=${session!.tenantId} FOR UPDATE`;
     const stampsRequired = Number(settingsRows[0]?.stamps_required ?? 10);
     let tiers = await tx`SELECT minimum_purchase_amount, stamps_awarded FROM loyalty_stamp_tiers
-      WHERE tenant_id=${session!.tenantId} AND minimum_purchase_amount <= ${grand}
-      ORDER BY minimum_purchase_amount DESC LIMIT 1`;
+      WHERE tenant_id=${session!.tenantId}
+      ORDER BY minimum_purchase_amount DESC`;
     // Safe defaults until the Owner/Admin saves custom slabs: ₹1,000–₹9,999 = 1 stamp; ₹10,000+ = 2.
-    const selectedTier = tiers[0] ?? (grand >= 10000 ? { minimum_purchase_amount: 10000, stamps_awarded: 2 }
-      : grand >= 1000 ? { minimum_purchase_amount: 1000, stamps_awarded: 1 } : null);
+    const selectedTier = tiers.length ? tiers.find(tier => grand >= Number(tier.minimum_purchase_amount)) ?? null
+      : (grand >= 10000 ? { minimum_purchase_amount: 10000, stamps_awarded: 2 }
+        : grand >= 1000 ? { minimum_purchase_amount: 1000, stamps_awarded: 1 } : null);
     if (paymentStatus !== "paid" || paidAmount < grand) {
      loyaltyResult = { stamps: 0, stampsRequired, stampCount: 0, cardNumber: 0, completedCards: 0, reason: "Full payment is required to earn loyalty stamps." };
     } else if (!selectedTier) {
