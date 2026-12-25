@@ -224,3 +224,13 @@ This file is the durable source of truth for requested behavior in this reposito
 - Corrected README feature documentation: bill cancellation/refunds, cashier daily closing, staff activity reports and read-only session monitoring are implemented as separate pages/workflows; the Admin Dashboard itself remains an overview.
 - Authenticated runtime E2E still requires isolated Owner and Cashier test-session secrets. No session cookies were added to the repository or chat.
 - Test Branch only. No production deployment, main-branch change, live SMS, UPI settlement, or database mutation was performed.
+
+
+### 2026-12-25 — ERP product boundary and user documentation
+- Reaffirmed that this repository contains Siva Billing ERP only. CRM, Restaurant POS, Fashion POS/hardware and Pharmacy POS are separate products and must not be added as ERP modules.
+- Added a complete user manual covering setup, authentication, billing, inventory, purchases, dues, expenses, reports, cashier shifts, bill lifecycle, Trace360, administration, retention, subscriptions, troubleshooting and test limitations.
+- Rewrote README as the ERP feature catalogue and documentation index.
+- Corrected deployment and security runbooks to remove obsolete restaurant reservation guidance and align authentication instructions with SMS OTP through TextBee.
+- Corrected API reference authentication wording and added an ERP endpoint index.
+- Product module E2E now reports returned product IDs and updated record details to diagnose the update/list failure. Product-list GET is explicitly dynamic, non-revalidated and varies by Cookie; no-store remains enforced.
+- Test Branch only. The new validation and Test Worker deployment must pass before these changes are considered verified. No Production resource was changed.
