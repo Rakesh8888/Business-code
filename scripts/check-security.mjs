@@ -59,8 +59,6 @@ const checks = [
   ["passkey login endpoint is disabled", "src/app/api/auth/passkeys/login/verify/route.ts", "status: 410"],
   ["passkey registration endpoint is disabled", "src/app/api/auth/passkeys/register/verify/route.ts", "status: 410"],
   ["passkey management endpoint is disabled", "src/app/api/auth/security/passkeys/route.ts", "status: 410"],
-];
-
   ["customer list response is never cached", "src/app/api/customers/route.ts", '"Cache-Control":"no-store"'],
   ["supplier list response is never cached", "src/app/api/suppliers/route.ts", '"Cache-Control":"no-store"'],
   ["product list response is never cached", "src/app/api/products/route.ts", '"Cache-Control": "no-store"'],
@@ -70,6 +68,8 @@ const checks = [
   ["payment ledger response is never cached", "src/app/api/payments/route.ts", '"Cache-Control": "no-store"'],
   ["staff list response is never cached", "src/app/api/staff/route.ts", '"Cache-Control": "no-store"'],
   ["business report response is never cached", "src/app/api/reports/summary/route.ts", '"Cache-Control":"no-store"'],
+];
+
 const negativeChecks = [
   ["session helper has no mandatory authenticator gate", "src/lib/session.ts", "mfaSetupRequired"],
   ["HTTP guard has no MFA setup block", "src/lib/http.ts", "MFA_SETUP_REQUIRED"],
