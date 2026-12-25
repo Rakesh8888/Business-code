@@ -22,13 +22,18 @@ try{
  const cashierDenied=await req("/api/admin/loyalty/settings",process.env.TEST_CASHIER_COOKIE||"");
  assert([401,403].includes(cashierDenied.status),"Cashier must not read Owner/Admin loyalty settings (HTTP "+cashierDenied.status+").");
  const enable=await req("/api/admin/features",ownerCookie,"PATCH",{featureKey:"loyalty",enabled:true});expect(enable,200,"Enable loyalty for isolated TEST tenant");featureChanged=true;
+ const enabledFeatures=await req("/api/admin/features",ownerCookie);expect(enabledFeatures,200,"Verify loyalty feature after enabling");
+ const enabledLoyalty=(enabledFeatures.data.features||[]).find(x=>x.key==="loyalty");
+ assert(enabledLoyalty?.enabled===true,"Loyalty feature did not remain enabled after save: "+JSON.stringify(enabledLoyalty||null));
+ console.log("PASS loyalty module enabled; planAllowed="+String(enabledLoyalty.planAllowed));
  const noSlabs=await req("/api/admin/loyalty/settings",ownerCookie,"PATCH",{stampsRequired:2,rewardDescription:"CI-only loyalty reward",tiers:[]});expect(noSlabs,200,"Save empty Owner slab configuration");
  const suffix=Date.now().toString(36);
  const customerResult=await req("/api/customers",managerCookie,"POST",{name:"CI Loyalty "+suffix});expect(customerResult,201,"Create isolated loyalty customer");
  const customerId=String(customerResult.data.customer?.id||"");assert(customerId,"Customer ID missing.");
  const noSlabProduct=await req("/api/products",managerCookie,"POST",{name:"CI Loyalty no-slab "+suffix,sellingPrice:100000,purchasePrice:0,stock:5,taxRate:0,unit:"pcs"});expect(noSlabProduct,201,"Create no-slab test product");
  const noSlabSale=await req("/api/sales",managerCookie,"POST",{items:[{productId:String(noSlabProduct.data.product?.id||""),quantity:1}],customerId,paymentStatus:"paid",paymentMethod:"card",notes:"Automated TEST no-slab loyalty check"});expect(noSlabSale,201,"Create fully paid bill with no configured slabs");
- assert(Number(noSlabSale.data.loyalty?.stamps??-1)===0,"No configured slabs must award zero stamps, even for a high-value bill.");
+ assert(noSlabSale.data.loyalty && Number(noSlabSale.data.loyalty.stamps)===0,
+  "No configured slabs must award zero stamps, even for a high-value bill. Feature="+JSON.stringify(enabledLoyalty)+", response="+JSON.stringify(noSlabSale.data).slice(0,1200));
  const save=await req("/api/admin/loyalty/settings",ownerCookie,"PATCH",{stampsRequired:2,rewardDescription:"CI-only loyalty reward",tiers:[{minimumPurchaseAmount:1000,stampsAwarded:1},{minimumPurchaseAmount:10000,stampsAwarded:2},{minimumPurchaseAmount:50000,stampsAwarded:3}]});expect(save,200,"Save custom purchase slabs");
  const deniedPatch=await req("/api/admin/loyalty/settings",process.env.TEST_CASHIER_COOKIE||"","PATCH",{stampsRequired:2,tiers:[{minimumPurchaseAmount:1,stampsAwarded:1}]});
  assert([401,403].includes(deniedPatch.status),"Cashier must not change loyalty settings (HTTP "+deniedPatch.status+").");
