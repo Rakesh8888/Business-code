@@ -6,6 +6,8 @@ import { requireFeature, featurePlanEntitled } from "@/lib/features";
 import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phonePattern = /^\+[1-9]\d{7,14}$/;
 
@@ -19,7 +21,7 @@ export async function GET() {
     'SELECT u.id, u.employee_code AS "employeeCode", u.email, u.full_name AS "fullName", u.phone, u.phone_verified_at AS "phoneVerifiedAt", u.role, u.active, u.branch_id AS "branchId", b.branch_code AS "branchCode", b.name AS "branchName", u.pos_terminal_id AS "posTerminalId", pt.terminal_code AS "terminalCode", u.created_at AS "createdAt" FROM users u LEFT JOIN branches b ON b.id=u.branch_id AND b.tenant_id=u.tenant_id LEFT JOIN pos_terminals pt ON pt.id=u.pos_terminal_id AND pt.tenant_id=u.tenant_id WHERE u.tenant_id=$1 ORDER BY u.created_at DESC LIMIT 200',
     [session!.tenantId]
   );
-  return NextResponse.json({ staff: rows }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ staff: rows }, { headers: { "Cache-Control": "no-store", "Vary": "Cookie" } });
 }
 
 export async function POST(request: NextRequest) {
