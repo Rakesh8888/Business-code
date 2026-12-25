@@ -6,6 +6,8 @@ import { requireFeature } from "@/lib/features";
 import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export async function GET(request: NextRequest) {
   const { session, response } = await requireSession();
@@ -46,7 +48,7 @@ export async function GET(request: NextRequest) {
     ORDER BY p.received_at DESC
     LIMIT 500
   `;
-  return NextResponse.json({ outstanding: rows, payments }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ outstanding: rows, payments }, { headers: { "Cache-Control": "no-store", "Vary": "Cookie" } });
 }
 
 export async function POST(request: NextRequest) {
