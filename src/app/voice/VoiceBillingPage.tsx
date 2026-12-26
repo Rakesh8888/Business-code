@@ -14,6 +14,7 @@ const unitLabel = (unit: string) => ({ kg: "కిలోలు", g: "గ్ర�
 export default function VoiceBillingPage() {
   const [phase, setPhase] = useState("Disconnected");
   const [connected, setConnected] = useState(false);
+  const [accessibilityMode, setAccessibilityMode] = useState<"voice-first" | "voice-visual">("voice-first");
   const [muted, setMuted] = useState(false);
   const [captions, setCaptions] = useState<string[]>([]);
   const [draft, setDraft] = useState<DraftLine[]>([]);
@@ -34,9 +35,12 @@ export default function VoiceBillingPage() {
   const aliveRef = useRef(true);
   const sessionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finalizeBillRef = useRef<((method: string) => Promise<{ success: boolean; invoice?: string; error?: string }>) | null>(null);
+  const draftIdempotencyKeyRef = useRef<string>(crypto.randomUUID());
+  const finalizingRef = useRef(false);
 
   const updateDraft = useCallback((next: DraftLine[]) => {
     draftRef.current = next;
+    if (next.length === 0) draftIdempotencyKeyRef.current = crypto.randomUUID();
     setDraft(next);
   }, []);
 
@@ -166,7 +170,7 @@ export default function VoiceBillingPage() {
     } catch (error) {
       streamRef.current?.getTracks().forEach(track => track.stop()); streamRef.current = null;
       setPhase("Disconnected"); setNotice(error instanceof Error ? error.message : "Could not connect to Live Voice.");
-    } finally { setBusy(false); }
+    } finally { finalizingRef.current = false; setBusy(false); }
   };
 
   const toggleMute = () => {
@@ -178,14 +182,15 @@ export default function VoiceBillingPage() {
   const total = money(draft.reduce((sum, line) => sum + line.quantity * Number(line.product.selling_price) * (1 + Number(line.product.tax_rate) / 100), 0));
 
   const saveBill = async (voicePaymentMethod?: string): Promise<{ success: boolean; invoice?: string; error?: string }> => {
-    if (!draft.length || busy) return { success: false, error: "There are no bill items to save." };
+    if (!draft.length || busy || finalizingRef.current) return { success: false, error: "There are no bill items to save or a save is already in progress." };
+    finalizingRef.current = true;
     setBusy(true); setNotice(""); setSavedInvoice("");
     try {
       const effectiveMethod = voicePaymentMethod || paymentMethod;
       const effectiveStatus = voicePaymentMethod ? "paid" : paymentStatus;
       const paymentBreakdown = effectiveMethod === "split" ? [{ method: "cash", amount: Number(cashAmount) }, { method: "upi", amount: Number(upiAmount) }].filter(x => x.amount > 0) : [];
       const amountPaid = effectiveStatus === "paid" ? total : effectiveStatus === "partial" ? effectiveMethod === "split" ? paymentBreakdown.reduce((sum, x) => sum + x.amount, 0) : Number(partialAmount) : 0;
-      const response = await fetch("/api/sales", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items: draft.map(line => ({ productId: line.product.id, quantity: line.quantity })), paymentStatus: effectiveStatus, paymentMethod: effectiveMethod, amountPaid, paymentBreakdown }) });
+      const response = await fetch("/api/sales", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items: draft.map(line => ({ productId: line.product.id, quantity: line.quantity })), paymentStatus: effectiveStatus, paymentMethod: effectiveMethod, amountPaid, paymentBreakdown, idempotencyKey: draftIdempotencyKeyRef.current }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Bill could not be saved.");
       setSavedInvoice(String(result.sale?.invoice_no || result.invoiceNo || "Bill saved"));
@@ -203,31 +208,31 @@ export default function VoiceBillingPage() {
     return saveBill("cash");
   };
 
-  return <main className="voice-stage">
+  return <main className={`voice-stage ${accessibilityMode === "voice-first" ? "voice-accessible" : "voice-visual"}`} aria-label="Siva Live Voice Billing">
     <audio ref={audioRef} autoPlay playsInline />
-    <header className="voice-topbar"><a href="/" className="voice-back">← ERP Home</a><div><strong>SIVA LIVE VOICE</strong><small>AI Billing Assistant · Demo</small></div><span className={connected ? "voice-status live" : "voice-status"}>{phase}</span></header>
+    <a className="voice-skip" href="#voice-controls">Skip to voice controls</a><header className="voice-topbar"><a href="/" className="voice-back">← ERP Home</a><div><strong>SIVA LIVE VOICE</strong><small>AI Billing Assistant · Demo</small></div><span className={connected ? "voice-status live" : "voice-status"}>{phase}</span></header>
     <section className="voice-main">
-      <div className={connected ? "voice-orb listening" : "voice-orb"} aria-label={connected ? "Voice assistant connected" : "Voice assistant disconnected"}><div className="voice-orb-core">S</div></div>
+      <div className={connected ? "voice-orb listening" : "voice-orb"} role="img" aria-label={connected ? "Voice assistant connected and listening" : "Voice assistant disconnected"}><div className="voice-orb-core">S</div></div>
       <h1>మాట్లాడండి. బిల్ సిద్ధం చేస్తాను.</h1>
       <p className="voice-subtitle">బ్రాండ్లు అడగండి · స్టాక్ తెలుసుకోండి · వస్తువులు యాడ్ చేయండి · బిల్ మొత్తం వినండి</p>
-      <div className="voice-controls">
+      <div className="voice-mode-switch" role="group" aria-label="Accessibility mode"><button type="button" aria-pressed={accessibilityMode === "voice-first"} onClick={() => setAccessibilityMode("voice-first")}>Voice-First</button><button type="button" aria-pressed={accessibilityMode === "voice-visual"} onClick={() => setAccessibilityMode("voice-visual")}>Voice + Visual</button></div><div className="voice-controls" id="voice-controls" aria-label="Voice controls">
         {!connected ? <button className="voice-primary" onClick={connect} disabled={busy}>{busy ? "Connecting…" : "🎙 Live Voice Start"}</button> : <><button className="voice-secondary" onClick={toggleMute}>{muted ? "Unmute Mic" : "Mute Mic"}</button><button className="voice-danger" onClick={disconnect}>End Session</button></>}
       </div>
       <p className="voice-hint">ఉదాహరణ: “మన దగ్గర ఏ బ్రాండ్ బియ్యం ఉన్నాయి?” · “బ్రాండ్ A ఐదు కిలోలు బిల్‌లో వేయి.”</p>
       {notice && <div className="voice-alert" role="alert">{notice}</div>}
       {savedInvoice && <div className="voice-success" role="status">{savedInvoice}</div>}
-      <div className="voice-captions" aria-live="polite"><b>Live Conversation</b>{captions.length ? captions.map((line, i) => <p key={i}>{line}</p>) : <p className="muted">మీరు మాట్లాడినప్పుడు conversation captions ఇక్కడ కనిపిస్తాయి.</p>}</div>
+      <div className="voice-captions" aria-live="polite" aria-atomic="false"><b>Live Conversation</b>{captions.length ? captions.map((line, i) => <p key={i}>{line}</p>) : <p className="muted">మీరు మాట్లాడినప్పుడు conversation captions ఇక్కడ కనిపిస్తాయి.</p>}</div>
     </section>
     <aside className="voice-bill">
       <div className="voice-bill-heading"><div><small>CURRENT DRAFT</small><h2>Bill Preview</h2></div><span>{draft.length} items</span></div>
       {draft.length === 0 ? <p className="muted">Voice ద్వారా items యాడ్ చేయండి.</p> : <div className="voice-lines">{draft.map(line => <div className="voice-line" key={line.product.id}><div><b>{line.product.name}</b><small>{line.quantity} {unitLabel(line.product.unit)} × ₹{money(Number(line.product.selling_price))}</small></div><strong>₹{money(line.quantity * Number(line.product.selling_price) * (1 + Number(line.product.tax_rate) / 100))}</strong></div>)}</div>}
-      <div className="voice-total"><span>Estimated Total (incl. tax)</span><strong>₹{total.toFixed(2)}</strong></div>
+      <div className="voice-total" role="status" aria-live="polite"><span>Estimated Total (incl. tax)</span><strong>₹{total.toFixed(2)}</strong></div>
       <label>Payment Status<select value={paymentStatus} onChange={e => setPaymentStatus(e.target.value)}><option value="due">Due / Pay later</option><option value="paid">Fully paid</option><option value="partial">Partial payment</option></select></label>
       <label>Payment Method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}><option value="upi">UPI</option><option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank transfer</option><option value="other">Other</option><option value="split">Split Cash + UPI</option></select></label>
       {paymentStatus === "partial" && paymentMethod !== "split" && <label>Amount received ₹<input type="number" min="0.01" max={total} step="0.01" value={partialAmount} onChange={e => setPartialAmount(e.target.value)} /></label>}
       {paymentMethod === "split" && <div className="voice-split"><label>Cash ₹<input type="number" min="0" step="0.01" value={cashAmount} onChange={e => setCashAmount(e.target.value)} /></label><label>UPI ₹<input type="number" min="0" step="0.01" value={upiAmount} onChange={e => setUpiAmount(e.target.value)} /></label><small>Received: ₹{money(Number(cashAmount || 0) + Number(upiAmount || 0))}</small></div>}
-      <button className="voice-save" onClick={saveBill} disabled={!draft.length || busy}>{busy ? "Processing…" : "Confirm & Save Bill"}</button>
-      <p className="voice-footnote">AI changes only this temporary draft. ERP server verifies price, tax and stock again. Saving requires your button confirmation.</p>
+      <button className="voice-save" type="button" aria-label="Save bill using selected payment status" onClick={() => void saveBill()} disabled={!draft.length || busy}>{busy ? "Processing…" : "Confirm & Save Bill"}</button>
+      <p className="voice-footnote">AI changes only this temporary draft. ERP server verifies price, tax and stock again. Voice-First mode supports spoken cash-received finalization. UPI/card require verified payment integration.</p>
       <p className="voice-footnote">Products loaded: {products.length || "Not loaded yet"} · Voice requires internet.</p>
     </aside>
   </main>;
