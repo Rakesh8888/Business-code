@@ -8,7 +8,7 @@ const required = [
   ["src/app/api/voice/access/route.ts", ['roles:["owner","admin"]', "tenant_voice_ai_access", "writeAudit", "TEST_AUTH_TENANT_IDS"]],
   ["src/app/api/voice/usage/route.ts", ["roles: [\"owner\", \"admin\"]", "reported_audio_seconds"]],
   ["src/app/api/voice/session/[sessionId]/complete/route.ts", ["requireSession", "requireSameOrigin", "reported_audio_seconds", "tenant_id"]],
-  ["src/app/voice/VoiceBillingPage.tsx", ["InteractionWebRTCTransport", "Voice-First", "Voice + Visual", "aria-live", "finalize_cash_bill", "idempotencyKey", "sessionId"]],
+  ["src/app/voice/VoiceBillingPage.tsx", ["InteractionWebRTCTransport", "Voice-First", "Voice + Visual", "aria-live", "finalize_received_bill", "idempotencyKey", "sessionId"]],
   ["src/app/api/sales/route.ts", ["pg_advisory_xact_lock", "idempotency_key", "FOR UPDATE", "branch_inventory"]]
 ];
 const errors = [];
