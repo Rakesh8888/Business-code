@@ -10,7 +10,7 @@ This document describes the isolated Cloudflare deployment for Siva Billing ERP 
 - Database: Neon PostgreSQL Test branch `br-still-flower-be1rf189`
 - Hyperdrive binding: `HYPERDRIVE`
 
-Production `main), Production Worker, database, secrets and DNS remain outside this workflow.
+Production `main`, Production Worker, database, secrets and DNS remain outside this workflow.
 
 ## Application build
 
@@ -72,6 +72,19 @@ Migration files are in `database/migrations/` and must be reviewed in numeric or
 
 Never apply Test migrations to Production.
 
+## Production database preparation — 2026-12-26
+
+- Production Neon default branch: `br-icy-credit-be9xhg5w` (`SIVA-ERP`).
+- A separate preflight branch was created from the Production default branch: `br-raspy-sound-bey82hzz` (`siva-erp-production-preflight-20261226`).
+- Migrations 001-003 and 005-027 were applied to the preflight branch and then to the Production default branch. Migration 004 was intentionally skipped because it is the historical Restaurant POS schema; migration 013 removes Restaurant POS objects and migration 025 removes the legacy Restaurant feature flag.
+- Schema verification after migration: 54 public tables/views and 9 Neon Auth tables; required ERP tables (tenants, users, sales, products, branch_inventory, gst_financial_years, loyalty_stamp_tiers) exist; no Restaurant POS tables remain.
+- The preflight and Production schemas compare with no diff after the migration run.
+- The Production default branch currently has zero ERP tenants/users/sales/products. Existing Neon Auth tables were preserved.
+- Hyperdrive `siva-erp-db-prod` now has SQL caching disabled and points to the Production default branch.
+- IMPORTANT: the active Worker `siva-billing-erp` is still bound to Hyperdrive `siva-erp-db`, whose origin points to the Test branch. Do not switch this binding until Production Worker secrets, owner/tenant bootstrap, and authenticated production smoke tests are configured and verified.
+- The preflight branch is retained as a schema checkpoint. Its temporary compute was suspended after verification.
+- No Production Worker code deployment or DNS change was performed.
+
 ## CI / deployment checks
 
 The protected workflow runs dependency audit, schema/security/API route guards, core billing regression, TypeScript, Next.js build, Cloudflare build, Test Worker deployment, database health, unauthenticated route protection, authenticated role matrix, module E2E, cashier billing E2E, session cleanup and browser smoke.
@@ -89,4 +102,4 @@ A green build is not equivalent to a green runtime E2E. Failed and skipped tests
 
 ## Release gate
 
-Do not merge `cloudflare-migration-test` into `main) or deploy Production until all required authenticated workflows, security checks, cross-tenant tests, backup/restore review and external dependencies have been verified and separately approved.
+Do not merge `cloudflare-migration-test` into `main` or deploy Production until all required authenticated workflows, security checks, cross-tenant tests, backup/restore review and external dependencies have been verified and separately approved.
