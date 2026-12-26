@@ -20,9 +20,6 @@ export async function POST(request: NextRequest) {
   const { session, response } = await requireSession();
   if (response) return response;
 
-  const apiKey = getServerEnv("GEMINI_API_KEY") || getServerEnv("GOOGLE_API_KEY");
-  if (!apiKey) return jsonError("Live Voice AI is not configured on the server. Add GEMINI_API_KEY as a secret.", 503);
-
   let body: { module?: unknown; language?: unknown };
   try { body = await request.json(); } catch { return jsonError("Invalid request body.", 400); }
   const moduleKey = String(body.module || "billing");
@@ -59,6 +56,9 @@ export async function POST(request: NextRequest) {
     const allowedModules = Array.isArray(access.allowed_modules) ? access.allowed_modules.map(String) : [];
     if (!allowedModules.includes(moduleKey)) return jsonError("Voice AI is not enabled for this module.", 403);
     if (moduleKey !== "billing") return jsonError("This module is not yet released for Live Voice actions. Billing is the only active Voice AI module in this test release.", 501);
+
+    const apiKey = getServerEnv("GEMINI_API_KEY") || getServerEnv("GOOGLE_API_KEY");
+    if (!apiKey) return jsonError("Live Voice AI is not configured on the server. Add GEMINI_API_KEY as a secret.", 503);
 
     const limit = Number(access.monthly_session_limit || 0);
     if (limit <= 0) return jsonError("This month's Voice AI session allowance has been used.", 429);
