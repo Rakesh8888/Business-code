@@ -1,0 +1,71 @@
+name: Build Android Test APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: siva-erp-android-test-apk
+  cancel-in-progress: true
+
+jobs:
+  build-android-test-apk:
+    name: Build installable Android debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    if: github.ref == 'refs/heads/cloudflare-migration-test'
+    env:
+      CAPACITOR_SERVER_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+
+      - name: Enforce test-only destination
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/cloudflare-migration-test"
+          node -e 'const u=new URL(process.env.CAPACITOR_SERVER_URL); if(u.protocol!=="https:" || u.hostname!=="siva-billing-erp-test.sivaramtotti.workers.dev") process.exit(1);'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install ERP dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install Capacitor Android tooling
+        run: npm install --no-save --no-package-lock --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+
+      - name: Generate Android project and sync
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Verify APK exists
+        run: test -s android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload installable test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: siva-billing-erp-android-test-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
