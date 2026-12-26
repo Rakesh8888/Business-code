@@ -4,9 +4,9 @@ import { requireSession, requireSameOrigin, isValidDateOnly } from "@/lib/http";
 
 export const runtime = "nodejs";
 const plans = {
-  basic: { purchases: false, expenses: false, reports: true, dues: true, staff: false, online_orders: false },
-  standard: { purchases: true, expenses: true, reports: true, dues: true, staff: true, online_orders: false },
-  premium: { purchases: true, expenses: true, reports: true, dues: true, staff: true, online_orders: true },
+  basic: { purchases: false, expenses: false, reports: true, dues: true, staff: false, online_orders: false, voice_ai: false },
+  standard: { purchases: true, expenses: true, reports: true, dues: true, staff: true, online_orders: false, voice_ai: false },
+  premium: { purchases: true, expenses: true, reports: true, dues: true, staff: true, online_orders: true, voice_ai: true },
 } as const;
 type PlanKey = keyof typeof plans;
 const featureKeys = Object.keys(plans.premium) as Array<keyof typeof plans.premium>;
