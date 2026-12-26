@@ -34,7 +34,8 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
     const enabled = body.enabled;
     const mode = enabled ? String(body.accessMode || "") : "disabled";
-    const modules = Array.isArray(body.allowedModules) ? [...new Set(body.allowedModules.map(String))] : [];
+    const modules: string[] = Array.isArray(body.allowedModules) ? [...new Set((body.allowedModules as unknown[]).map(String))] : [];
+    const modulesSqlLiteral = "{" + modules.join(",") + "}";
     const monthlyLimit = Number(body.monthlySessionLimit);
     const maxSeconds = Number(body.maxSessionSeconds);
     if (typeof enabled !== "boolean" || !["disabled", "demo", "paid"].includes(mode) ||
@@ -60,7 +61,7 @@ export async function PATCH(request: NextRequest) {
       const previous = await tx`SELECT enabled, access_mode, allowed_modules FROM tenant_voice_ai_access WHERE tenant_id=${session!.tenantId} FOR UPDATE`;
       const nextMode = enabled ? mode : "disabled";
       await tx`INSERT INTO tenant_voice_ai_access(tenant_id,enabled,access_mode,monthly_session_limit,max_session_seconds,allowed_modules,updated_by,updated_at)
-        VALUES(${session!.tenantId},${enabled},${nextMode},${monthlyLimit},${maxSeconds},${modules},${session!.userId},now())
+        VALUES(${session!.tenantId},${enabled},${nextMode},${monthlyLimit},${maxSeconds},${modulesSqlLiteral}::text[],${session!.userId},now())
         ON CONFLICT(tenant_id) DO UPDATE SET enabled=EXCLUDED.enabled,access_mode=EXCLUDED.access_mode,
           monthly_session_limit=EXCLUDED.monthly_session_limit,max_session_seconds=EXCLUDED.max_session_seconds,
           allowed_modules=EXCLUDED.allowed_modules,updated_by=EXCLUDED.updated_by,updated_at=now()`;
