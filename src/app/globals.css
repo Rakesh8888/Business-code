@@ -871,3 +871,18 @@ button, input, select, textarea {
 .voice-save{width:100%;margin-top:10px}.voice-footnote{font-size:11px;line-height:1.5;color:var(--muted,#667085);margin-top:12px}
 @media(max-width:800px){.voice-stage{grid-template-columns:1fr}.voice-topbar{grid-column:1;padding:12px 14px}.voice-topbar>div{font-size:12px}.voice-main{padding:24px 16px}.voice-bill{border-left:0;border-top:1px solid var(--border,#dce2e8);padding:20px 16px}.voice-orb{width:124px;height:124px}.voice-orb-core{width:100px;height:100px}}
 @media(prefers-reduced-motion:reduce){.voice-orb,.voice-orb.listening{animation:none}}
+
+
+/* Live Voice accessibility modes */
+.voice-skip{position:absolute;left:-10000px;top:8px;z-index:1000;padding:12px 16px;background:#fff;color:#111;border:3px solid #111;border-radius:8px}
+.voice-skip:focus{left:8px}
+.voice-mode-switch{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:0 auto 18px}
+.voice-mode-switch button{min-height:48px;padding:10px 18px;border:2px solid var(--border);border-radius:12px;background:var(--surface);color:var(--ink);font-weight:750}
+.voice-mode-switch button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.voice-accessible .voice-controls button{min-width:150px;min-height:64px;font-size:18px}
+.voice-accessible .voice-main h1{font-size:clamp(28px,5vw,42px)}
+.voice-accessible .voice-hint,.voice-accessible .voice-footnote,.voice-accessible .voice-captions{font-size:16px;line-height:1.7}
+.voice-accessible .voice-total strong{font-size:clamp(28px,5vw,38px)}
+.voice-accessible :focus-visible{outline:4px solid #ffbf00;outline-offset:4px}
+.voice-visual .voice-main h1{font-size:clamp(24px,4vw,34px)}
+@media(prefers-reduced-motion:reduce){.voice-stage *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
