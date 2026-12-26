@@ -35,6 +35,7 @@ export default function VoiceBillingPage() {
   const aliveRef = useRef(true);
   const sessionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finalizeBillRef = useRef<((method: string) => Promise<{ success: boolean; invoice?: string; error?: string }>) | null>(null);
+  const sessionRecordIdRef = useRef<string | null>(null);
   const draftIdempotencyKeyRef = useRef<string>(crypto.randomUUID());
   const finalizingRef = useRef(false);
 
@@ -112,6 +113,9 @@ export default function VoiceBillingPage() {
   const disconnect = useCallback(async () => {
     if (sessionTimeoutRef.current) { clearTimeout(sessionTimeoutRef.current); sessionTimeoutRef.current = null; }
     const active = sessionRef.current;
+    const recordId = sessionRecordIdRef.current;
+    sessionRecordIdRef.current = null;
+    if (recordId) void fetch(`/api/voice/session/${encodeURIComponent(recordId)}/complete`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
     sessionRef.current = null;
     try { active?.detach?.(); } catch {}
     try { await active?.complete?.(); } catch {}
@@ -140,6 +144,7 @@ export default function VoiceBillingPage() {
       const transport = new InteractionWebRTCTransport({ mediaStream: media, audioElement: audioRef.current });
       const session = await ai.interactions.connect(payload.interactionId, { transport, api_version: "v1beta" }, { timeout_ms: 30000 });
       sessionRef.current = session;
+      sessionRecordIdRef.current = payload.sessionId || null;
       setConnected(true); setPhase("Listening — మాట్లాడండి");
       sessionTimeoutRef.current = setTimeout(() => { void disconnect(); setNotice("Voice demo session time limit reached. Start a new session to continue."); }, Math.max(30, Number(payload.maxSessionSeconds || 300)) * 1000);
       void (async () => {
@@ -210,7 +215,7 @@ export default function VoiceBillingPage() {
 
   return <main className={`voice-stage ${accessibilityMode === "voice-first" ? "voice-accessible" : "voice-visual"}`} aria-label="Siva Live Voice Billing">
     <audio ref={audioRef} autoPlay playsInline />
-    <a className="voice-skip" href="#voice-controls">Skip to voice controls</a><header className="voice-topbar"><a href="/" className="voice-back">← ERP Home</a><div><strong>SIVA LIVE VOICE</strong><small>AI Billing Assistant · Demo</small></div><span className={connected ? "voice-status live" : "voice-status"}>{phase}</span></header>
+    <a className="voice-skip" href="#voice-controls">Skip to voice controls</a><header className="voice-topbar"><a href="/" className="voice-back">← ERP Home</a><div><strong>SIVA LIVE VOICE</strong><small>AI Billing Assistant · Paid / Demo access</small></div><a className="voice-back" href="/voice/settings">Voice Settings</a><span className={connected ? "voice-status live" : "voice-status"}>{phase}</span></header>
     <section className="voice-main">
       <div className={connected ? "voice-orb listening" : "voice-orb"} role="img" aria-label={connected ? "Voice assistant connected and listening" : "Voice assistant disconnected"}><div className="voice-orb-core">S</div></div>
       <h1>మాట్లాడండి. బిల్ సిద్ధం చేస్తాను.</h1>
