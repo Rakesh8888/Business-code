@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS public.voice_ai_sessions (
   provider text NOT NULL DEFAULT 'gemini_live',
   provider_interaction_id text,
   access_mode text NOT NULL CHECK (access_mode IN ('demo','paid')),
-  module_key text NOT NULL CHECK (module_key IN ('billing','restaurant','retail','crm','erp')),
+  module_key text NOT NULL CHECK (module_key IN ('billing','restaurant','hotel','retail','crm','erp')),
   status text NOT NULL DEFAULT 'issued' CHECK (status IN ('issued','connected','completed','failed','expired')),
   started_at timestamptz NOT NULL DEFAULT now(),
   ended_at timestamptz,
