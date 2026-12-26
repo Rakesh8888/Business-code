@@ -10,6 +10,11 @@ if (unsupported.status !== 403 || !String(unsupportedData.error || "").toLowerCa
 console.log("PASS Hotel Voice action blocked by server-side module allowlist.");
 const billing = await post("billing");
 const data = await billing.json().catch(() => ({}));
+if (billing.status === 429 && String(data.error || "").toLowerCase().includes("allowance")) {
+ console.log("SKIP Gemini Billing session preflight: this test tenant has exhausted its monthly Voice AI allowance. No quota or database usage was reset.");
+ if (process.env.GITHUB_STEP_SUMMARY) { const {appendFileSync}=await import("node:fs"); appendFileSync(process.env.GITHUB_STEP_SUMMARY,"\n### Live Voice E2E: PARTIAL / QUOTA-BLOCKED\n- Server-side module allowlist: PASS\n- Gemini session provisioning: SKIPPED — this test tenant has exhausted its monthly Voice AI allowance. No quota or database usage was reset.\n- Real microphone/WebRTC audio and spoken billing actions were not tested.\n"); }
+ process.exit(0);
+}
 if (billing.status === 503 && String(data.error || "").includes("GEMINI_API_KEY")) {
  console.error("BLOCKED: authenticated Billing Voice session cannot be provisioned because the Test Worker has no Gemini API secret.");
  if (process.env.GITHUB_STEP_SUMMARY) { const {appendFileSync}=await import("node:fs"); appendFileSync(process.env.GITHUB_STEP_SUMMARY,"\n### Live Voice E2E: BLOCKED\n- Server-side module allowlist: PASS\n- Gemini session provisioning: BLOCKED — configure GEMINI_API_KEY as a secret on the dedicated Test Worker, then rerun this workflow.\n- WebRTC microphone/audio and spoken billing actions were not tested.\n"); }
