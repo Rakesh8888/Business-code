@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GoogleGenAI, InteractionWebRTCTransport } from "@google/genai";
 
-type Product = { id: string; name: string; sku: string; unit: string; selling_price: number | string; tax_rate: number | string; stock: number | string };
+type Product = { id: string; name: string; sku: string; category?: string | null; unit: string; selling_price: number | string; tax_rate: number | string; stock: number | string };
 type DraftLine = { product: Product; quantity: number };
 type VoicePayload = { sessionId: string; interactionId: string; authToken: string; maxSessionSeconds: number };
 
@@ -18,7 +18,7 @@ export default function VoiceBillingPage() {
   const [captions, setCaptions] = useState<string[]>([]);
   const [draft, setDraft] = useState<DraftLine[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [paymentStatus, setPaymentStatus] = useState("due");
+  const [paymentStatus, setPaymentStatus] = useState("due");\n  const [partialAmount, setPartialAmount] = useState("0");
   const [paymentMethod, setPaymentMethod] = useState("upi");
   const [cashAmount, setCashAmount] = useState("0");
   const [upiAmount, setUpiAmount] = useState("0");
@@ -50,7 +50,7 @@ export default function VoiceBillingPage() {
   const matchProduct = useCallback((query: string, source: Product[]) => {
     const q = normalize(query);
     if (!q) return [];
-    return source.filter(p => normalize(p.name).includes(q) || normalize(p.sku).includes(q) || normalize(String((p as any).brand || "")).includes(q));
+    return source.filter(p => normalize(p.name).includes(q) || normalize(p.sku).includes(q) || normalize(String(p.category || "")).includes(q));
   }, []);
 
   const executeTool = useCallback(async (name: string, args: Record<string, unknown>) => {
@@ -170,7 +170,7 @@ export default function VoiceBillingPage() {
     setBusy(true); setNotice(""); setSavedInvoice("");
     try {
       const paymentBreakdown = paymentMethod === "split" ? [{ method: "cash", amount: Number(cashAmount) }, { method: "upi", amount: Number(upiAmount) }].filter(x => x.amount > 0) : [];
-      const amountPaid = paymentStatus === "paid" ? total : paymentStatus === "partial" ? paymentBreakdown.length ? paymentBreakdown.reduce((sum, x) => sum + x.amount, 0) : 0 : 0;
+      const amountPaid = paymentStatus === "paid" ? total : paymentStatus === "partial" ? paymentMethod === "split" ? paymentBreakdown.reduce((sum, x) => sum + x.amount, 0) : Number(partialAmount) : 0;
       const response = await fetch("/api/sales", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items: draft.map(line => ({ productId: line.product.id, quantity: line.quantity })), paymentStatus, paymentMethod, amountPaid, paymentBreakdown }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Bill could not be saved.");
@@ -202,7 +202,7 @@ export default function VoiceBillingPage() {
       <div className="voice-total"><span>Estimated Total (incl. tax)</span><strong>₹{total.toFixed(2)}</strong></div>
       <label>Payment Status<select value={paymentStatus} onChange={e => setPaymentStatus(e.target.value)}><option value="due">Due / Pay later</option><option value="paid">Fully paid</option><option value="partial">Partial payment</option></select></label>
       <label>Payment Method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}><option value="upi">UPI</option><option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank transfer</option><option value="other">Other</option><option value="split">Split Cash + UPI</option></select></label>
-      {paymentMethod === "split" && <div className="voice-split"><label>Cash ₹<input type="number" min="0" step="0.01" value={cashAmount} onChange={e => setCashAmount(e.target.value)} /></label><label>UPI ₹<input type="number" min="0" step="0.01" value={upiAmount} onChange={e => setUpiAmount(e.target.value)} /></label><small>Received: ₹{money(Number(cashAmount || 0) + Number(upiAmount || 0))}</small></div>}
+      {paymentStatus === "partial" && paymentMethod !== "split" && <label>Amount received ₹<input type="number" min="0.01" max={total} step="0.01" value={partialAmount} onChange={e => setPartialAmount(e.target.value)} /></label>}\n      {paymentMethod === "split" && <div className="voice-split"><label>Cash ₹<input type="number" min="0" step="0.01" value={cashAmount} onChange={e => setCashAmount(e.target.value)} /></label><label>UPI ₹<input type="number" min="0" step="0.01" value={upiAmount} onChange={e => setUpiAmount(e.target.value)} /></label><small>Received: ₹{money(Number(cashAmount || 0) + Number(upiAmount || 0))}</small></div>}
       <button className="voice-save" onClick={saveBill} disabled={!draft.length || busy}>{busy ? "Processing…" : "Confirm & Save Bill"}</button>
       <p className="voice-footnote">AI changes only this temporary draft. ERP server verifies price, tax and stock again. Saving requires your button confirmation.</p>
       <p className="voice-footnote">Products loaded: {products.length || "Not loaded yet"} · Voice requires internet.</p>
