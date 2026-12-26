@@ -55,7 +55,7 @@ export async function POST(request:NextRequest){
   if(!["paid","partial","due"].includes(paymentStatus))return NextResponse.json({error:"Invalid payment status."},{status:400});
   if(!["cash","upi","card","bank","other","split"].includes(paymentMethod))return NextResponse.json({error:"Invalid payment method."},{status:400});
   const paymentBreakdown=Array.isArray(b.paymentBreakdown)?b.paymentBreakdown:[];
-  if(paymentMethod==="split"&&(!paymentBreakdown.length||paymentBreakdown.some((x:any)=>!["cash","upi"].includes(String(x.method))||!Number.isFinite(Number(x.amount))||Number(x.amount)<=0)))return NextResponse.json({error:"Enter valid Cash and/or UPI amounts."},{status:400});
+  if(paymentMethod==="split"&&(!paymentBreakdown.length||paymentBreakdown.some((x:any)=>!["cash","upi","card","bank","other"].includes(String(x.method))||!Number.isFinite(Number(x.amount))||Number(x.amount)<=0)))return NextResponse.json({error:"Enter valid Cash and/or UPI amounts."},{status:400});
   const traceEnabled = await featureEnabled(session!.tenantId, "trace360");
   const loyaltyEnabled = await featureEnabled(session!.tenantId, "loyalty");
   const result=await db().begin(async tx=>{
