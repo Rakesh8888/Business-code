@@ -32,7 +32,15 @@ export async function POST(request: NextRequest) {
   try {
     const accessRows = await db()`SELECT enabled, access_mode, monthly_session_limit, max_session_seconds, allowed_modules, expires_at
       FROM tenant_voice_ai_access WHERE tenant_id=${session!.tenantId} LIMIT 1`;
-    const access = accessRows[0];
+    let access: any = accessRows[0];
+    // Isolated Test Worker tenants receive a tightly capped demo only when no explicit grant exists.
+    // This environment variable is not configured on production Workers.
+    if (!access) {
+      const testTenantIds = (getServerEnv("TEST_AUTH_TENANT_IDS") || "").split(",").map(value => value.trim()).filter(Boolean);
+      if (testTenantIds.includes(session!.tenantId)) {
+        access = { enabled: true, access_mode: "demo", monthly_session_limit: 10, max_session_seconds: 180, allowed_modules: ["billing"] };
+      }
+    }
     if (!access || access.enabled !== true || !["demo", "paid"].includes(String(access.access_mode))) {
       return jsonError("Voice AI is not enabled for this business. Ask the Owner/Admin to enable a Demo or Paid plan.", 403);
     }
