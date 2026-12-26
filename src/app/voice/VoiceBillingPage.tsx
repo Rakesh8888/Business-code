@@ -33,6 +33,7 @@ export default function VoiceBillingPage() {
   const productsRef = useRef<Product[]>([]);
   const aliveRef = useRef(true);
   const sessionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finalizeBillRef = useRef<((method: string) => Promise<{ success: boolean; invoice?: string; error?: string }>) | null>(null);
 
   const updateDraft = useCallback((next: DraftLine[]) => {
     draftRef.current = next;
@@ -89,6 +90,13 @@ export default function VoiceBillingPage() {
         : [...current, { product, quantity: nextQuantity }];
       updateDraft(next);
       return { success: true, product: product.name, quantity: nextQuantity, unit: product.unit, unit_price: Number(product.selling_price), tax_rate_percent: Number(product.tax_rate), line_total_including_tax: money(nextQuantity * Number(product.selling_price) * (1 + Number(product.tax_rate) / 100)), draft_item_count: next.length };
+    }
+    if (name === "finalize_cash_bill") {
+      if (args.cash_received !== true) return { success: false, message: "Cash receipt was not explicitly confirmed by the operator." };
+      if (!draftRef.current.length) return { success: false, message: "There are no bill items to save." };
+      const finalize = finalizeBillRef.current;
+      if (!finalize) return { success: false, message: "Bill finalization is not ready. Please try again." };
+      return await finalize("cash");
     }
     if (name === "get_draft_total") {
       const lines = draftRef.current.map(line => ({ product: line.product.name, quantity: line.quantity, unit: line.product.unit, unit_price: Number(line.product.selling_price), tax_rate_percent: Number(line.product.tax_rate), line_total: money(line.quantity * Number(line.product.selling_price) * (1 + Number(line.product.tax_rate) / 100)) }));
@@ -169,20 +177,30 @@ export default function VoiceBillingPage() {
 
   const total = money(draft.reduce((sum, line) => sum + line.quantity * Number(line.product.selling_price) * (1 + Number(line.product.tax_rate) / 100), 0));
 
-  const saveBill = async () => {
-    if (!draft.length || busy) return;
+  const saveBill = async (voicePaymentMethod?: string): Promise<{ success: boolean; invoice?: string; error?: string }> => {
+    if (!draft.length || busy) return { success: false, error: "There are no bill items to save." };
     setBusy(true); setNotice(""); setSavedInvoice("");
     try {
-      const paymentBreakdown = paymentMethod === "split" ? [{ method: "cash", amount: Number(cashAmount) }, { method: "upi", amount: Number(upiAmount) }].filter(x => x.amount > 0) : [];
-      const amountPaid = paymentStatus === "paid" ? total : paymentStatus === "partial" ? paymentMethod === "split" ? paymentBreakdown.reduce((sum, x) => sum + x.amount, 0) : Number(partialAmount) : 0;
-      const response = await fetch("/api/sales", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items: draft.map(line => ({ productId: line.product.id, quantity: line.quantity })), paymentStatus, paymentMethod, amountPaid, paymentBreakdown }) });
+      const effectiveMethod = voicePaymentMethod || paymentMethod;
+      const effectiveStatus = voicePaymentMethod ? "paid" : paymentStatus;
+      const paymentBreakdown = effectiveMethod === "split" ? [{ method: "cash", amount: Number(cashAmount) }, { method: "upi", amount: Number(upiAmount) }].filter(x => x.amount > 0) : [];
+      const amountPaid = effectiveStatus === "paid" ? total : effectiveStatus === "partial" ? effectiveMethod === "split" ? paymentBreakdown.reduce((sum, x) => sum + x.amount, 0) : Number(partialAmount) : 0;
+      const response = await fetch("/api/sales", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items: draft.map(line => ({ productId: line.product.id, quantity: line.quantity })), paymentStatus: effectiveStatus, paymentMethod: effectiveMethod, amountPaid, paymentBreakdown }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Bill could not be saved.");
       setSavedInvoice(String(result.sale?.invoice_no || result.invoiceNo || "Bill saved"));
       updateDraft([]);
       setPhase("Bill saved successfully");
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Bill save failed."); }
-    finally { setBusy(false); }
+      return { success: true, invoice: String(result.sale?.invoice_no || result.invoiceNo || "Bill saved") };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Bill save failed.";
+      setNotice(message);
+      return { success: false, error: message };
+    } finally { setBusy(false); }
+  };
+  finalizeBillRef.current = async (method: string) => {
+    if (method !== "cash") return { success: false, error: "Automatic payment verification is not yet connected for this payment method." };
+    return saveBill("cash");
   };
 
   return <main className="voice-stage">
