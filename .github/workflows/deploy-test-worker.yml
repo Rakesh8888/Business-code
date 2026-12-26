@@ -49,6 +49,9 @@ jobs:
       - name: Validate core billing workflows
         run: npm run check:billing
 
+      - name: Validate Live Voice AI security and workflow guards
+        run: npm run check:voice
+
       - name: TypeScript check
         run: npm run typecheck
 
@@ -59,6 +62,7 @@ jobs:
           node --check scripts/smoke-loyalty-e2e.mjs
           node --check scripts/smoke-trace360-print-browser.mjs
           node --check scripts/smoke-responsive-browser.mjs
+          node --check scripts/smoke-voice-e2e.mjs
 
       - name: Verify standard Next.js production build (Vercel)
         run: npm run build
@@ -161,6 +165,13 @@ jobs:
           TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
           TEST_OWNER_COOKIE: ${{ env.TEST_OWNER_COOKIE }}
           TEST_CASHIER_COOKIE: ${{ env.TEST_CASHIER_COOKIE }}
+
+      - name: Run authenticated Live Voice access and provider preflight E2E
+        if: always() && steps.auth_bootstrap.outcome == 'success'
+        env:
+          TEST_BASE_URL: https://siva-billing-erp-test.sivaramtotti.workers.dev
+          TEST_OWNER_COOKIE: ${{ env.TEST_OWNER_COOKIE }}
+        run: npm run smoke:voice
 
       - name: Run authenticated cashier billing E2E
         if: always() && steps.auth_bootstrap.outcome == 'success'
