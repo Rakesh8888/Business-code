@@ -2,6 +2,12 @@ name: Build Android Test APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [cloudflare-migration-test]
+    paths:
+      - 'capacitor.config.ts'
+      - 'android-web/**'
+      - '.github/workflows/build-android-test-apk.yml'
 
 permissions:
   contents: read
