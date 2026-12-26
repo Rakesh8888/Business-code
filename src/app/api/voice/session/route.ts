@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-const MODULES = new Set(["billing", "restaurant", "retail", "crm", "erp"]);
+const MODULES = new Set(["billing", "restaurant", "hotel", "retail", "crm", "erp"]);
 
 function jsonError(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
