@@ -147,7 +147,6 @@ export async function POST(request: NextRequest) {
           parameters: { type: "object", properties: {} }
         }],
         generation_config: { thinking_level: "low", speech_config: [{ voice: "Fola", language }] },
-        api_version: "v1beta"
       }),
       cache: "no-store"
     });
