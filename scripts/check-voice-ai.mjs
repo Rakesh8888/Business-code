@@ -4,7 +4,7 @@ const read = path => readFileSync(join(process.cwd(), path), "utf8");
 const required = [
   ["database/migrations/028_voice_ai_foundation.sql", ["tenant_voice_ai_access", "voice_ai_sessions", "allowed_modules"]],
   ["database/migrations/029_voice_sales_idempotency.sql", ["idempotency_key", "sales_tenant_idempotency_key_uq"]],
-  ["src/app/api/voice/session/route.ts", ["requireSession", "requireSameOrigin", "voice_ai_sessions", "feature_entitlements", "voice_ai", "allowed_modules", "store: false"]],
+  ["src/app/api/voice/session/route.ts", ["requireSession", "requireSameOrigin", "voice_ai_sessions", "feature_entitlements", "voice_ai", "allowed_modules", "store: false", "pg_advisory_xact_lock", "reservedSessionId", "status='failed'"]],
   ["src/app/api/voice/access/route.ts", ['roles: ["owner", "admin"]', "tenant_voice_ai_access", "writeAudit", "TEST_AUTH_TENANT_IDS"]],
   ["src/app/api/voice/usage/route.ts", ["roles:[\"owner\",\"admin\"]", "reported_audio_seconds"]],
   ["src/app/api/voice/session/[sessionId]/complete/route.ts", ["requireSession", "requireSameOrigin", "reported_audio_seconds", "tenant_id", "outcome"]],
