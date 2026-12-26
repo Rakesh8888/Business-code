@@ -32,6 +32,7 @@ function expect(r, status, label) {
   if (r.status !== status) throw new Error(label + " expected HTTP " + status + ", got " + r.status + ": " + String(r.data?.error || "request failed").slice(0, 240));
 }
 function assert(ok, message) { if (!ok) throw new Error(message); }
+// Inventory reads are read-after-write critical. The Test Worker Hyperdrive configuration must have SQL query caching disabled; HTTP Cache-Control headers and URL cache-busters do not invalidate Hyperdrive's query cache.
 async function waitForProductStock(cookie, productId, expected, label) {
   let last = null;
   for (let attempt = 0; attempt < 20; attempt++) {
