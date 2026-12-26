@@ -18,7 +18,8 @@ export default function VoiceBillingPage() {
   const [captions, setCaptions] = useState<string[]>([]);
   const [draft, setDraft] = useState<DraftLine[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [paymentStatus, setPaymentStatus] = useState("due");\n  const [partialAmount, setPartialAmount] = useState("0");
+  const [paymentStatus, setPaymentStatus] = useState("due");
+  const [partialAmount, setPartialAmount] = useState("0");
   const [paymentMethod, setPaymentMethod] = useState("upi");
   const [cashAmount, setCashAmount] = useState("0");
   const [upiAmount, setUpiAmount] = useState("0");
@@ -202,7 +203,8 @@ export default function VoiceBillingPage() {
       <div className="voice-total"><span>Estimated Total (incl. tax)</span><strong>₹{total.toFixed(2)}</strong></div>
       <label>Payment Status<select value={paymentStatus} onChange={e => setPaymentStatus(e.target.value)}><option value="due">Due / Pay later</option><option value="paid">Fully paid</option><option value="partial">Partial payment</option></select></label>
       <label>Payment Method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}><option value="upi">UPI</option><option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank transfer</option><option value="other">Other</option><option value="split">Split Cash + UPI</option></select></label>
-      {paymentStatus === "partial" && paymentMethod !== "split" && <label>Amount received ₹<input type="number" min="0.01" max={total} step="0.01" value={partialAmount} onChange={e => setPartialAmount(e.target.value)} /></label>}\n      {paymentMethod === "split" && <div className="voice-split"><label>Cash ₹<input type="number" min="0" step="0.01" value={cashAmount} onChange={e => setCashAmount(e.target.value)} /></label><label>UPI ₹<input type="number" min="0" step="0.01" value={upiAmount} onChange={e => setUpiAmount(e.target.value)} /></label><small>Received: ₹{money(Number(cashAmount || 0) + Number(upiAmount || 0))}</small></div>}
+      {paymentStatus === "partial" && paymentMethod !== "split" && <label>Amount received ₹<input type="number" min="0.01" max={total} step="0.01" value={partialAmount} onChange={e => setPartialAmount(e.target.value)} /></label>}
+      {paymentMethod === "split" && <div className="voice-split"><label>Cash ₹<input type="number" min="0" step="0.01" value={cashAmount} onChange={e => setCashAmount(e.target.value)} /></label><label>UPI ₹<input type="number" min="0" step="0.01" value={upiAmount} onChange={e => setUpiAmount(e.target.value)} /></label><small>Received: ₹{money(Number(cashAmount || 0) + Number(upiAmount || 0))}</small></div>}
       <button className="voice-save" onClick={saveBill} disabled={!draft.length || busy}>{busy ? "Processing…" : "Confirm & Save Bill"}</button>
       <p className="voice-footnote">AI changes only this temporary draft. ERP server verifies price, tax and stock again. Saving requires your button confirmation.</p>
       <p className="voice-footnote">Products loaded: {products.length || "Not loaded yet"} · Voice requires internet.</p>
