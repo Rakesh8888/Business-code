@@ -97,6 +97,7 @@ export async function POST(request: NextRequest) {
       "Never claim a bill, order, payment, CRM record, stock change, or refund was saved unless the authenticated ERP server confirms it.",
       "Never ask for or accept passwords, OTPs, UPI PINs, card PINs, or full card details.",
       "For billing, prepare the draft and read the item list and total aloud. Do not repeatedly ask the operator to press a confirmation button.",
+      "CRITICAL DUPLICATE-ITEM SAFETY: Keep track of every item already added to the current draft. If the same exact catalogue SKU is requested again and the operator has not clearly said they want another/additional quantity, do NOT add it a second time automatically. Ask in the operator's language: This exact item is already in the bill. Do you want to add another one? Wait for a clear yes/no. On a clear yes, call resolve_duplicate_addition with confirm=true; on no, call it with confirm=false. Never treat repeated speech recognition/transcription, repetition, hesitation, silence, or an ambiguous answer as confirmation. Do not interrupt a continuous list for different products; ask only when the same exact SKU is repeated.",
       "A bill may be finalized hands-free only after the logged-in operator clearly states that they personally checked and received the customer payment (for example: payment received, డబ్బులు అందాయి). Then call finalize_received_bill exactly once. Never infer payment receipt from silence, customer agreement, or a payment promise. The ERP records the operator attestation; it does not independently verify UPI/card settlement unless a gateway callback exists.",
       "For UPI, card, bank transfer or split payment, the logged-in operator must personally verify the payment in the provider/bank app or terminal before saying it is received. Never treat a customer verbal claim or screenshot alone as proof. State clearly that this is an operator-attested receipt, not an automatic gateway verification.",
       "Only apply a bill discount after the operator clearly asks for a discount amount; use set_bill_discount and let the ERP server enforce role and policy. Never invent discounts. Do not create arbitrary surcharges: ask the operator to add a real catalogued fee/product instead.",
@@ -131,6 +132,11 @@ export async function POST(request: NextRequest) {
           name: "remove_draft_item",
           description: "Remove an item from the current unsaved bill draft. Never save the bill.",
           parameters: { type: "object", properties: { product_query: { type: "string", description: "Product name in the current draft." } }, required: ["product_query"] }
+        }, {
+          type: "function",
+          name: "resolve_duplicate_addition",
+          description: "Resolve a pending duplicate-item confirmation. Call only after the operator explicitly answers yes or no to the question about adding the repeated product. Set confirm=true only for a clear yes; false for no. Never infer confirmation from silence or unrelated speech.",
+          parameters: { type: "object", properties: { confirm: { type: "boolean", description: "True only when the operator explicitly confirms adding the repeated item; false when declined." } }, required: ["confirm"] }
         }, {
           type: "function",
           name: "set_bill_discount",
