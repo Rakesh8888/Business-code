@@ -24,6 +24,8 @@ export default function VoiceBillingPage() {
   const [paymentMethod, setPaymentMethod] = useState("upi");
   const [cashAmount, setCashAmount] = useState("0");
   const [upiAmount, setUpiAmount] = useState("0");
+  const [cardAmount, setCardAmount] = useState("0");
+  const [bankAmount, setBankAmount] = useState("0");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [savedInvoice, setSavedInvoice] = useState("");
@@ -34,7 +36,7 @@ export default function VoiceBillingPage() {
   const productsRef = useRef<Product[]>([]);
   const aliveRef = useRef(true);
   const sessionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const finalizeBillRef = useRef<((method: string) => Promise<{ success: boolean; invoice?: string; error?: string }>) | null>(null);
+  const finalizeBillRef = useRef<((confirmed: boolean) => Promise<{ success: boolean; invoice?: string; error?: string }>) | null>(null);
   const sessionRecordIdRef = useRef<string | null>(null);
   const draftIdempotencyKeyRef = useRef<string>(crypto.randomUUID());
   const finalizingRef = useRef(false);
@@ -96,12 +98,30 @@ export default function VoiceBillingPage() {
       updateDraft(next);
       return { success: true, product: product.name, quantity: nextQuantity, unit: product.unit, unit_price: Number(product.selling_price), tax_rate_percent: Number(product.tax_rate), line_total_including_tax: money(nextQuantity * Number(product.selling_price) * (1 + Number(product.tax_rate) / 100)), draft_item_count: next.length };
     }
-    if (name === "finalize_cash_bill") {
-      if (args.cash_received !== true) return { success: false, message: "Cash receipt was not explicitly confirmed by the operator." };
-      if (!draftRef.current.length) return { success: false, message: "There are no bill items to save." };
+    if (name === "set_payment_plan") {
+      const method = String(args.payment_method || "");
+      const amountPaid = Number(args.amount_paid);
+      const breakdown = Array.isArray(args.payment_breakdown) ? args.payment_breakdown as Array<{method:string;amount:number}> : [];
+      if (!["cash","upi","card","bank","other","split"].includes(method) || !Number.isFinite(amountPaid) || amountPaid < 0) return { success:false, message:"Invalid payment plan." };
+      if (method === "split" && (!breakdown.length || breakdown.some(x => !["cash","upi","card","bank","other"].includes(String(x.method)) || !Number.isFinite(Number(x.amount)) || Number(x.amount) <= 0))) return { success:false, message:"Split payment details are incomplete." };
+      const received = money(breakdown.reduce((sum,x)=>sum+Number(x.amount),0));
+      if (method === "split" && Math.abs(received-amountPaid)>0.009) return { success:false, message:"Split payment components must equal the received amount." };
+      const totalNow = money(draftRef.current.reduce((sum,line)=>sum+line.quantity*Number(line.product.selling_price)*(1+Number(line.product.tax_rate)/100),0));
+      if (amountPaid > totalNow) return { success:false, message:"Received amount cannot exceed the current bill total." };
+      setPaymentMethod(method); setPartialAmount(String(amountPaid));
+      setCashAmount(String(breakdown.find(x=>x.method==="cash")?.amount || 0));
+      setUpiAmount(String(breakdown.find(x=>x.method==="upi")?.amount || 0));
+      setCardAmount(String(breakdown.find(x=>x.method==="card")?.amount || 0));
+      setBankAmount(String(breakdown.find(x=>x.method==="bank")?.amount || 0));
+      setPaymentStatus(amountPaid <= 0 ? "due" : amountPaid >= totalNow ? "paid" : "partial");
+      return { success:true, payment_method:method, amount_received:amountPaid, balance_due:money(totalNow-amountPaid), payment_breakdown:breakdown };
+    }
+    if (name === "finalize_received_bill") {
+      if (args.payment_received !== true) return { success:false, message:"The operator has not explicitly attested to receiving the payment." };
+      if (!draftRef.current.length) return { success:false, message:"There are no bill items to save." };
       const finalize = finalizeBillRef.current;
-      if (!finalize) return { success: false, message: "Bill finalization is not ready. Please try again." };
-      return await finalize("cash");
+      if (!finalize) return { success:false, message:"Bill finalization is not ready. Please try again." };
+      return await finalize(true);
     }
     if (name === "get_draft_total") {
       const lines = draftRef.current.map(line => ({ product: line.product.name, quantity: line.quantity, unit: line.product.unit, unit_price: Number(line.product.selling_price), tax_rate_percent: Number(line.product.tax_rate), line_total: money(line.quantity * Number(line.product.selling_price) * (1 + Number(line.product.tax_rate) / 100)) }));
@@ -186,14 +206,14 @@ export default function VoiceBillingPage() {
 
   const total = money(draft.reduce((sum, line) => sum + line.quantity * Number(line.product.selling_price) * (1 + Number(line.product.tax_rate) / 100), 0));
 
-  const saveBill = async (voicePaymentMethod?: string): Promise<{ success: boolean; invoice?: string; error?: string }> => {
+  const saveBill = async (voiceConfirmed = false): Promise<{ success: boolean; invoice?: string; error?: string }> => {
     if (!draft.length || busy || finalizingRef.current) return { success: false, error: "There are no bill items to save or a save is already in progress." };
     finalizingRef.current = true;
     setBusy(true); setNotice(""); setSavedInvoice("");
     try {
-      const effectiveMethod = voicePaymentMethod || paymentMethod;
-      const effectiveStatus = voicePaymentMethod ? "paid" : paymentStatus;
-      const paymentBreakdown = effectiveMethod === "split" ? [{ method: "cash", amount: Number(cashAmount) }, { method: "upi", amount: Number(upiAmount) }].filter(x => x.amount > 0) : [];
+      const effectiveMethod = paymentMethod;
+      const effectiveStatus = voiceConfirmed && paymentStatus === "due" ? "paid" : paymentStatus;
+      const paymentBreakdown = effectiveMethod === "split" ? [{ method: "cash", amount: Number(cashAmount) }, { method: "upi", amount: Number(upiAmount) }, { method: "card", amount: Number(cardAmount) }, { method: "bank", amount: Number(bankAmount) }].filter(x => x.amount > 0) : [];
       const amountPaid = effectiveStatus === "paid" ? total : effectiveStatus === "partial" ? effectiveMethod === "split" ? paymentBreakdown.reduce((sum, x) => sum + x.amount, 0) : Number(partialAmount) : 0;
       const response = await fetch("/api/sales", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items: draft.map(line => ({ productId: line.product.id, quantity: line.quantity })), paymentStatus: effectiveStatus, paymentMethod: effectiveMethod, amountPaid, paymentBreakdown, idempotencyKey: draftIdempotencyKeyRef.current }) });
       const result = await response.json();
@@ -208,9 +228,9 @@ export default function VoiceBillingPage() {
       return { success: false, error: message };
     } finally { setBusy(false); }
   };
-  finalizeBillRef.current = async (method: string) => {
-    if (method !== "cash") return { success: false, error: "Automatic payment verification is not yet connected for this payment method." };
-    return saveBill("cash");
+  finalizeBillRef.current = async (confirmed: boolean) => {
+    if (!confirmed) return { success:false, error:"Payment receipt was not confirmed." };
+    return saveBill(true);
   };
 
   return <main className={`voice-stage ${accessibilityMode === "voice-first" ? "voice-accessible" : "voice-visual"}`} aria-label="Siva Live Voice Billing">
@@ -233,9 +253,9 @@ export default function VoiceBillingPage() {
       {draft.length === 0 ? <p className="muted">Voice ద్వారా items యాడ్ చేయండి.</p> : <div className="voice-lines">{draft.map(line => <div className="voice-line" key={line.product.id}><div><b>{line.product.name}</b><small>{line.quantity} {unitLabel(line.product.unit)} × ₹{money(Number(line.product.selling_price))}</small></div><strong>₹{money(line.quantity * Number(line.product.selling_price) * (1 + Number(line.product.tax_rate) / 100))}</strong></div>)}</div>}
       <div className="voice-total" role="status" aria-live="polite"><span>Estimated Total (incl. tax)</span><strong>₹{total.toFixed(2)}</strong></div>
       <label>Payment Status<select value={paymentStatus} onChange={e => setPaymentStatus(e.target.value)}><option value="due">Due / Pay later</option><option value="paid">Fully paid</option><option value="partial">Partial payment</option></select></label>
-      <label>Payment Method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}><option value="upi">UPI</option><option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank transfer</option><option value="other">Other</option><option value="split">Split Cash + UPI</option></select></label>
+      <label>Payment Method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}><option value="upi">UPI</option><option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank transfer</option><option value="other">Other</option><option value="split">Split payment</option></select></label>
       {paymentStatus === "partial" && paymentMethod !== "split" && <label>Amount received ₹<input type="number" min="0.01" max={total} step="0.01" value={partialAmount} onChange={e => setPartialAmount(e.target.value)} /></label>}
-      {paymentMethod === "split" && <div className="voice-split"><label>Cash ₹<input type="number" min="0" step="0.01" value={cashAmount} onChange={e => setCashAmount(e.target.value)} /></label><label>UPI ₹<input type="number" min="0" step="0.01" value={upiAmount} onChange={e => setUpiAmount(e.target.value)} /></label><small>Received: ₹{money(Number(cashAmount || 0) + Number(upiAmount || 0))}</small></div>}
+      {paymentMethod === "split" && <div className="voice-split"><label>Cash ₹<input type="number" min="0" step="0.01" value={cashAmount} onChange={e => setCashAmount(e.target.value)} /></label><label>UPI ₹<input type="number" min="0" step="0.01" value={upiAmount} onChange={e => setUpiAmount(e.target.value)} /></label><label>Card ₹<input type="number" min="0" step="0.01" value={cardAmount} onChange={e => setCardAmount(e.target.value)} /></label><label>Bank ₹<input type="number" min="0" step="0.01" value={bankAmount} onChange={e => setBankAmount(e.target.value)} /></label><small>Received: ₹{money(Number(cashAmount || 0) + Number(upiAmount || 0) + Number(cardAmount || 0) + Number(bankAmount || 0))}</small></div>}
       <button className="voice-save" type="button" aria-label="Save bill using selected payment status" onClick={() => void saveBill()} disabled={!draft.length || busy}>{busy ? "Processing…" : "Confirm & Save Bill"}</button>
       <p className="voice-footnote">AI changes only this temporary draft. ERP server verifies price, tax and stock again. Voice-First mode supports spoken cash-received finalization. UPI/card require verified payment integration.</p>
       <p className="voice-footnote">Products loaded: {products.length || "Not loaded yet"} · Voice requires internet.</p>
