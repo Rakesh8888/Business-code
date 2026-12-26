@@ -5,6 +5,7 @@ import { GoogleGenAI, InteractionWebRTCTransport } from "@google/genai";
 
 type Product = { id: string; name: string; sku: string; category?: string | null; unit: string; selling_price: number | string; tax_rate: number | string; stock: number | string };
 type DraftLine = { product: Product; quantity: number };
+type PendingDuplicate = { productId: string; productName: string; quantity: number };
 type VoicePayload = { sessionId: string; businessName?: string; interactionId: string; authToken: string; maxSessionSeconds: number };
 
 const money = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -35,6 +36,7 @@ export default function VoiceBillingPage() {
   const sessionRef = useRef<any>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const draftRef = useRef<DraftLine[]>([]);
+  const pendingDuplicateRef = useRef<PendingDuplicate | null>(null);
   const productsRef = useRef<Product[]>([]);
   const aliveRef = useRef(true);
   const sessionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -45,7 +47,7 @@ export default function VoiceBillingPage() {
 
   const updateDraft = useCallback((next: DraftLine[]) => {
     draftRef.current = next;
-    if (next.length === 0) { draftIdempotencyKeyRef.current = crypto.randomUUID(); setDiscountAmount("0"); setPaymentStatus("due"); setPaymentMethod("upi"); setPartialAmount("0"); setCashAmount("0"); setUpiAmount("0"); setCardAmount("0"); setBankAmount("0"); setOtherAmount("0"); }
+    if (next.length === 0) { pendingDuplicateRef.current = null; draftIdempotencyKeyRef.current = crypto.randomUUID(); setDiscountAmount("0"); setPaymentStatus("due"); setPaymentMethod("upi"); setPartialAmount("0"); setCashAmount("0"); setUpiAmount("0"); setCardAmount("0"); setBankAmount("0"); setOtherAmount("0"); }
     setDraft(next);
   }, []);
 
@@ -72,6 +74,20 @@ export default function VoiceBillingPage() {
       const matches = matchProduct(query, rows).slice(0, 12);
       return { matches: matches.map(p => ({ id: p.id, name: p.name, sku: p.sku, unit: p.unit, available_stock: Number(p.stock), selling_price: Number(p.selling_price), tax_rate_percent: Number(p.tax_rate) })), count: matches.length, note: "These are live branch inventory records. Never invent missing stock or price." };
     }
+    if (name === "resolve_duplicate_addition") {
+      const pending = pendingDuplicateRef.current;
+      if (!pending) return { success: false, message: "There is no pending duplicate item to confirm." };
+      pendingDuplicateRef.current = null;
+      if (args.confirm !== true) return { success: true, added: false, cancelled: true, product: pending.productName, message: "The repeated item was not added." };
+      const product = productsRef.current.find(row => row.id === pending.productId);
+      const existing = draftRef.current.find(line => line.product.id === pending.productId);
+      if (!product || !existing) return { success: false, message: "The original draft item is no longer available. Please check the bill and try again." };
+      const nextQuantity = existing.quantity + pending.quantity;
+      if (nextQuantity > Number(product.stock)) return { success: false, message: "Insufficient branch stock for the additional quantity.", product: product.name, available_stock: Number(product.stock), requested_quantity: nextQuantity };
+      const next = draftRef.current.map(line => line.product.id === product.id ? { ...line, quantity: nextQuantity } : line);
+      updateDraft(next);
+      return { success: true, added: true, product: product.name, quantity: nextQuantity, unit: product.unit, unit_price: Number(product.selling_price), tax_rate_percent: Number(product.tax_rate), line_total_including_tax: money(nextQuantity * Number(product.selling_price) * (1 + Number(product.tax_rate) / 100)), draft_item_count: next.length };
+    }
     if (name === "add_item_to_draft" || name === "change_draft_quantity" || name === "remove_draft_item") {
       const rows = productsRef.current.length ? productsRef.current : await loadProducts();
       const query = String(args.product_query || "");
@@ -92,7 +108,11 @@ export default function VoiceBillingPage() {
       }
       if (quantity <= 0) return { success: false, message: "Quantity must be greater than zero." };
       const existing = current.find(line => line.product.id === product.id);
-      const nextQuantity = name === "add_item_to_draft" ? (existing?.quantity || 0) + quantity : quantity;
+      if (name === "add_item_to_draft" && existing) {
+        pendingDuplicateRef.current = { productId: product.id, productName: product.name, quantity };
+        return { success: false, confirmation_required: true, product: product.name, already_in_bill_quantity: existing.quantity, requested_additional_quantity: quantity, unit: product.unit, message: "This exact product is already in the current bill. Ask the cashier whether to add another quantity. Do not add it until the cashier explicitly confirms." };
+      }
+      const nextQuantity = quantity;
       if (nextQuantity > Number(product.stock)) return { success: false, message: "Insufficient branch stock.", product: product.name, available_stock: Number(product.stock), requested_quantity: nextQuantity };
       const next = existing
         ? current.map(line => line.product.id === product.id ? { ...line, quantity: nextQuantity } : line)
