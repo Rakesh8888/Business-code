@@ -52,7 +52,7 @@ export default function VoiceSettingsPage() {
       <p className="muted small">{paidEntitled ? "Active paid Voice AI entitlement detected." : "No active paid Voice AI entitlement detected. Paid mode cannot be enabled until Platform Admin assigns it."}</p>
       <fieldset className="stack" style={{border:"1px solid var(--border)",borderRadius:10,padding:14}}>
         <legend>Enable Voice AI by module</legend>
-        {MODULES.map(([key,label])=><label className="consent-option" key={key}><input type="checkbox" checked={access.allowed_modules.includes(key)} onChange={e=>update("allowed_modules",e.target.checked?[...access.allowed_modules,key]:access.allowed_modules.filter(x=>x!==key))}/>{label}</label>)}
+        {MODULES.map(([key,label])=><label className="consent-option" key={key}><input type="checkbox" checked={access.allowed_modules.includes(key)} disabled={key !== "billing"} onChange={e=>update("allowed_modules",e.target.checked?[...access.allowed_modules,key]:access.allowed_modules.filter(x=>x!==key))}/>{label}</label>)}
       </fieldset>
       <label>Monthly session limit<input className="field" type="number" min="1" max="100000" value={access.monthly_session_limit} onChange={e=>update("monthly_session_limit",Number(e.target.value))}/></label>
       <label>Maximum session duration (seconds)<input className="field" type="number" min="30" max="3600" value={access.max_session_seconds} onChange={e=>update("max_session_seconds",Number(e.target.value))}/></label>
