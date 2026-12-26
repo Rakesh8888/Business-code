@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession, requireSameOrigin } from "@/lib/http";
 import { writeAudit } from "@/lib/audit";
+import { getServerEnv } from "@/lib/server-env";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,7 +45,7 @@ export async function PATCH(request: NextRequest) {
     }
     if (enabled && monthlyLimit < 1) return NextResponse.json({ error: "Set a monthly session limit before enabling Voice AI." }, { status: 400 });
     if (mode === "demo") {
-      const testTenantIds = (process.env.TEST_AUTH_TENANT_IDS || "").split(",").map(x => x.trim()).filter(Boolean);
+      const testTenantIds = (getServerEnv("TEST_AUTH_TENANT_IDS") || "").split(",").map(x => x.trim()).filter(Boolean);
       if (!testTenantIds.includes(session!.tenantId)) return NextResponse.json({ error: "Demo access can only be granted to isolated test tenants." }, { status: 403 });
     }
     if (mode === "paid") {
