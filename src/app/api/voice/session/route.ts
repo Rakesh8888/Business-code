@@ -66,6 +66,32 @@ export async function POST(request: NextRequest) {
         model: "gemini-live-1",
         store: false,
         system_instruction: systemInstruction,
+        tools: [{
+          type: "function",
+          name: "search_inventory",
+          description: "Search this authenticated business branch's live inventory by product name, brand, category or SKU. Use this before answering stock or brand questions.",
+          parameters: { type: "object", properties: { query: { type: "string", description: "Product, brand, category or SKU search phrase." } }, required: ["query"] }
+        }, {
+          type: "function",
+          name: "add_item_to_draft",
+          description: "Add a product to the current unsaved bill draft. Only use a product returned by search_inventory. Ask for clarification if multiple matches are possible.",
+          parameters: { type: "object", properties: { product_query: { type: "string", description: "Exact product or brand name from inventory." }, quantity: { type: "number", description: "Requested quantity in the product's stock unit." } }, required: ["product_query", "quantity"] }
+        }, {
+          type: "function",
+          name: "change_draft_quantity",
+          description: "Change the quantity of an existing draft bill item. This does not save a bill.",
+          parameters: { type: "object", properties: { product_query: { type: "string", description: "Product name in the current draft." }, quantity: { type: "number", description: "New total quantity; use zero to remove." } }, required: ["product_query", "quantity"] }
+        }, {
+          type: "function",
+          name: "remove_draft_item",
+          description: "Remove an item from the current unsaved bill draft. Never save the bill.",
+          parameters: { type: "object", properties: { product_query: { type: "string", description: "Product name in the current draft." } }, required: ["product_query"] }
+        }, {
+          type: "function",
+          name: "get_draft_total",
+          description: "Get the current server-priced product lines and estimated tax-inclusive draft total.",
+          parameters: { type: "object", properties: {} }
+        }],
         generation_config: { thinking_level: "low", speech_config: [{ voice: "Fola", language }] },
         api_version: "v1beta"
       }),
