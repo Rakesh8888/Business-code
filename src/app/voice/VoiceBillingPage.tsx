@@ -139,7 +139,7 @@ export default function VoiceBillingPage() {
       return { lines, discount: Number(discountAmount || 0), total: money(Math.max(0,gross-Number(discountAmount||0))), currency: "INR", note: "Preview only. ERP server recalculates authoritative prices and tax when saving." };
     }
     return { success: false, error: "Tool is not enabled." };
-  }, [loadProducts, matchProduct, updateDraft, discountAmount, disconnect]);
+  }, [loadProducts, matchProduct, updateDraft, discountAmount]);
 
   const disconnect = useCallback(async (outcome: "completed" | "failed" = "completed") => {
     if (sessionTimeoutRef.current) { clearTimeout(sessionTimeoutRef.current); sessionTimeoutRef.current = null; }
