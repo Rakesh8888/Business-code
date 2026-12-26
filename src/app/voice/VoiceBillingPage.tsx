@@ -133,7 +133,8 @@ export default function VoiceBillingPage() {
     }
     if (name === "get_draft_total") {
       const lines = draftRef.current.map(line => ({ product: line.product.name, quantity: line.quantity, unit: line.product.unit, unit_price: Number(line.product.selling_price), tax_rate_percent: Number(line.product.tax_rate), line_total: money(line.quantity * Number(line.product.selling_price) * (1 + Number(line.product.tax_rate) / 100)) }));
-      return { lines, total: money(lines.reduce((sum, line) => sum + line.line_total, 0)), currency: "INR", note: "Preview only. ERP server recalculates authoritative prices and tax when saving." };
+      const gross = money(lines.reduce((sum, line) => sum + line.line_total, 0));
+      return { lines, discount: Number(discountAmount || 0), total: money(Math.max(0,gross-Number(discountAmount||0))), currency: "INR", note: "Preview only. ERP server recalculates authoritative prices and tax when saving." };
     }
     return { success: false, error: "Tool is not enabled." };
   }, [loadProducts, matchProduct, updateDraft]);
@@ -215,7 +216,7 @@ export default function VoiceBillingPage() {
   const grossTotal = money(draft.reduce((sum, line) => sum + line.quantity * Number(line.product.selling_price) * (1 + Number(line.product.tax_rate) / 100), 0));
   const total = money(Math.max(0, grossTotal - Number(discountAmount || 0)));
 
-  const saveBill = async (voiceConfirmed = false): Promise<{ success: boolean; invoice?: string; error?: string }> => {
+  const saveBill = async (): Promise<{ success: boolean; invoice?: string; error?: string }> => {
     if (!draft.length || busy || finalizingRef.current) return { success: false, error: "There are no bill items to save or a save is already in progress." };
     finalizingRef.current = true;
     setBusy(true); setNotice(""); setSavedInvoice("");
@@ -240,7 +241,7 @@ export default function VoiceBillingPage() {
   finalizeBillRef.current = async (confirmed: boolean) => {
     if (!confirmed) return { success:false, error:"Payment receipt was not confirmed." };
     if (paymentStatus === "due") return { success:false, error:"No received amount is recorded. Set the payment amount or payment method first." };
-    return saveBill(false);
+    return saveBill();
   };
 
   return <main className={`voice-stage ${accessibilityMode === "voice-first" ? "voice-accessible" : "voice-visual"}`} aria-label="Siva Live Voice Billing">
