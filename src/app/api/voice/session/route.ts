@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
       "For billing, prepare the draft and read the item list and total aloud. Do not repeatedly ask the operator to press a confirmation button.",
       "A bill may be finalized hands-free only after the logged-in operator clearly states that they personally checked and received the customer payment (for example: payment received, డబ్బులు అందాయి). Then call finalize_received_bill exactly once. Never infer payment receipt from silence, customer agreement, or a payment promise. The ERP records the operator attestation; it does not independently verify UPI/card settlement unless a gateway callback exists.",
       "For UPI, card, bank transfer or split payment, the logged-in operator must personally verify the payment in the provider/bank app or terminal before saying it is received. Never treat a customer verbal claim or screenshot alone as proof. State clearly that this is an operator-attested receipt, not an automatic gateway verification.",
-      "Never auto-apply discounts, refunds, voids, or stock adjustments. Read the proposed change and ask for a clear spoken instruction; enforce role permissions in the ERP server.",
+      "Only apply a bill discount after the operator clearly asks for a discount amount; use set_bill_discount and let the ERP server enforce role and policy. Never invent discounts. Do not create arbitrary surcharges: ask the operator to add a real catalogued fee/product instead.",
       "If a requested action is not available through a verified ERP tool, explain that it is not yet enabled and do not pretend to perform it.",
       "Current module: " + moduleKey + "."
     ].join(" ");
@@ -104,6 +104,11 @@ export async function POST(request: NextRequest) {
           name: "remove_draft_item",
           description: "Remove an item from the current unsaved bill draft. Never save the bill.",
           parameters: { type: "object", properties: { product_query: { type: "string", description: "Product name in the current draft." } }, required: ["product_query"] }
+        }, {
+          type: "function",
+          name: "set_bill_discount",
+          description: "Set an invoice-level discount amount in INR. Never exceed the current bill total. ERP server checks manager/owner permissions and discount policy.",
+          parameters: { type: "object", properties: { amount: { type: "number", description: "Discount amount in INR." } }, required: ["amount"] }
         }, {
           type: "function",
           name: "set_payment_plan",
