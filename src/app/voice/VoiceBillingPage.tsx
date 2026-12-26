@@ -32,6 +32,7 @@ export default function VoiceBillingPage() {
   const draftRef = useRef<DraftLine[]>([]);
   const productsRef = useRef<Product[]>([]);
   const aliveRef = useRef(true);
+  const sessionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const updateDraft = useCallback((next: DraftLine[]) => {
     draftRef.current = next;
@@ -97,6 +98,7 @@ export default function VoiceBillingPage() {
   }, [loadProducts, matchProduct, updateDraft]);
 
   const disconnect = useCallback(async () => {
+    if (sessionTimeoutRef.current) { clearTimeout(sessionTimeoutRef.current); sessionTimeoutRef.current = null; }
     const active = sessionRef.current;
     sessionRef.current = null;
     try { active?.detach?.(); } catch {}
@@ -127,6 +129,7 @@ export default function VoiceBillingPage() {
       const session = await ai.interactions.connect(payload.interactionId, { transport, api_version: "v1beta" }, { timeout_ms: 30000 });
       sessionRef.current = session;
       setConnected(true); setPhase("Listening — మాట్లాడండి");
+      sessionTimeoutRef.current = setTimeout(() => { void disconnect(); setNotice("Voice demo session time limit reached. Start a new session to continue."); }, Math.max(30, Number(payload.maxSessionSeconds || 300)) * 1000);
       void (async () => {
         try {
           for await (const raw of session.receive()) {
