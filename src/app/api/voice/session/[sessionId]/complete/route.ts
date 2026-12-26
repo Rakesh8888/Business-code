@@ -8,7 +8,9 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{session
   const originError=requireSameOrigin(request);if(originError)return originError;
   const {session,response}=await requireSession();if(response)return response;
   const {sessionId}=await params;
-  const rows=await db()`UPDATE voice_ai_sessions SET status='completed',ended_at=now(),
+  let outcome: "completed" | "failed" = "completed";
+  try { const body = await request.json(); if (body?.outcome === "failed") outcome = "failed"; } catch {}
+  const rows=await db()`UPDATE voice_ai_sessions SET status=${outcome},ended_at=now(),
     reported_audio_seconds=LEAST(3600,GREATEST(0,EXTRACT(EPOCH FROM (now()-started_at))::int))
     WHERE id=${sessionId} AND tenant_id=${session!.tenantId} AND user_id=${session!.userId}
       AND status IN ('issued','connected') RETURNING id,reported_audio_seconds`;
