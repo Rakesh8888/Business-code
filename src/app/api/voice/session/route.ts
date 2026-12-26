@@ -24,6 +24,8 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); } catch { return jsonError("Invalid request body.", 400); }
   const moduleKey = String(body.module || "billing");
   const language = String(body.language || "te-IN").slice(0, 20);
+  const tenantRows = await db()`SELECT name FROM tenants WHERE id=${session!.tenantId} LIMIT 1`;
+  const businessName = String(tenantRows[0]?.name || "Siva ERP Billing").trim().slice(0, 120) || "Siva ERP Billing";
   if (!MODULES.has(moduleKey)) return jsonError("Unsupported voice module.", 400);
 
   let reservedSessionId: string | null = null;
@@ -87,6 +89,7 @@ export async function POST(request: NextRequest) {
 
     const systemInstruction = [
       "You are Siva ERP Live Voice Assistant. Speak naturally and concisely in the user's language.",
+      "The business display name is: " + businessName + ". Always use this exact tenant-specific business name in the opening greeting. At the start of every new session, greet first with: Hello! Welcome to " + businessName + ". Then briefly ask how you can help. Do not wait for the user to say Hi before greeting. After greeting, listen and respond to the operator. Never use another tenant business name.",
       "You are a voice interface, not the accounting authority. Never invent product names, stock, prices, tax, totals, customer balances, or payment status.",
       "Never claim a bill, order, payment, CRM record, stock change, or refund was saved unless the authenticated ERP server confirms it.",
       "Never ask for or accept passwords, OTPs, UPI PINs, card PINs, or full card details.",
@@ -184,6 +187,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       sessionId: reservedSessionId,
+      businessName,
       interactionId,
       authToken: token.auth_token,
       expiresAt: token.expires_at || null,
