@@ -44,6 +44,14 @@ export async function POST(request: NextRequest) {
     if (!access || access.enabled !== true || !["demo", "paid"].includes(String(access.access_mode))) {
       return jsonError("Voice AI is not enabled for this business. Ask the Owner/Admin to enable a Demo or Paid plan.", 403);
     }
+    if (String(access.access_mode) === "paid") {
+      const subscriptions = await db()`SELECT status, expires_at, feature_entitlements FROM tenant_subscriptions WHERE tenant_id=${session!.tenantId} LIMIT 1`;
+      const subscription = subscriptions[0];
+      const entitlements = subscription?.feature_entitlements && typeof subscription.feature_entitlements === "object" ? subscription.feature_entitlements as Record<string, unknown> : {};
+      if (!subscription || subscription.status !== "active" || (subscription.expires_at && new Date(String(subscription.expires_at)).getTime() <= Date.now()) || entitlements.voice_ai !== true) {
+        return jsonError("Voice AI requires an active paid subscription with the Voice AI entitlement.", 403);
+      }
+    }
     if (access.expires_at && new Date(String(access.expires_at)).getTime() <= Date.now()) {
       return jsonError("Voice AI access has expired.", 403);
     }
