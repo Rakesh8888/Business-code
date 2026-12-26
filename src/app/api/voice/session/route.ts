@@ -1,0 +1,122 @@
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { requireSession, requireSameOrigin } from "@/lib/http";
+import { getServerEnv } from "@/lib/server-env";
+import { writeAudit } from "@/lib/audit";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+const MODULES = new Set(["billing", "restaurant", "retail", "crm", "erp"]);
+
+function jsonError(error: string, status: number) {
+  return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+export async function POST(request: NextRequest) {
+  const originError = requireSameOrigin(request);
+  if (originError) return originError;
+  const { session, response } = await requireSession();
+  if (response) return response;
+
+  const apiKey = getServerEnv("GEMINI_API_KEY") || getServerEnv("GOOGLE_API_KEY");
+  if (!apiKey) return jsonError("Live Voice AI is not configured on the server. Add GEMINI_API_KEY as a secret.", 503);
+
+  let body: { module?: unknown; language?: unknown };
+  try { body = await request.json(); } catch { return jsonError("Invalid request body.", 400); }
+  const moduleKey = String(body.module || "billing");
+  const language = String(body.language || "te-IN").slice(0, 20);
+  if (!MODULES.has(moduleKey)) return jsonError("Unsupported voice module.", 400);
+
+  try {
+    const accessRows = await db()`SELECT enabled, access_mode, monthly_session_limit, max_session_seconds, allowed_modules, expires_at
+      FROM tenant_voice_ai_access WHERE tenant_id=${session!.tenantId} LIMIT 1`;
+    const access = accessRows[0];
+    if (!access || access.enabled !== true || !["demo", "paid"].includes(String(access.access_mode))) {
+      return jsonError("Voice AI is not enabled for this business. Ask the Owner/Admin to enable a Demo or Paid plan.", 403);
+    }
+    if (access.expires_at && new Date(String(access.expires_at)).getTime() <= Date.now()) {
+      return jsonError("Voice AI access has expired.", 403);
+    }
+    const allowedModules = Array.isArray(access.allowed_modules) ? access.allowed_modules.map(String) : [];
+    if (!allowedModules.includes(moduleKey)) return jsonError("Voice AI is not enabled for this module.", 403);
+
+    const usageRows = await db()`SELECT count(*)::int AS used FROM voice_ai_sessions
+      WHERE tenant_id=${session!.tenantId} AND created_at >= date_trunc('month', now())`;
+    const used = Number(usageRows[0]?.used || 0);
+    const limit = Number(access.monthly_session_limit || 0);
+    if (limit <= 0 || used >= limit) return jsonError("This month's Voice AI session allowance has been used.", 429);
+
+    const systemInstruction = [
+      "You are Siva ERP Live Voice Assistant. Speak naturally and concisely in the user's language.",
+      "You are a voice interface, not the accounting authority. Never invent product names, stock, prices, tax, totals, customer balances, or payment status.",
+      "Never claim a bill, order, payment, CRM record, stock change, or refund was saved unless the authenticated ERP server confirms it.",
+      "Never ask for or accept passwords, OTPs, UPI PINs, card PINs, or full card details.",
+      "For billing, collect requested items and quantities, read back the draft, and require explicit confirmation before saving.",
+      "For discounts, refunds, voids, payments, stock changes, or CRM writes, require permission checks and explicit confirmation in the ERP interface.",
+      "If a requested action is not available through a verified ERP tool, explain that it is not yet enabled and do not pretend to perform it.",
+      "Current module: " + moduleKey + "."
+    ].join(" ");
+
+    const interactionResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        model: "gemini-live-1",
+        store: false,
+        system_instruction: systemInstruction,
+        generation_config: { thinking_level: "low", speech_config: [{ voice: "Fola", language }] },
+        api_version: "v1beta"
+      }),
+      cache: "no-store"
+    });
+    if (!interactionResponse.ok) {
+      const detail = await interactionResponse.text();
+      console.error("Gemini Live interaction creation failed", interactionResponse.status, detail.slice(0, 500));
+      return jsonError("Gemini Live could not start a session. Check the server API key, paid-tier access and model availability.", 502);
+    }
+    const interaction = await interactionResponse.json() as { id?: string };
+    if (!interaction.id) return jsonError("Gemini Live did not return a session ID.", 502);
+
+    const tokenResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/interactions/${encodeURIComponent(interaction.id)}/auth_tokens`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({}),
+      cache: "no-store"
+    });
+    if (!tokenResponse.ok) {
+      const detail = await tokenResponse.text();
+      console.error("Gemini Live ephemeral token creation failed", tokenResponse.status, detail.slice(0, 500));
+      return jsonError("Gemini Live could not issue a secure session token.", 502);
+    }
+    const token = await tokenResponse.json() as { auth_token?: string; expires_at?: string };
+    if (!token.auth_token) return jsonError("Gemini Live returned an invalid session token.", 502);
+
+    const inserted = await db().begin(async tx => {
+      const rows = await tx`INSERT INTO voice_ai_sessions
+        (tenant_id, user_id, provider_interaction_id, access_mode, module_key, status)
+        VALUES (${session!.tenantId}, ${session!.userId}, ${interaction.id}, ${String(access.access_mode)}, ${moduleKey}, 'issued')
+        RETURNING id`;
+      await writeAudit(tx, {
+        tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role,
+        action: "voice_ai.session_issued", entityType: "voice_ai_session", entityId: String(rows[0].id),
+        summary: "Issued a short-lived Gemini Live voice session",
+        afterData: { module: moduleKey, accessMode: access.access_mode }
+      });
+      return rows[0];
+    });
+
+    return NextResponse.json({
+      sessionId: String(inserted.id),
+      interactionId: interaction.id,
+      authToken: token.auth_token,
+      expiresAt: token.expires_at || null,
+      model: "gemini-live-1",
+      maxSessionSeconds: Number(access.max_session_seconds || 300)
+    }, { headers: { "Cache-Control": "no-store", "Pragma": "no-cache", "Vary": "Cookie" } });
+  } catch (error) {
+    console.error("Voice AI session provisioning error", error);
+    return jsonError("Could not create a Voice AI session. Apply migration 028 and check server configuration.", 500);
+  }
+}
