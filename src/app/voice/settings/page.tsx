@@ -18,8 +18,10 @@ export default function VoiceSettingsPage() {
   const [busy, setBusy] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [usage, setUsage] = useState<{sessions:number;recorded_seconds:number;failed_sessions:number;completed_sessions:number}|null>(null);
   useEffect(() => {
     let active = true;
+    fetch("/api/voice/usage", { credentials:"same-origin", cache:"no-store" }).then(async r => { const d=await r.json(); if(active && r.ok) setUsage(d.usage); }).catch(()=>{});
     fetch("/api/voice/access", { credentials:"same-origin", cache:"no-store" }).then(async r => {
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || "Could not load Voice AI settings.");
@@ -43,6 +45,8 @@ export default function VoiceSettingsPage() {
     <a href="/voice">← Back to Live Voice</a>
     <section className="card stack" style={{marginTop:16}}>
       <div><h1>Live Voice AI Settings</h1><p className="muted">Owner/Admin only. Module access is enforced by the server, not just hidden in the interface.</p></div>
+      {usage && <div className="overview-strip"><div><span>Sessions this month</span><strong>{usage.sessions}</strong></div><div><span>Completed</span><strong>{usage.completed_sessions}</strong></div><div><span>Recorded time</span><strong>{Math.round(usage.recorded_seconds/60)} min</strong></div></div>}
+      <p className="muted small">Billing is the only module with working Voice ERP tools in this release. Hotel, Restaurant, Retail, CRM and general ERP modules must remain disabled until their specific actions pass end-to-end tests.</p>
       <label className="consent-option"><input type="checkbox" checked={access.enabled} onChange={e=>update("enabled",e.target.checked)}/> Enable Live Voice AI for this business</label>
       <label>Access type<select className="field" value={access.access_mode} onChange={e=>update("access_mode",e.target.value)} disabled={!access.enabled}><option value="demo">Demo (isolated test tenants only)</option><option value="paid">Paid subscription</option></select></label>
       <p className="muted small">{paidEntitled ? "Active paid Voice AI entitlement detected." : "No active paid Voice AI entitlement detected. Paid mode cannot be enabled until Platform Admin assigns it."}</p>
