@@ -197,6 +197,6 @@ export async function POST(request:NextRequest){
    const employee=traceEnabled?await tx`SELECT employee_code FROM users WHERE id=${session!.userId} AND tenant_id=${session!.tenantId} LIMIT 1`:[];
    return {sale:{id:sale.id,invoice_no:sale.invoice_no,grand_total:sale.grand_total,created_at:sale.created_at},items:prepared,subtotal,taxTotal,discount,grandTotal:grand,paidAmount,balanceDue:money(grand-paidAmount),...(loyaltyResult?{loyalty:loyaltyResult}:{}),...(traceEnabled?{trace:{trackingId:sale.bill_tracking_id,branchId:sale.branch_id,branchCode:traceBranch[0]?.branch_code,branchName:traceBranch[0]?.name,employeeId:employee[0]?.employee_code,terminalCode:sale.pos_terminal_code,verificationToken:sale.bill_verification_token}}:{})};
   });
-  return NextResponse.json(result,{status:result.duplicate?200:201});
+  return NextResponse.json(result,{status:("duplicate" in result && result.duplicate)?200:201});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Could not complete sale."},{status:400});}
 }
