@@ -1,0 +1,211 @@
+ "use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { GoogleGenAI, InteractionWebRTCTransport } from "@google/genai";
+
+type Product = { id: string; name: string; sku: string; unit: string; selling_price: number | string; tax_rate: number | string; stock: number | string };
+type DraftLine = { product: Product; quantity: number };
+type VoicePayload = { sessionId: string; interactionId: string; authToken: string; maxSessionSeconds: number };
+
+const money = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const unitLabel = (unit: string) => ({ kg: "కిలోలు", g: "గ్రాములు", L: "లీటర్లు", ml: "మిల్లీలీటర్లు", pcs: "పీసులు", packet: "ప్యాకెట్లు", sachet: "సాచెట్లు", bottle: "బాటిళ్లు", box: "బాక్సులు" }[unit] || unit);
+
+export default function VoiceBillingPage() {
+  const [phase, setPhase] = useState("Disconnected");
+  const [connected, setConnected] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [captions, setCaptions] = useState<string[]>([]);
+  const [draft, setDraft] = useState<DraftLine[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [paymentStatus, setPaymentStatus] = useState("due");
+  const [paymentMethod, setPaymentMethod] = useState("upi");
+  const [cashAmount, setCashAmount] = useState("0");
+  const [upiAmount, setUpiAmount] = useState("0");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [savedInvoice, setSavedInvoice] = useState("");
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const sessionRef = useRef<any>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const draftRef = useRef<DraftLine[]>([]);
+  const productsRef = useRef<Product[]>([]);
+  const aliveRef = useRef(true);
+
+  const updateDraft = useCallback((next: DraftLine[]) => {
+    draftRef.current = next;
+    setDraft(next);
+  }, []);
+
+  const loadProducts = useCallback(async () => {
+    const response = await fetch("/api/products", { cache: "no-store", credentials: "same-origin" });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || "Inventory could not be loaded.");
+    const rows = (payload.products || []) as Product[];
+    productsRef.current = rows;
+    setProducts(rows);
+    return rows;
+  }, []);
+
+  const matchProduct = useCallback((query: string, source: Product[]) => {
+    const q = normalize(query);
+    if (!q) return [];
+    return source.filter(p => normalize(p.name).includes(q) || normalize(p.sku).includes(q) || normalize(String((p as any).brand || "")).includes(q));
+  }, []);
+
+  const executeTool = useCallback(async (name: string, args: Record<string, unknown>) => {
+    if (name === "search_inventory") {
+      const rows = await loadProducts();
+      const query = String(args.query || "");
+      const matches = matchProduct(query, rows).slice(0, 12);
+      return { matches: matches.map(p => ({ id: p.id, name: p.name, sku: p.sku, unit: p.unit, available_stock: Number(p.stock), selling_price: Number(p.selling_price), tax_rate_percent: Number(p.tax_rate) })), count: matches.length, note: "These are live branch inventory records. Never invent missing stock or price." };
+    }
+    if (name === "add_item_to_draft" || name === "change_draft_quantity" || name === "remove_draft_item") {
+      const rows = productsRef.current.length ? productsRef.current : await loadProducts();
+      const query = String(args.product_query || "");
+      const candidates = matchProduct(query, rows);
+      if (candidates.length !== 1) return { success: false, clarification_required: true, matches: candidates.slice(0, 8).map(p => ({ name: p.name, sku: p.sku, stock: Number(p.stock), unit: p.unit })), message: candidates.length ? "Several products match. Ask the user to choose the exact brand or product." : "No matching active product found. Search inventory again." };
+      const product = candidates[0];
+      const current = draftRef.current;
+      if (name === "remove_draft_item") {
+        const next = current.filter(line => line.product.id !== product.id);
+        updateDraft(next);
+        return { success: true, removed: product.name, draft_item_count: next.length };
+      }
+      const quantity = Number(args.quantity);
+      if (!Number.isFinite(quantity) || quantity < 0 || quantity > 100000) return { success: false, message: "Quantity is invalid." };
+      if (name === "change_draft_quantity" && quantity === 0) {
+        updateDraft(current.filter(line => line.product.id !== product.id));
+        return { success: true, removed: product.name };
+      }
+      if (quantity <= 0) return { success: false, message: "Quantity must be greater than zero." };
+      const existing = current.find(line => line.product.id === product.id);
+      const nextQuantity = name === "add_item_to_draft" ? (existing?.quantity || 0) + quantity : quantity;
+      if (nextQuantity > Number(product.stock)) return { success: false, message: "Insufficient branch stock.", product: product.name, available_stock: Number(product.stock), requested_quantity: nextQuantity };
+      const next = existing
+        ? current.map(line => line.product.id === product.id ? { ...line, quantity: nextQuantity } : line)
+        : [...current, { product, quantity: nextQuantity }];
+      updateDraft(next);
+      return { success: true, product: product.name, quantity: nextQuantity, unit: product.unit, unit_price: Number(product.selling_price), tax_rate_percent: Number(product.tax_rate), line_total_including_tax: money(nextQuantity * Number(product.selling_price) * (1 + Number(product.tax_rate) / 100)), draft_item_count: next.length };
+    }
+    if (name === "get_draft_total") {
+      const lines = draftRef.current.map(line => ({ product: line.product.name, quantity: line.quantity, unit: line.product.unit, unit_price: Number(line.product.selling_price), tax_rate_percent: Number(line.product.tax_rate), line_total: money(line.quantity * Number(line.product.selling_price) * (1 + Number(line.product.tax_rate) / 100)) }));
+      return { lines, total: money(lines.reduce((sum, line) => sum + line.line_total, 0)), currency: "INR", note: "Preview only. ERP server recalculates authoritative prices and tax when saving." };
+    }
+    return { success: false, error: "Tool is not enabled." };
+  }, [loadProducts, matchProduct, updateDraft]);
+
+  const disconnect = useCallback(async () => {
+    const active = sessionRef.current;
+    sessionRef.current = null;
+    try { active?.detach?.(); } catch {}
+    try { await active?.complete?.(); } catch {}
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+    if (aliveRef.current) { setConnected(false); setMuted(false); setPhase("Disconnected"); }
+  }, []);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => { aliveRef.current = false; void disconnect(); };
+  }, [disconnect]);
+
+  const connect = async () => {
+    if (connected || busy) return;
+    setBusy(true); setNotice(""); setPhase("Checking access…"); setCaptions([]);
+    try {
+      const provision = await fetch("/api/voice/session", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ module: "billing", language: "te-IN" }) });
+      const payload = await provision.json() as Partial<VoicePayload> & { error?: string };
+      if (!provision.ok || !payload.authToken || !payload.interactionId) throw new Error(payload.error || "Could not start Voice AI.");
+      setPhase("Requesting microphone…");
+      const media = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+      streamRef.current = media;
+      if (!audioRef.current) throw new Error("Audio output is unavailable.");
+      const ai = new GoogleGenAI({ apiKey: payload.authToken, apiVersion: "v1beta" });
+      const transport = new InteractionWebRTCTransport({ mediaStream: media, audioElement: audioRef.current });
+      const session = await ai.interactions.connect(payload.interactionId, { transport, api_version: "v1beta" }, { timeout_ms: 30000 });
+      sessionRef.current = session;
+      setConnected(true); setPhase("Listening — మాట్లాడండి");
+      void (async () => {
+        try {
+          for await (const raw of session.receive()) {
+            if (!aliveRef.current || sessionRef.current !== session) break;
+            const event = raw as any;
+            if (event.event_type === "output.transcript.delta" && typeof event.delta === "string") setCaptions(old => [...old.slice(-5), "AI: " + event.delta]);
+            if (event.event_type === "input.transcription" && typeof event.text === "string") setCaptions(old => [...old.slice(-5), "మీరు: " + event.text]);
+            if (event.event_type === "function_call") {
+              const callId = String(event.call_id || "");
+              const name = String(event.name || "");
+              try {
+                const result = await executeTool(name, (event.arguments || event.args || {}) as Record<string, unknown>);
+                await session.send({ event_type: "function_result", call_id: callId, name, is_error: false, result });
+              } catch (error) {
+                await session.send({ event_type: "function_result", call_id: callId, name, is_error: true, result: { error: error instanceof Error ? error.message : "Tool failed." } });
+              }
+            }
+            if (event.event_type === "interaction.requires_reconnection") setPhase("Connection needs refresh — please reconnect");
+            if (event.event_type === "error") setNotice("Live AI returned an error. Please disconnect and try again.");
+            if (event.event_type === "interaction.completed" || event.event_type === "interaction.cancelled") { setConnected(false); setPhase("Session ended"); }
+          }
+        } catch (error) {
+          if (aliveRef.current) { setNotice(error instanceof Error ? error.message : "Voice connection ended."); setConnected(false); setPhase("Disconnected"); }
+        }
+      })();
+    } catch (error) {
+      streamRef.current?.getTracks().forEach(track => track.stop()); streamRef.current = null;
+      setPhase("Disconnected"); setNotice(error instanceof Error ? error.message : "Could not connect to Live Voice.");
+    } finally { setBusy(false); }
+  };
+
+  const toggleMute = () => {
+    const next = !muted;
+    sessionRef.current?.transport?.setAudioEnabled?.(!next);
+    setMuted(next);
+  };
+
+  const total = money(draft.reduce((sum, line) => sum + line.quantity * Number(line.product.selling_price) * (1 + Number(line.product.tax_rate) / 100), 0));
+
+  const saveBill = async () => {
+    if (!draft.length || busy) return;
+    setBusy(true); setNotice(""); setSavedInvoice("");
+    try {
+      const paymentBreakdown = paymentMethod === "split" ? [{ method: "cash", amount: Number(cashAmount) }, { method: "upi", amount: Number(upiAmount) }].filter(x => x.amount > 0) : [];
+      const amountPaid = paymentStatus === "paid" ? total : paymentStatus === "partial" ? paymentBreakdown.length ? paymentBreakdown.reduce((sum, x) => sum + x.amount, 0) : 0 : 0;
+      const response = await fetch("/api/sales", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items: draft.map(line => ({ productId: line.product.id, quantity: line.quantity })), paymentStatus, paymentMethod, amountPaid, paymentBreakdown }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Bill could not be saved.");
+      setSavedInvoice(String(result.sale?.invoice_no || result.invoiceNo || "Bill saved"));
+      updateDraft([]);
+      setPhase("Bill saved successfully");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Bill save failed."); }
+    finally { setBusy(false); }
+  };
+
+  return <main className="voice-stage">
+    <audio ref={audioRef} autoPlay playsInline />
+    <header className="voice-topbar"><a href="/" className="voice-back">← ERP Home</a><div><strong>SIVA LIVE VOICE</strong><small>AI Billing Assistant · Demo</small></div><span className={connected ? "voice-status live" : "voice-status"}>{phase}</span></header>
+    <section className="voice-main">
+      <div className={connected ? "voice-orb listening" : "voice-orb"} aria-label={connected ? "Voice assistant connected" : "Voice assistant disconnected"}><div className="voice-orb-core">S</div></div>
+      <h1>మాట్లాడండి. బిల్ సిద్ధం చేస్తాను.</h1>
+      <p className="voice-subtitle">బ్రాండ్లు అడగండి · స్టాక్ తెలుసుకోండి · వస్తువులు యాడ్ చేయండి · బిల్ మొత్తం వినండి</p>
+      <div className="voice-controls">
+        {!connected ? <button className="voice-primary" onClick={connect} disabled={busy}>{busy ? "Connecting…" : "🎙 Live Voice Start"}</button> : <><button className="voice-secondary" onClick={toggleMute}>{muted ? "Unmute Mic" : "Mute Mic"}</button><button className="voice-danger" onClick={disconnect}>End Session</button></>}
+      </div>
+      <p className="voice-hint">ఉదాహరణ: “మన దగ్గర ఏ బ్రాండ్ బియ్యం ఉన్నాయి?” · “బ్రాండ్ A ఐదు కిలోలు బిల్‌లో వేయి.”</p>
+      {notice && <div className="voice-alert" role="alert">{notice}</div>}
+      {savedInvoice && <div className="voice-success" role="status">{savedInvoice}</div>}
+      <div className="voice-captions" aria-live="polite"><b>Live Conversation</b>{captions.length ? captions.map((line, i) => <p key={i}>{line}</p>) : <p className="muted">మీరు మాట్లాడినప్పుడు conversation captions ఇక్కడ కనిపిస్తాయి.</p>}</div>
+    </section>
+    <aside className="voice-bill">
+      <div className="voice-bill-heading"><div><small>CURRENT DRAFT</small><h2>Bill Preview</h2></div><span>{draft.length} items</span></div>
+      {draft.length === 0 ? <p className="muted">Voice ద్వారా items యాడ్ చేయండి.</p> : <div className="voice-lines">{draft.map(line => <div className="voice-line" key={line.product.id}><div><b>{line.product.name}</b><small>{line.quantity} {unitLabel(line.product.unit)} × ₹{money(Number(line.product.selling_price))}</small></div><strong>₹{money(line.quantity * Number(line.product.selling_price) * (1 + Number(line.product.tax_rate) / 100))}</strong></div>)}</div>}
+      <div className="voice-total"><span>Estimated Total (incl. tax)</span><strong>₹{total.toFixed(2)}</strong></div>
+      <label>Payment Status<select value={paymentStatus} onChange={e => setPaymentStatus(e.target.value)}><option value="due">Due / Pay later</option><option value="paid">Fully paid</option><option value="partial">Partial payment</option></select></label>
+      <label>Payment Method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}><option value="upi">UPI</option><option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank transfer</option><option value="other">Other</option><option value="split">Split Cash + UPI</option></select></label>
+      {paymentMethod === "split" && <div className="voice-split"><label>Cash ₹<input type="number" min="0" step="0.01" value={cashAmount} onChange={e => setCashAmount(e.target.value)} /></label><label>UPI ₹<input type="number" min="0" step="0.01" value={upiAmount} onChange={e => setUpiAmount(e.target.value)} /></label><small>Received: ₹{money(Number(cashAmount || 0) + Number(upiAmount || 0))}</small></div>}
+      <button className="voice-save" onClick={saveBill} disabled={!draft.length || busy}>{busy ? "Processing…" : "Confirm & Save Bill"}</button>
+      <p className="voice-footnote">AI changes only this temporary draft. ERP server verifies price, tax and stock again. Saving requires your button confirmation.</p>
+      <p className="voice-footnote">Products loaded: {products.length || "Not loaded yet"} · Voice requires internet.</p>
+    </aside>
+  </main>;
+}
