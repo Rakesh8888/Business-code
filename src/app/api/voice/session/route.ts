@@ -57,6 +57,7 @@ export async function POST(request: NextRequest) {
     }
     const allowedModules = Array.isArray(access.allowed_modules) ? access.allowed_modules.map(String) : [];
     if (!allowedModules.includes(moduleKey)) return jsonError("Voice AI is not enabled for this module.", 403);
+    if (moduleKey !== "billing") return jsonError("This module is not yet released for Live Voice actions. Billing is the only active Voice AI module in this test release.", 501);
 
     const usageRows = await db()`SELECT count(*)::int AS used FROM voice_ai_sessions
       WHERE tenant_id=${session!.tenantId} AND created_at >= date_trunc('month', now())`;
