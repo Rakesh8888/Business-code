@@ -7,7 +7,7 @@ One shared Live Voice Engine serves Billing, Hotel/Restaurant, Retail, CRM and E
 - Additive migration 028 creates explicit per-tenant access controls and a metadata-only session ledger. Audio is never stored.
 - `POST /api/voice/session` authenticates the current user, enforces same-origin, tenant access, expiry, monthly session count and module allow-list, creates a Gemini Live interaction with `store: false`, and returns only an interaction-scoped short-lived auth token.
 - The long-lived Gemini API key is read only from Cloudflare Worker server secrets (`GEMINI_API_KEY`, fallback `GOOGLE_API_KEY`) and is never returned to the browser.
-- No tenant receives Voice AI access by default. An Owner/Admin-controlled access grant is required.
+- No production tenant receives Voice AI access by default. An Owner/Admin-controlled access grant is required. Only tenants explicitly listed in the isolated Test Worker's `TEST_AUTH_TENANT_IDS` receive a 10-session monthly demo cap with a 3-minute session limit and Billing-only access when no explicit grant exists.
 - The session route uses Gemini Live Interactions API v1beta and model `gemini-live-1`. This requires a supported paid-tier Gemini API key/model entitlement. API availability and pricing must be verified in the target Google project.
 
 ## Important status
