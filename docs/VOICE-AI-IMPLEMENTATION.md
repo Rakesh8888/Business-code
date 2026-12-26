@@ -1,7 +1,7 @@
 # Siva ERP Live Voice AI — implementation contract
 
 ## Product direction
-One shared Live Voice Engine serves Billing, Restaurant, Retail, CRM and ERP. The current first milestone provisions an authenticated Gemini Live Interactions session. It is not yet the complete voice-to-ERP action workflow.
+One shared Live Voice Engine serves Billing, Hotel/Restaurant, Retail, CRM and ERP. The current first milestone provisions an authenticated Gemini Live Interactions session. It is not yet the complete voice-to-ERP action workflow.
 
 ## Current implementation in this branch
 - Additive migration 028 creates explicit per-tenant access controls and a metadata-only session ledger. Audio is never stored.
