@@ -254,7 +254,7 @@ export default function VoiceBillingPage() {
       <h1>మాట్లాడండి. బిల్ సిద్ధం చేస్తాను.</h1>
       <p className="voice-subtitle">బ్రాండ్లు అడగండి · స్టాక్ తెలుసుకోండి · వస్తువులు యాడ్ చేయండి · బిల్ మొత్తం వినండి</p>
       <div className="voice-mode-switch" role="group" aria-label="Accessibility mode"><button type="button" aria-pressed={accessibilityMode === "voice-first"} onClick={() => setAccessibilityMode("voice-first")}>Voice-First</button><button type="button" aria-pressed={accessibilityMode === "voice-visual"} onClick={() => setAccessibilityMode("voice-visual")}>Voice + Visual</button></div><div className="voice-controls" id="voice-controls" aria-label="Voice controls">
-        {!connected ? <button className="voice-primary" onClick={connect} disabled={busy}>{busy ? "Connecting…" : "🎙 Live Voice Start"}</button> : <><button className="voice-secondary" onClick={toggleMute}>{muted ? "Unmute Mic" : "Mute Mic"}</button><button className="voice-danger" onClick={disconnect}>End Session</button></>}
+        {!connected ? <button className="voice-primary" onClick={connect} disabled={busy}>{busy ? "Connecting…" : "🎙 Live Voice Start"}</button> : <><button className="voice-secondary" onClick={toggleMute}>{muted ? "Unmute Mic" : "Mute Mic"}</button><button className="voice-danger" onClick={() => void disconnect()}>End Session</button></>}
       </div>
       <p className="voice-hint">ఉదాహరణ: “మన దగ్గర ఏ బ్రాండ్ బియ్యం ఉన్నాయి?” · “బ్రాండ్ A ఐదు కిలోలు బిల్‌లో వేయి.”</p>
       {notice && <div className="voice-alert" role="alert">{notice}</div>}
