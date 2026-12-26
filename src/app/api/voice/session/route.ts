@@ -59,11 +59,30 @@ export async function POST(request: NextRequest) {
     if (!allowedModules.includes(moduleKey)) return jsonError("Voice AI is not enabled for this module.", 403);
     if (moduleKey !== "billing") return jsonError("This module is not yet released for Live Voice actions. Billing is the only active Voice AI module in this test release.", 501);
 
-    const usageRows = await db()`SELECT count(*)::int AS used FROM voice_ai_sessions
-      WHERE tenant_id=${session!.tenantId} AND created_at >= date_trunc('month', now())`;
-    const used = Number(usageRows[0]?.used || 0);
     const limit = Number(access.monthly_session_limit || 0);
-    if (limit <= 0 || used >= limit) return jsonError("This month's Voice AI session allowance has been used.", 429);
+    if (limit <= 0) return jsonError("This month's Voice AI session allowance has been used.", 429);
+    // Reserve a session under a tenant-scoped transaction lock so concurrent starts
+    // cannot exceed the monthly quota or create unmetered Gemini interactions.
+    const reservation = await db().begin(async tx => {
+      await tx`SELECT pg_advisory_xact_lock(hashtext(${session!.tenantId}), hashtext('voice-ai-monthly-session-quota'))`;
+      const usageRows = await tx`SELECT count(*)::int AS used FROM voice_ai_sessions
+        WHERE tenant_id=${session!.tenantId} AND created_at >= date_trunc('month', now())`;
+      if (Number(usageRows[0]?.used || 0) >= limit) return { limited: true, id: null as string | null };
+      const rows = await tx`INSERT INTO voice_ai_sessions
+        (tenant_id, user_id, access_mode, module_key, status)
+        VALUES (${session!.tenantId}, ${session!.userId}, ${String(access.access_mode)}, ${moduleKey}, 'issued')
+        RETURNING id`;
+      const id = String(rows[0].id);
+      await writeAudit(tx, {
+        tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role,
+        action: "voice_ai.session_issued", entityType: "voice_ai_session", entityId: id,
+        summary: "Reserved a metered Gemini Live voice session",
+        afterData: { module: moduleKey, accessMode: access.access_mode }
+      });
+      return { limited: false, id };
+    });
+    if (reservation.limited || !reservation.id) return jsonError("This month's Voice AI session allowance has been used.", 429);
+    const reservedSessionId = reservation.id;
 
     const systemInstruction = [
       "You are Siva ERP Live Voice Assistant. Speak naturally and concisely in the user's language.",
@@ -134,10 +153,14 @@ export async function POST(request: NextRequest) {
     if (!interactionResponse.ok) {
       const detail = await interactionResponse.text();
       console.error("Gemini Live interaction creation failed", interactionResponse.status, detail.slice(0, 500));
+      await db()`UPDATE voice_ai_sessions SET status='failed', ended_at=now() WHERE id=${reservedSessionId} AND tenant_id=${session!.tenantId}`;
       return jsonError("Gemini Live could not start a session. Check the server API key, paid-tier access and model availability.", 502);
     }
     const interaction = await interactionResponse.json() as { id?: string };
-    if (!interaction.id) return jsonError("Gemini Live did not return a session ID.", 502);
+    if (!interaction.id) {
+      await db()`UPDATE voice_ai_sessions SET status='failed', ended_at=now() WHERE id=${reservedSessionId} AND tenant_id=${session!.tenantId}`;
+      return jsonError("Gemini Live did not return a session ID.", 502);
+    }
     const interactionId = String(interaction.id);
 
     const tokenResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/interactions/${encodeURIComponent(interactionId)}/auth_tokens`, {
@@ -149,27 +172,18 @@ export async function POST(request: NextRequest) {
     if (!tokenResponse.ok) {
       const detail = await tokenResponse.text();
       console.error("Gemini Live ephemeral token creation failed", tokenResponse.status, detail.slice(0, 500));
+      await db()`UPDATE voice_ai_sessions SET status='failed', ended_at=now(), provider_interaction_id=${interactionId} WHERE id=${reservedSessionId} AND tenant_id=${session!.tenantId}`;
       return jsonError("Gemini Live could not issue a secure session token.", 502);
     }
     const token = await tokenResponse.json() as { auth_token?: string; expires_at?: string };
-    if (!token.auth_token) return jsonError("Gemini Live returned an invalid session token.", 502);
-
-    const inserted = await db().begin(async tx => {
-      const rows = await tx`INSERT INTO voice_ai_sessions
-        (tenant_id, user_id, provider_interaction_id, access_mode, module_key, status)
-        VALUES (${session!.tenantId}, ${session!.userId}, ${interactionId}, ${String(access.access_mode)}, ${moduleKey}, 'issued')
-        RETURNING id`;
-      await writeAudit(tx, {
-        tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role,
-        action: "voice_ai.session_issued", entityType: "voice_ai_session", entityId: String(rows[0].id),
-        summary: "Issued a short-lived Gemini Live voice session",
-        afterData: { module: moduleKey, accessMode: access.access_mode }
-      });
-      return rows[0];
-    });
+    if (!token.auth_token) {
+      await db()`UPDATE voice_ai_sessions SET status='failed', ended_at=now(), provider_interaction_id=${interactionId} WHERE id=${reservedSessionId} AND tenant_id=${session!.tenantId}`;
+      return jsonError("Gemini Live returned an invalid session token.", 502);
+    }
+    await db()`UPDATE voice_ai_sessions SET provider_interaction_id=${interactionId} WHERE id=${reservedSessionId} AND tenant_id=${session!.tenantId}`;
 
     return NextResponse.json({
-      sessionId: String(inserted.id),
+      sessionId: reservedSessionId,
       interactionId,
       authToken: token.auth_token,
       expiresAt: token.expires_at || null,
