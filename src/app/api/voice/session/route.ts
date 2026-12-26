@@ -29,6 +29,7 @@ export async function POST(request: NextRequest) {
   const language = String(body.language || "te-IN").slice(0, 20);
   if (!MODULES.has(moduleKey)) return jsonError("Unsupported voice module.", 400);
 
+  let reservedSessionId: string | null = null;
   try {
     const accessRows = await db()`SELECT enabled, access_mode, monthly_session_limit, max_session_seconds, allowed_modules, expires_at
       FROM tenant_voice_ai_access WHERE tenant_id=${session!.tenantId} LIMIT 1`;
@@ -82,7 +83,7 @@ export async function POST(request: NextRequest) {
       return { limited: false, id };
     });
     if (reservation.limited || !reservation.id) return jsonError("This month's Voice AI session allowance has been used.", 429);
-    const reservedSessionId = reservation.id;
+    reservedSessionId = reservation.id;
 
     const systemInstruction = [
       "You are Siva ERP Live Voice Assistant. Speak naturally and concisely in the user's language.",
@@ -191,6 +192,7 @@ export async function POST(request: NextRequest) {
       maxSessionSeconds: Number(access.max_session_seconds || 300)
     }, { headers: { "Cache-Control": "no-store", "Pragma": "no-cache", "Vary": "Cookie" } });
   } catch (error) {
+    if (reservedSessionId) await db()`UPDATE voice_ai_sessions SET status='failed', ended_at=now() WHERE id=${reservedSessionId} AND tenant_id=${session!.tenantId} AND status='issued'`.catch(() => {});
     console.error("Voice AI session provisioning error", error);
     return jsonError("Could not create a Voice AI session. Apply migration 028 and check server configuration.", 500);
   }
