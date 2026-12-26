@@ -203,7 +203,7 @@ try {
   transferIds.push(rejectId);
   const rejected = await request("/api/trace360/transfers", managerCookie, "PATCH", { transferId: rejectId, decision: "rejected" });
   expect(rejected, 200, "Owner rejects transfer");
-  const finalSource = await waitForProductStock(ownerCookie, productId, initialSourceStock, "Source stock after rejected transfer");
+  const finalSource = await waitForProductStock(ownerCookie, productId, initialSourceStock - 1, "Source stock after rejected transfer");
   const finalDestination = await waitForProductStock(managerCookie, productId, 1, "Destination stock after rejected transfer");
   expect(finalSource, 200, "Source stock after rejection");
   expect(finalDestination, 200, "Destination stock after rejection");
