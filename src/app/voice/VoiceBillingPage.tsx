@@ -20,6 +20,7 @@ export default function VoiceBillingPage() {
   const [draft, setDraft] = useState<DraftLine[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [paymentStatus, setPaymentStatus] = useState("due");
+  const [discountAmount, setDiscountAmount] = useState("0");
   const [partialAmount, setPartialAmount] = useState("0");
   const [paymentMethod, setPaymentMethod] = useState("upi");
   const [cashAmount, setCashAmount] = useState("0");
@@ -98,6 +99,13 @@ export default function VoiceBillingPage() {
       updateDraft(next);
       return { success: true, product: product.name, quantity: nextQuantity, unit: product.unit, unit_price: Number(product.selling_price), tax_rate_percent: Number(product.tax_rate), line_total_including_tax: money(nextQuantity * Number(product.selling_price) * (1 + Number(product.tax_rate) / 100)), draft_item_count: next.length };
     }
+    if (name === "set_bill_discount") {
+      const amount = Number(args.amount);
+      const gross = money(draftRef.current.reduce((sum,line)=>sum+line.quantity*Number(line.product.selling_price)*(1+Number(line.product.tax_rate)/100),0));
+      if (!Number.isFinite(amount) || amount < 0 || amount > gross) return { success:false, message:"Discount amount must be between zero and the current bill total." };
+      setDiscountAmount(String(amount));
+      return { success:true, discount_amount:amount, revised_total:money(gross-amount), note:"The ERP server enforces the logged-in user's discount permission and policy when saving." };
+    }
     if (name === "set_payment_plan") {
       const method = String(args.payment_method || "");
       const amountPaid = Number(args.amount_paid);
@@ -106,7 +114,7 @@ export default function VoiceBillingPage() {
       if (method === "split" && (!breakdown.length || breakdown.some(x => !["cash","upi","card","bank","other"].includes(String(x.method)) || !Number.isFinite(Number(x.amount)) || Number(x.amount) <= 0))) return { success:false, message:"Split payment details are incomplete." };
       const received = money(breakdown.reduce((sum,x)=>sum+Number(x.amount),0));
       if (method === "split" && Math.abs(received-amountPaid)>0.009) return { success:false, message:"Split payment components must equal the received amount." };
-      const totalNow = money(draftRef.current.reduce((sum,line)=>sum+line.quantity*Number(line.product.selling_price)*(1+Number(line.product.tax_rate)/100),0));
+      const totalNow = money(Math.max(0,draftRef.current.reduce((sum,line)=>sum+line.quantity*Number(line.product.selling_price)*(1+Number(line.product.tax_rate)/100),0)-Number(discountAmount||0)));
       if (amountPaid > totalNow) return { success:false, message:"Received amount cannot exceed the current bill total." };
       setPaymentMethod(method); setPartialAmount(String(amountPaid));
       setCashAmount(String(breakdown.find(x=>x.method==="cash")?.amount || 0));
@@ -204,7 +212,8 @@ export default function VoiceBillingPage() {
     setMuted(next);
   };
 
-  const total = money(draft.reduce((sum, line) => sum + line.quantity * Number(line.product.selling_price) * (1 + Number(line.product.tax_rate) / 100), 0));
+  const grossTotal = money(draft.reduce((sum, line) => sum + line.quantity * Number(line.product.selling_price) * (1 + Number(line.product.tax_rate) / 100), 0));
+  const total = money(Math.max(0, grossTotal - Number(discountAmount || 0)));
 
   const saveBill = async (voiceConfirmed = false): Promise<{ success: boolean; invoice?: string; error?: string }> => {
     if (!draft.length || busy || finalizingRef.current) return { success: false, error: "There are no bill items to save or a save is already in progress." };
@@ -212,10 +221,10 @@ export default function VoiceBillingPage() {
     setBusy(true); setNotice(""); setSavedInvoice("");
     try {
       const effectiveMethod = paymentMethod;
-      const effectiveStatus = voiceConfirmed && paymentStatus === "due" ? "paid" : paymentStatus;
+      const effectiveStatus = paymentStatus;
       const paymentBreakdown = effectiveMethod === "split" ? [{ method: "cash", amount: Number(cashAmount) }, { method: "upi", amount: Number(upiAmount) }, { method: "card", amount: Number(cardAmount) }, { method: "bank", amount: Number(bankAmount) }].filter(x => x.amount > 0) : [];
       const amountPaid = effectiveStatus === "paid" ? total : effectiveStatus === "partial" ? effectiveMethod === "split" ? paymentBreakdown.reduce((sum, x) => sum + x.amount, 0) : Number(partialAmount) : 0;
-      const response = await fetch("/api/sales", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items: draft.map(line => ({ productId: line.product.id, quantity: line.quantity })), paymentStatus: effectiveStatus, paymentMethod: effectiveMethod, amountPaid, paymentBreakdown, idempotencyKey: draftIdempotencyKeyRef.current }) });
+      const response = await fetch("/api/sales", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items: draft.map(line => ({ productId: line.product.id, quantity: line.quantity })), paymentStatus: effectiveStatus, paymentMethod: effectiveMethod, amountPaid, paymentBreakdown, discount: Number(discountAmount || 0), idempotencyKey: draftIdempotencyKeyRef.current }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Bill could not be saved.");
       setSavedInvoice(String(result.sale?.invoice_no || result.invoiceNo || "Bill saved"));
@@ -230,7 +239,8 @@ export default function VoiceBillingPage() {
   };
   finalizeBillRef.current = async (confirmed: boolean) => {
     if (!confirmed) return { success:false, error:"Payment receipt was not confirmed." };
-    return saveBill(true);
+    if (paymentStatus === "due") return { success:false, error:"No received amount is recorded. Set the payment amount or payment method first." };
+    return saveBill(false);
   };
 
   return <main className={`voice-stage ${accessibilityMode === "voice-first" ? "voice-accessible" : "voice-visual"}`} aria-label="Siva Live Voice Billing">
@@ -251,12 +261,12 @@ export default function VoiceBillingPage() {
     <aside className="voice-bill">
       <div className="voice-bill-heading"><div><small>CURRENT DRAFT</small><h2>Bill Preview</h2></div><span>{draft.length} items</span></div>
       {draft.length === 0 ? <p className="muted">Voice ద్వారా items యాడ్ చేయండి.</p> : <div className="voice-lines">{draft.map(line => <div className="voice-line" key={line.product.id}><div><b>{line.product.name}</b><small>{line.quantity} {unitLabel(line.product.unit)} × ₹{money(Number(line.product.selling_price))}</small></div><strong>₹{money(line.quantity * Number(line.product.selling_price) * (1 + Number(line.product.tax_rate) / 100))}</strong></div>)}</div>}
-      <div className="voice-total" role="status" aria-live="polite"><span>Estimated Total (incl. tax)</span><strong>₹{total.toFixed(2)}</strong></div>
+      {Number(discountAmount)>0 && <div className="voice-total"><span>Discount</span><strong>−₹{Number(discountAmount).toFixed(2)}</strong></div>}<div className="voice-total" role="status" aria-live="polite"><span>Estimated Total (incl. tax)</span><strong>₹{total.toFixed(2)}</strong></div>
       <label>Payment Status<select value={paymentStatus} onChange={e => setPaymentStatus(e.target.value)}><option value="due">Due / Pay later</option><option value="paid">Fully paid</option><option value="partial">Partial payment</option></select></label>
       <label>Payment Method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}><option value="upi">UPI</option><option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank transfer</option><option value="other">Other</option><option value="split">Split payment</option></select></label>
       {paymentStatus === "partial" && paymentMethod !== "split" && <label>Amount received ₹<input type="number" min="0.01" max={total} step="0.01" value={partialAmount} onChange={e => setPartialAmount(e.target.value)} /></label>}
       {paymentMethod === "split" && <div className="voice-split"><label>Cash ₹<input type="number" min="0" step="0.01" value={cashAmount} onChange={e => setCashAmount(e.target.value)} /></label><label>UPI ₹<input type="number" min="0" step="0.01" value={upiAmount} onChange={e => setUpiAmount(e.target.value)} /></label><label>Card ₹<input type="number" min="0" step="0.01" value={cardAmount} onChange={e => setCardAmount(e.target.value)} /></label><label>Bank ₹<input type="number" min="0" step="0.01" value={bankAmount} onChange={e => setBankAmount(e.target.value)} /></label><small>Received: ₹{money(Number(cashAmount || 0) + Number(upiAmount || 0) + Number(cardAmount || 0) + Number(bankAmount || 0))}</small></div>}
-      <button className="voice-save" type="button" aria-label="Save bill using selected payment status" onClick={() => void saveBill()} disabled={!draft.length || busy}>{busy ? "Processing…" : "Confirm & Save Bill"}</button>
+      <button className="voice-save" type="button" aria-label="Save bill using selected payment status" onClick={() => void saveBill()} disabled={!draft.length || busy}>{busy ? "Processing…" : "Save Bill (manual fallback)"}</button>
       <p className="voice-footnote">AI changes only this temporary draft. ERP server verifies price, tax and stock again. Voice-First mode supports spoken cash-received finalization. UPI/card require verified payment integration.</p>
       <p className="voice-footnote">Products loaded: {products.length || "Not loaded yet"} · Voice requires internet.</p>
     </aside>
