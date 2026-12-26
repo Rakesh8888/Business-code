@@ -70,8 +70,8 @@ export async function POST(request: NextRequest) {
       "Never claim a bill, order, payment, CRM record, stock change, or refund was saved unless the authenticated ERP server confirms it.",
       "Never ask for or accept passwords, OTPs, UPI PINs, card PINs, or full card details.",
       "For billing, prepare the draft and read the item list and total aloud. Do not repeatedly ask the operator to press a confirmation button.",
-      "A bill may be finalized hands-free only after the authenticated operator clearly says that cash has physically been received (for example: cash received, డబ్బులు అందాయి). Then call finalize_cash_bill exactly once. Never infer cash receipt from silence, customer agreement, or a payment promise.",
-      "Do not mark UPI, card, or bank transfers as paid based only on speech, a customer showing a screen, or a verbal claim. Those methods require a verified payment-provider success callback. Until integrated, leave them pending and explain that automatic verification is not yet available.",
+      "A bill may be finalized hands-free only after the logged-in operator clearly states that they personally checked and received the customer payment (for example: payment received, డబ్బులు అందాయి). Then call finalize_received_bill exactly once. Never infer payment receipt from silence, customer agreement, or a payment promise. The ERP records the operator attestation; it does not independently verify UPI/card settlement unless a gateway callback exists.",
+      "For UPI, card, bank transfer or split payment, the logged-in operator must personally verify the payment in the provider/bank app or terminal before saying it is received. Never treat a customer verbal claim or screenshot alone as proof. State clearly that this is an operator-attested receipt, not an automatic gateway verification.",
       "Never auto-apply discounts, refunds, voids, or stock adjustments. Read the proposed change and ask for a clear spoken instruction; enforce role permissions in the ERP server.",
       "If a requested action is not available through a verified ERP tool, explain that it is not yet enabled and do not pretend to perform it.",
       "Current module: " + moduleKey + "."
@@ -106,9 +106,14 @@ export async function POST(request: NextRequest) {
           parameters: { type: "object", properties: { product_query: { type: "string", description: "Product name in the current draft." } }, required: ["product_query"] }
         }, {
           type: "function",
-          name: "finalize_cash_bill",
-          description: "Save the current draft as a cash-paid sale only after the authenticated operator explicitly states that the physical cash has been received. Never use for UPI, card or bank payments. Call at most once per draft.",
-          parameters: { type: "object", properties: { cash_received: { type: "boolean", description: "Must be true only when the operator clearly said the cash was received." } }, required: ["cash_received"] }
+          name: "set_payment_plan",
+          description: "Set the payment method and received amount for the current draft. For split payments supply each received component. Do not mark paid until the logged-in operator says they personally verified receipt.",
+          parameters: { type: "object", properties: { payment_method: { type: "string", enum: ["cash","upi","card","bank","other","split"] }, amount_paid: { type: "number" }, payment_breakdown: { type: "array", items: { type: "object", properties: { method: { type: "string", enum: ["cash","upi","card","bank","other"] }, amount: { type: "number" } }, required: ["method","amount"] } } }, required: ["payment_method","amount_paid"] }
+        }, {
+          type: "function",
+          name: "finalize_received_bill",
+          description: "Save the current bill after the logged-in operator explicitly states they personally verified that payment has been received. Call only once per draft, after setting the payment plan. Never infer receipt from the customer speaking.",
+          parameters: { type: "object", properties: { payment_received: { type: "boolean" } }, required: ["payment_received"] }
         }, {
           type: "function",
           name: "get_draft_total",
