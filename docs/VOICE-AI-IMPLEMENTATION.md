@@ -10,8 +10,16 @@ One shared Live Voice Engine serves Billing, Hotel/Restaurant, Retail, CRM and E
 - No production tenant receives Voice AI access by default. An Owner/Admin-controlled access grant is required. Only tenants explicitly listed in the isolated Test Worker's `TEST_AUTH_TENANT_IDS` receive a 10-session monthly demo cap with a 3-minute session limit and Billing-only access when no explicit grant exists.
 - The session route uses Gemini Live Interactions API v1beta and model `gemini-live-1`. This requires a supported paid-tier Gemini API key/model entitlement. API availability and pricing must be verified in the target Google project.
 
-## Important status
-This milestone is session provisioning only. It does not yet include the browser WebRTC client, real-time captions/audio playback, ERP function-call execution, bill draft state, confirmation workflow, voice usage-minute settlement, or the restaurant/CRM tools. Do not advertise voice billing as production-ready until those are implemented and tested.
+## Current build status (test branch)
+- Browser WebRTC Live Voice Billing UI with live captions, microphone controls, disconnect, Voice-First / Voice + Visual accessibility modes and Telugu prompt examples.
+- Tenant-scoped inventory search and draft item add/change/remove tools.
+- Spoken cash-received finalization is supported; it calls the existing authenticated sales API. Cash requires an open cashier shift. UPI/card/bank voice payment auto-verification is not integrated and must not be marked automatically paid from speech.
+- Owner/Admin Voice AI access settings support module allowlists, demo/paid mode and monthly session caps. Paid sessions require an active subscription with `voice_ai: true`; the Premium plan entitlement exposes this capability.
+- Sales idempotency key support is added in migration 029 to prevent duplicate invoices from retries.
+- Session completion and tenant usage summary endpoints record server elapsed time; audio is never stored.
+
+## Not production-ready yet
+Restaurant table/KOT workflows, Hotel check-in/checkout, Retail returns/barcode workflows, CRM customer/reminder tools, UPI/card gateway callbacks, payment split voice tool, offline sync, server-side draft persistence, and real-device cross-platform tests remain pending. The settings allowlist is not proof that a module business tools are implemented. Enable Billing only until each module passes its own E2E tests.
 
 ## Required next implementation phases
 1. **WebRTC live client:** microphone permission with echo cancellation/noise suppression, remote audio playback, transcript captions, mute/interrupt, disconnect, reconnect and accessible text fallback.
