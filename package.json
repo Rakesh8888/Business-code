@@ -11,6 +11,7 @@
     "check:security": "node scripts/check-security.mjs",
     "check:routes": "node scripts/check-route-access.mjs",
     "check:billing": "node scripts/check-billing-workflows.mjs",
+    "check:voice": "node scripts/check-voice-ai.mjs",
     "smoke:security": "node scripts/smoke-security.mjs",
     "smoke:health": "node scripts/smoke-health.mjs",
     "smoke:roles": "node scripts/smoke-role-access.mjs",
