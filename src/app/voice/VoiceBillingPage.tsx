@@ -5,7 +5,7 @@ import { GoogleGenAI, InteractionWebRTCTransport } from "@google/genai";
 
 type Product = { id: string; name: string; sku: string; category?: string | null; unit: string; selling_price: number | string; tax_rate: number | string; stock: number | string };
 type DraftLine = { product: Product; quantity: number };
-type VoicePayload = { sessionId: string; interactionId: string; authToken: string; maxSessionSeconds: number };
+type VoicePayload = { sessionId: string; businessName?: string; interactionId: string; authToken: string; maxSessionSeconds: number };
 
 const money = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -176,7 +176,10 @@ export default function VoiceBillingPage() {
       const transport = new InteractionWebRTCTransport({ mediaStream: media, audioElement: audioRef.current });
       const session = await ai.interactions.connect(payload.interactionId, { transport, api_version: "v1beta" }, { timeout_ms: 30000 });
       sessionRef.current = session;
-      setConnected(true); setPhase("Listening — మాట్లాడండి");
+      setConnected(true); setPhase("Greeting — స్వాగతం…");
+      // Start the first assistant turn immediately so the shop greeting is spoken before the operator speaks.
+      await session.send({ event_type: "text", text: `Greet the operator now. Say exactly: “Hello! Welcome to ${String(payload.businessName || "Siva ERP Billing").trim()}.” Then ask: “How can I help you today?” Do not mention setup or technical details.` });
+      setPhase("Listening — మాట్లాడండి");
       sessionTimeoutRef.current = setTimeout(() => { void disconnect(); setNotice("Voice demo session time limit reached. Start a new session to continue."); }, Math.max(30, Number(payload.maxSessionSeconds || 300)) * 1000);
       void (async () => {
         try {
