@@ -33,13 +33,13 @@ export async function POST(request: NextRequest) {
     const accessRows = await db()`SELECT enabled, access_mode, monthly_session_limit, max_session_seconds, allowed_modules, expires_at
       FROM tenant_voice_ai_access WHERE tenant_id=${session!.tenantId} LIMIT 1`;
     let access: any = accessRows[0];
-    // Isolated Test Worker tenants receive a tightly capped demo only when no explicit grant exists.
-    // This environment variable is not configured on production Workers.
-    if (!access) {
-      const testTenantIds = (getServerEnv("TEST_AUTH_TENANT_IDS") || "").split(",").map(value => value.trim()).filter(Boolean);
-      if (testTenantIds.includes(session!.tenantId)) {
-        access = { enabled: true, access_mode: "demo", monthly_session_limit: 10, max_session_seconds: 180, allowed_modules: ["billing"] };
-      }
+    // Test tenants may use a separate demo allowance. This override is activated only
+    // when the Worker explicitly lists the tenant in TEST_AUTH_TENANT_IDS; production
+    // Workers must not define that variable. It does not modify the shared database.
+    const testTenantIds = (getServerEnv("TEST_AUTH_TENANT_IDS") || "").split(",").map(value => value.trim()).filter(Boolean);
+    const isIsolatedTestTenant = testTenantIds.includes(session!.tenantId);
+    if (!access && isIsolatedTestTenant) {
+      access = { enabled: true, access_mode: "demo", monthly_session_limit: 100, max_session_seconds: 180, allowed_modules: ["billing"] };
     }
     if (!access || access.enabled !== true || !["demo", "paid"].includes(String(access.access_mode))) {
       return jsonError("Voice AI is not enabled for this business. Ask the Owner/Admin to enable a Demo or Paid plan.", 403);
@@ -62,7 +62,10 @@ export async function POST(request: NextRequest) {
     const apiKey = getServerEnv("GEMINI_API_KEY") || getServerEnv("GOOGLE_API_KEY");
     if (!apiKey) return jsonError("Live Voice AI is not configured on the server. Add GEMINI_API_KEY as a secret.", 503);
 
-    const limit = Number(access.monthly_session_limit || 0);
+    const configuredLimit = Number(access.monthly_session_limit || 0);
+    const testLimitValue = Number(getServerEnv("TEST_VOICE_AI_MONTHLY_SESSION_LIMIT") || 100);
+    const testLimit = Number.isFinite(testLimitValue) ? Math.max(1, Math.min(1000, Math.floor(testLimitValue))) : 100;
+    const limit = isIsolatedTestTenant && String(access.access_mode) === "demo" ? testLimit : configuredLimit;
     if (limit <= 0) return jsonError("This month's Voice AI session allowance has been used.", 429);
     // Reserve a session under a tenant-scoped transaction lock so concurrent starts
     // cannot exceed the monthly quota or create unmetered Gemini interactions.
