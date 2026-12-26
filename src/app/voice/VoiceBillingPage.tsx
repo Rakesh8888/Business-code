@@ -27,6 +27,7 @@ export default function VoiceBillingPage() {
   const [upiAmount, setUpiAmount] = useState("0");
   const [cardAmount, setCardAmount] = useState("0");
   const [bankAmount, setBankAmount] = useState("0");
+  const [otherAmount, setOtherAmount] = useState("0");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [savedInvoice, setSavedInvoice] = useState("");
@@ -44,7 +45,7 @@ export default function VoiceBillingPage() {
 
   const updateDraft = useCallback((next: DraftLine[]) => {
     draftRef.current = next;
-    if (next.length === 0) { draftIdempotencyKeyRef.current = crypto.randomUUID(); setDiscountAmount("0"); setPaymentStatus("due"); setPaymentMethod("upi"); setPartialAmount("0"); setCashAmount("0"); setUpiAmount("0"); setCardAmount("0"); setBankAmount("0"); }
+    if (next.length === 0) { draftIdempotencyKeyRef.current = crypto.randomUUID(); setDiscountAmount("0"); setPaymentStatus("due"); setPaymentMethod("upi"); setPartialAmount("0"); setCashAmount("0"); setUpiAmount("0"); setCardAmount("0"); setBankAmount("0"); setOtherAmount("0"); }
     setDraft(next);
   }, []);
 
@@ -121,6 +122,7 @@ export default function VoiceBillingPage() {
       setUpiAmount(String(breakdown.find(x=>x.method==="upi")?.amount || 0));
       setCardAmount(String(breakdown.find(x=>x.method==="card")?.amount || 0));
       setBankAmount(String(breakdown.find(x=>x.method==="bank")?.amount || 0));
+      setOtherAmount(String(breakdown.find(x=>x.method==="other")?.amount || 0));
       setPaymentStatus(amountPaid <= 0 ? "due" : amountPaid >= totalNow ? "paid" : "partial");
       return { success:true, payment_method:method, amount_received:amountPaid, balance_due:money(totalNow-amountPaid), payment_breakdown:breakdown };
     }
@@ -137,14 +139,14 @@ export default function VoiceBillingPage() {
       return { lines, discount: Number(discountAmount || 0), total: money(Math.max(0,gross-Number(discountAmount||0))), currency: "INR", note: "Preview only. ERP server recalculates authoritative prices and tax when saving." };
     }
     return { success: false, error: "Tool is not enabled." };
-  }, [loadProducts, matchProduct, updateDraft, discountAmount]);
+  }, [loadProducts, matchProduct, updateDraft, discountAmount, disconnect]);
 
-  const disconnect = useCallback(async () => {
+  const disconnect = useCallback(async (outcome: "completed" | "failed" = "completed") => {
     if (sessionTimeoutRef.current) { clearTimeout(sessionTimeoutRef.current); sessionTimeoutRef.current = null; }
     const active = sessionRef.current;
     const recordId = sessionRecordIdRef.current;
     sessionRecordIdRef.current = null;
-    if (recordId) void fetch(`/api/voice/session/${encodeURIComponent(recordId)}/complete`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
+    if (recordId) void fetch(`/api/voice/session/${encodeURIComponent(recordId)}/complete`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ outcome }) }).catch(() => {});
     sessionRef.current = null;
     try { active?.detach?.(); } catch {}
     try { await active?.complete?.(); } catch {}
@@ -166,6 +168,7 @@ export default function VoiceBillingPage() {
       const payload = await provision.json() as Partial<VoicePayload> & { error?: string };
       if (!provision.ok || !payload.authToken || !payload.interactionId) throw new Error(payload.error || "Could not start Voice AI.");
       setPhase("Requesting microphone…");
+      sessionRecordIdRef.current = payload.sessionId || null;
       const media = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
       streamRef.current = media;
       if (!audioRef.current) throw new Error("Audio output is unavailable.");
@@ -173,7 +176,6 @@ export default function VoiceBillingPage() {
       const transport = new InteractionWebRTCTransport({ mediaStream: media, audioElement: audioRef.current });
       const session = await ai.interactions.connect(payload.interactionId, { transport, api_version: "v1beta" }, { timeout_ms: 30000 });
       sessionRef.current = session;
-      sessionRecordIdRef.current = payload.sessionId || null;
       setConnected(true); setPhase("Listening — మాట్లాడండి");
       sessionTimeoutRef.current = setTimeout(() => { void disconnect(); setNotice("Voice demo session time limit reached. Start a new session to continue."); }, Math.max(30, Number(payload.maxSessionSeconds || 300)) * 1000);
       void (async () => {
@@ -195,14 +197,14 @@ export default function VoiceBillingPage() {
             }
             if (event.event_type === "interaction.requires_reconnection") setPhase("Connection needs refresh — please reconnect");
             if (event.event_type === "error") setNotice("Live AI returned an error. Please disconnect and try again.");
-            if (event.event_type === "interaction.completed" || event.event_type === "interaction.cancelled") { setConnected(false); setPhase("Session ended"); }
+            if (event.event_type === "interaction.completed" || event.event_type === "interaction.cancelled") { void disconnect("completed"); setPhase("Session ended"); }
           }
         } catch (error) {
-          if (aliveRef.current) { setNotice(error instanceof Error ? error.message : "Voice connection ended."); setConnected(false); setPhase("Disconnected"); }
+          if (aliveRef.current) { setNotice(error instanceof Error ? error.message : "Voice connection ended."); await disconnect("failed"); setPhase("Disconnected"); }
         }
       })();
     } catch (error) {
-      streamRef.current?.getTracks().forEach(track => track.stop()); streamRef.current = null;
+      await disconnect("failed");
       setPhase("Disconnected"); setNotice(error instanceof Error ? error.message : "Could not connect to Live Voice.");
     } finally { finalizingRef.current = false; setBusy(false); }
   };
@@ -223,7 +225,7 @@ export default function VoiceBillingPage() {
     try {
       const effectiveMethod = paymentMethod;
       const effectiveStatus = paymentStatus;
-      const paymentBreakdown = effectiveMethod === "split" ? [{ method: "cash", amount: Number(cashAmount) }, { method: "upi", amount: Number(upiAmount) }, { method: "card", amount: Number(cardAmount) }, { method: "bank", amount: Number(bankAmount) }].filter(x => x.amount > 0) : [];
+      const paymentBreakdown = effectiveMethod === "split" ? [{ method: "cash", amount: Number(cashAmount) }, { method: "upi", amount: Number(upiAmount) }, { method: "card", amount: Number(cardAmount) }, { method: "bank", amount: Number(bankAmount) }, { method: "other", amount: Number(otherAmount) }].filter(x => x.amount > 0) : [];
       const amountPaid = effectiveStatus === "paid" ? total : effectiveStatus === "partial" ? effectiveMethod === "split" ? paymentBreakdown.reduce((sum, x) => sum + x.amount, 0) : Number(partialAmount) : 0;
       const response = await fetch("/api/sales", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ items: draft.map(line => ({ productId: line.product.id, quantity: line.quantity })), paymentStatus: effectiveStatus, paymentMethod: effectiveMethod, amountPaid, paymentBreakdown, discount: Number(discountAmount || 0), idempotencyKey: draftIdempotencyKeyRef.current }) });
       const result = await response.json();
@@ -266,7 +268,7 @@ export default function VoiceBillingPage() {
       <label>Payment Status<select value={paymentStatus} onChange={e => setPaymentStatus(e.target.value)}><option value="due">Due / Pay later</option><option value="paid">Fully paid</option><option value="partial">Partial payment</option></select></label>
       <label>Payment Method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}><option value="upi">UPI</option><option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank transfer</option><option value="other">Other</option><option value="split">Split payment</option></select></label>
       {paymentStatus === "partial" && paymentMethod !== "split" && <label>Amount received ₹<input type="number" min="0.01" max={total} step="0.01" value={partialAmount} onChange={e => setPartialAmount(e.target.value)} /></label>}
-      {paymentMethod === "split" && <div className="voice-split"><label>Cash ₹<input type="number" min="0" step="0.01" value={cashAmount} onChange={e => setCashAmount(e.target.value)} /></label><label>UPI ₹<input type="number" min="0" step="0.01" value={upiAmount} onChange={e => setUpiAmount(e.target.value)} /></label><label>Card ₹<input type="number" min="0" step="0.01" value={cardAmount} onChange={e => setCardAmount(e.target.value)} /></label><label>Bank ₹<input type="number" min="0" step="0.01" value={bankAmount} onChange={e => setBankAmount(e.target.value)} /></label><small>Received: ₹{money(Number(cashAmount || 0) + Number(upiAmount || 0) + Number(cardAmount || 0) + Number(bankAmount || 0))}</small></div>}
+      {paymentMethod === "split" && <div className="voice-split"><label>Cash ₹<input type="number" min="0" step="0.01" value={cashAmount} onChange={e => setCashAmount(e.target.value)} /></label><label>UPI ₹<input type="number" min="0" step="0.01" value={upiAmount} onChange={e => setUpiAmount(e.target.value)} /></label><label>Card ₹<input type="number" min="0" step="0.01" value={cardAmount} onChange={e => setCardAmount(e.target.value)} /></label><label>Bank ₹<input type="number" min="0" step="0.01" value={bankAmount} onChange={e => setBankAmount(e.target.value)} /></label><label>Other ₹<input type="number" min="0" step="0.01" value={otherAmount} onChange={e => setOtherAmount(e.target.value)} /></label><small>Received: ₹{money(Number(cashAmount || 0) + Number(upiAmount || 0) + Number(cardAmount || 0) + Number(bankAmount || 0) + Number(otherAmount || 0))}</small></div>}
       <button className="voice-save" type="button" aria-label="Save bill using selected payment status" onClick={() => void saveBill()} disabled={!draft.length || busy}>{busy ? "Processing…" : "Save Bill (manual fallback)"}</button>
       <p className="voice-footnote">AI changes only this temporary draft. ERP server verifies price, tax and stock again. Voice-First mode supports spoken cash-received finalization. UPI/card require verified payment integration.</p>
       <p className="voice-footnote">Products loaded: {products.length || "Not loaded yet"} · Voice requires internet.</p>
