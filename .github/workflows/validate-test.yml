@@ -15,5 +15,6 @@ jobs:
       - run: npm run check:loyalty
       - run: npm run check:security
       - run: npm run check:routes
+      - run: npm run check:voice
       - run: npm run typecheck
       - run: npm run build
