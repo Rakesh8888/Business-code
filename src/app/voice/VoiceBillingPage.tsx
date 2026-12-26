@@ -178,7 +178,7 @@ export default function VoiceBillingPage() {
       sessionRef.current = session;
       setConnected(true); setPhase("Greeting — స్వాగతం…");
       // Start the first assistant turn immediately so the shop greeting is spoken before the operator speaks.
-      await session.send({ event_type: "text", text: `Greet the operator now. Say exactly: “Hello! Welcome to ${String(payload.businessName || "Siva ERP Billing").trim()}.” Then ask: “How can I help you today?” Do not mention setup or technical details.` });
+      await session.send({ event_type: "input", content: [{ type: "text", text: `Greet the operator now. Say exactly: “Hello! Welcome to ${String(payload.businessName || "Siva ERP Billing").trim()}.” Then ask: “How can I help you today?” Do not mention setup or technical details.` }] });
       setPhase("Listening — మాట్లాడండి");
       sessionTimeoutRef.current = setTimeout(() => { void disconnect(); setNotice("Voice demo session time limit reached. Start a new session to continue."); }, Math.max(30, Number(payload.maxSessionSeconds || 300)) * 1000);
       void (async () => {
