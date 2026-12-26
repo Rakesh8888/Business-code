@@ -44,7 +44,7 @@ export default function VoiceBillingPage() {
 
   const updateDraft = useCallback((next: DraftLine[]) => {
     draftRef.current = next;
-    if (next.length === 0) draftIdempotencyKeyRef.current = crypto.randomUUID();
+    if (next.length === 0) { draftIdempotencyKeyRef.current = crypto.randomUUID(); setDiscountAmount("0"); setPaymentStatus("due"); setPaymentMethod("upi"); setPartialAmount("0"); setCashAmount("0"); setUpiAmount("0"); setCardAmount("0"); setBankAmount("0"); }
     setDraft(next);
   }, []);
 
@@ -137,7 +137,7 @@ export default function VoiceBillingPage() {
       return { lines, discount: Number(discountAmount || 0), total: money(Math.max(0,gross-Number(discountAmount||0))), currency: "INR", note: "Preview only. ERP server recalculates authoritative prices and tax when saving." };
     }
     return { success: false, error: "Tool is not enabled." };
-  }, [loadProducts, matchProduct, updateDraft]);
+  }, [loadProducts, matchProduct, updateDraft, discountAmount]);
 
   const disconnect = useCallback(async () => {
     if (sessionTimeoutRef.current) { clearTimeout(sessionTimeoutRef.current); sessionTimeoutRef.current = null; }
