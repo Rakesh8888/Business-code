@@ -112,8 +112,9 @@ export async function POST(request: NextRequest) {
     }
     const interaction = await interactionResponse.json() as { id?: string };
     if (!interaction.id) return jsonError("Gemini Live did not return a session ID.", 502);
+    const interactionId = String(interaction.id);
 
-    const tokenResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/interactions/${encodeURIComponent(interaction.id)}/auth_tokens`, {
+    const tokenResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/interactions/${encodeURIComponent(interactionId)}/auth_tokens`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({}),
@@ -130,7 +131,7 @@ export async function POST(request: NextRequest) {
     const inserted = await db().begin(async tx => {
       const rows = await tx`INSERT INTO voice_ai_sessions
         (tenant_id, user_id, provider_interaction_id, access_mode, module_key, status)
-        VALUES (${session!.tenantId}, ${session!.userId}, ${interaction.id}, ${String(access.access_mode)}, ${moduleKey}, 'issued')
+        VALUES (${session!.tenantId}, ${session!.userId}, ${interactionId}, ${String(access.access_mode)}, ${moduleKey}, 'issued')
         RETURNING id`;
       await writeAudit(tx, {
         tenantId: session!.tenantId, actorUserId: session!.userId, actorRole: session!.role,
@@ -143,7 +144,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       sessionId: String(inserted.id),
-      interactionId: interaction.id,
+      interactionId,
       authToken: token.auth_token,
       expiresAt: token.expires_at || null,
       model: "gemini-live-1",
