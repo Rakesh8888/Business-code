@@ -37,6 +37,7 @@ export default function VoiceBillingPage() {
   const streamRef = useRef<MediaStream | null>(null);
   const draftRef = useRef<DraftLine[]>([]);
   const pendingDuplicateRef = useRef<PendingDuplicate | null>(null);
+  const transcriptPartsRef = useRef<Map<string, { source: string; text: string }>>(new Map());
   const productsRef = useRef<Product[]>([]);
   const aliveRef = useRef(true);
   const sessionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -168,8 +169,9 @@ export default function VoiceBillingPage() {
     sessionRecordIdRef.current = null;
     if (recordId) void fetch(`/api/voice/session/${encodeURIComponent(recordId)}/complete`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ outcome }) }).catch(() => {});
     sessionRef.current = null;
-    try { active?.detach?.(); } catch {}
+    // Complete the provider interaction before closing the local transport.
     try { await active?.complete?.(); } catch {}
+    try { active?.detach?.(); } catch {}
     streamRef.current?.getTracks().forEach(track => track.stop());
     streamRef.current = null;
     if (aliveRef.current) { setConnected(false); setMuted(false); setPhase("Disconnected"); }
@@ -184,19 +186,34 @@ export default function VoiceBillingPage() {
     if (connected || busy) return;
     setBusy(true); setNotice(""); setPhase("Checking access…"); setCaptions([]);
     try {
+      // Ask for microphone permission first. A denied permission must not consume a Gemini session allowance.
+      setPhase("Requesting microphone…");
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("ఈ browserలో microphone access అందుబాటులో లేదు. Chrome/Edgeలో HTTPS ద్వారా మళ్లీ ప్రయత్నించండి.");
+      let media: MediaStream;
+      try {
+        media = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+      } catch (micError) {
+        const name = micError instanceof DOMException ? micError.name : "";
+        if (name === "NotAllowedError" || name === "PermissionDeniedError") throw new Error("Microphone permission ఇవ్వలేదు. Android Settings → Apps → Browser → Permissions → Microphone → Allow చేసి మళ్లీ ప్రయత్నించండి.");
+        if (name === "NotFoundError" || name === "DevicesNotFoundError") throw new Error("Microphone కనబడలేదు. Headset తీసి లేదా మరో microphone ఎంచుకుని ప్రయత్నించండి.");
+        if (name === "NotReadableError" || name === "TrackStartError") throw new Error("Microphone మరొక appలో ఉపయోగంలో ఉంది. ఆ app మూసి మళ్లీ ప్రయత్నించండి.");
+        throw new Error("Microphone ప్రారంభం కాలేదు. Browser permission మరియు device settings చెక్ చేయండి.");
+      }
+      streamRef.current = media;
       const provision = await fetch("/api/voice/session", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ module: "billing", language: "te-IN" }) });
       const payload = await provision.json() as Partial<VoicePayload> & { error?: string };
       if (!provision.ok || !payload.authToken || !payload.interactionId) throw new Error(payload.error || "Could not start Voice AI.");
-      setPhase("Requesting microphone…");
       sessionRecordIdRef.current = payload.sessionId || null;
-      const media = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
-      streamRef.current = media;
       if (!audioRef.current) throw new Error("Audio output is unavailable.");
       const ai = new GoogleGenAI({ apiKey: payload.authToken, apiVersion: "v1beta" });
       const transport = new InteractionWebRTCTransport({ mediaStream: media, audioElement: audioRef.current });
       const session = await ai.interactions.connect(payload.interactionId, { transport, api_version: "v1beta" }, { timeout_ms: 30000 });
       sessionRef.current = session;
       setConnected(true); setPhase("Greeting — స్వాగతం…");
+      // Mobile Safari/Android browsers may require an explicit play() after a user gesture.
+      void audioRef.current.play().catch(() => {
+        if (aliveRef.current) setNotice("Audio playback block అయింది. ఈ పేజీపై ఒకసారి tap చేసి మళ్లీ Connect చేయండి.");
+      });
       // Start the first assistant turn immediately so the shop greeting is spoken before the operator speaks.
       await session.send({ event_type: "input", content: [{ type: "text", text: `Greet the operator now. Say exactly: “Hello! Welcome to ${String(payload.businessName || "Siva ERP Billing").trim()}.” Then ask: “How can I help you today?” Do not mention setup or technical details.` }] });
       setPhase("Listening — మాట్లాడండి");
@@ -206,8 +223,28 @@ export default function VoiceBillingPage() {
           for await (const raw of session.receive()) {
             if (!aliveRef.current || sessionRef.current !== session) break;
             const event = raw as any;
-            if (event.event_type === "output.transcript.delta" && typeof event.delta === "string") setCaptions(old => [...old.slice(-5), "AI: " + event.delta]);
-            if (event.event_type === "input.transcription" && typeof event.text === "string") setCaptions(old => [...old.slice(-5), "మీరు: " + event.text]);
+            // Live Interactions uses transcript.start/delta/stop; keep legacy event support as a fallback.
+            if (event.event_type === "output.transcript.start") {
+              transcriptPartsRef.current.set(String(event.transcript_id || crypto.randomUUID()), {
+                source: String(event.source || "model"),
+                text: ""
+              });
+            }
+            if (event.event_type === "output.transcript.delta" && typeof event.text === "string") {
+              const transcriptId = String(event.transcript_id || "");
+              const entry = transcriptPartsRef.current.get(transcriptId);
+              if (entry) entry.text += event.text;
+            }
+            if (event.event_type === "output.transcript.stop") {
+              const transcriptId = String(event.transcript_id || "");
+              const entry = transcriptPartsRef.current.get(transcriptId);
+              if (entry?.text) {
+                setCaptions(old => [...old.slice(-7), (entry.source === "user" ? "మీరు: " : "AI: ") + entry.text]);
+              }
+              transcriptPartsRef.current.delete(transcriptId);
+            }
+            if (event.event_type === "output.transcript.delta" && typeof event.delta === "string") setCaptions(old => [...old.slice(-7), "AI: " + event.delta]);
+            if (event.event_type === "input.transcription" && typeof event.text === "string") setCaptions(old => [...old.slice(-7), "మీరు: " + event.text]);
             if (event.event_type === "function_call") {
               const callId = String(event.call_id || "");
               const name = String(event.name || "");
