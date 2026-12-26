@@ -13,7 +13,7 @@ const data = await billing.json().catch(() => ({}));
 if (billing.status === 503 && String(data.error || "").includes("GEMINI_API_KEY")) {
  console.error("BLOCKED: authenticated Billing Voice session cannot be provisioned because the Test Worker has no Gemini API secret.");
  if (process.env.GITHUB_STEP_SUMMARY) { const {appendFileSync}=await import("node:fs"); appendFileSync(process.env.GITHUB_STEP_SUMMARY,"\n### Live Voice E2E: BLOCKED\n- Server-side module allowlist: PASS\n- Gemini session provisioning: BLOCKED — configure GEMINI_API_KEY as a secret on the dedicated Test Worker, then rerun this workflow.\n- WebRTC microphone/audio and spoken billing actions were not tested.\n"); }
- process.exit(0);
+ process.exit(1);
 }
 if (billing.status !== 200 || !data.sessionId || !data.interactionId || !data.authToken || data.model !== "gemini-live-1") throw new Error("Gemini Billing session provisioning failed with HTTP " + billing.status + ": " + String(data.error || "invalid session payload").slice(0,300));
 if (data.authToken.length < 20) throw new Error("Gemini ephemeral auth token appears invalid.");
