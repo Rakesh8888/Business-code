@@ -220,9 +220,13 @@ export default function VoiceBillingPage() {
       sessionTimeoutRef.current = setTimeout(() => { void disconnect(); setNotice("Voice demo session time limit reached. Start a new session to continue."); }, Math.max(30, Number(payload.maxSessionSeconds || 300)) * 1000);
       void (async () => {
         try {
-          for await (const raw of session.receive()) {
-            if (!aliveRef.current || sessionRef.current !== session) break;
-            const event = raw as any;
+          let activeSession: any = session;
+          let reconnectAttempts = 0;
+          while (aliveRef.current && sessionRef.current === activeSession) {
+            let reconnectRequested = false;
+            for await (const raw of activeSession.receive()) {
+              if (!aliveRef.current || sessionRef.current !== activeSession) break;
+              const event = raw as any;
             // Live Interactions uses transcript.start/delta/stop; keep legacy event support as a fallback.
             if (event.event_type === "output.transcript.start") {
               transcriptPartsRef.current.set(String(event.transcript_id || crypto.randomUUID()), {
@@ -250,15 +254,39 @@ export default function VoiceBillingPage() {
               const name = String(event.name || "");
               try {
                 const result = await executeTool(name, (event.arguments || event.args || {}) as Record<string, unknown>);
-                await session.send({ event_type: "function_result", call_id: callId, name, is_error: false, result });
+                await activeSession.send({ event_type: "function_result", call_id: callId, name, is_error: false, result });
               } catch (error) {
-                await session.send({ event_type: "function_result", call_id: callId, name, is_error: true, result: { error: error instanceof Error ? error.message : "Tool failed." } });
+                await activeSession.send({ event_type: "function_result", call_id: callId, name, is_error: true, result: { error: error instanceof Error ? error.message : "Tool failed." } });
               }
             }
-            if (event.event_type === "interaction.requires_reconnection") setPhase("Connection needs refresh — please reconnect");
-            if (event.event_type === "error") setNotice("Live AI returned an error. Please disconnect and try again.");
-            if (event.event_type === "interaction.completed" || event.event_type === "interaction.cancelled") { void disconnect("completed"); setPhase("Session ended"); }
+            if (event.event_type === "interaction.requires_reconnection") {
+              setPhase("Reconnecting — కనెక్షన్ మళ్లీ కలుపుతున్నాం…");
+              reconnectRequested = true;
+              break;
+            }
+            if (event.event_type === "error") {
+              const detail = String(event.error?.message || event.error?.code || "Live AI returned an error.");
+              setNotice(detail);
+              void disconnect("failed");
+              break;
+            }
+            if (event.event_type === "interaction.completed" || event.event_type === "interaction.cancelled") {
+              void disconnect("completed");
+              setPhase("Session ended");
+              break;
+            }
           }
+          if (!reconnectRequested || !aliveRef.current) break;
+          if (++reconnectAttempts > 2) throw new Error("Live Voice connection repeatedly disconnected. Please start a new session.");
+          // Google periodically drains WebRTC legs; reuse the same live interaction and microphone stream.
+          try { await activeSession.detach?.(); } catch {}
+          const reconnectAudio = audioRef.current;
+          if (!reconnectAudio || !streamRef.current) throw new Error("Microphone or audio output is no longer available.");
+          const reconnectTransport = new InteractionWebRTCTransport({ mediaStream: streamRef.current, audioElement: reconnectAudio });
+          activeSession = await ai.interactions.connect(payload.interactionId!, { transport: reconnectTransport, api_version: "v1beta" }, { timeout_ms: 30000 });
+          sessionRef.current = activeSession;
+          setPhase("Listening — మళ్లీ కనెక్ట్ అయ్యింది");
+        }
         } catch (error) {
           if (aliveRef.current) { setNotice(error instanceof Error ? error.message : "Voice connection ended."); await disconnect("failed"); setPhase("Disconnected"); }
         }
