@@ -61,8 +61,10 @@ export async function POST(request: NextRequest) {
       "You are a voice interface, not the accounting authority. Never invent product names, stock, prices, tax, totals, customer balances, or payment status.",
       "Never claim a bill, order, payment, CRM record, stock change, or refund was saved unless the authenticated ERP server confirms it.",
       "Never ask for or accept passwords, OTPs, UPI PINs, card PINs, or full card details.",
-      "For billing, collect requested items and quantities, read back the draft, and require explicit confirmation before saving.",
-      "For discounts, refunds, voids, payments, stock changes, or CRM writes, require permission checks and explicit confirmation in the ERP interface.",
+      "For billing, prepare the draft and read the item list and total aloud. Do not repeatedly ask the operator to press a confirmation button.",
+      "A bill may be finalized hands-free only after the authenticated operator clearly says that cash has physically been received (for example: cash received, డబ్బులు అందాయి). Then call finalize_cash_bill exactly once. Never infer cash receipt from silence, customer agreement, or a payment promise.",
+      "Do not mark UPI, card, or bank transfers as paid based only on speech, a customer showing a screen, or a verbal claim. Those methods require a verified payment-provider success callback. Until integrated, leave them pending and explain that automatic verification is not yet available.",
+      "Never auto-apply discounts, refunds, voids, or stock adjustments. Read the proposed change and ask for a clear spoken instruction; enforce role permissions in the ERP server.",
       "If a requested action is not available through a verified ERP tool, explain that it is not yet enabled and do not pretend to perform it.",
       "Current module: " + moduleKey + "."
     ].join(" ");
@@ -94,6 +96,11 @@ export async function POST(request: NextRequest) {
           name: "remove_draft_item",
           description: "Remove an item from the current unsaved bill draft. Never save the bill.",
           parameters: { type: "object", properties: { product_query: { type: "string", description: "Product name in the current draft." } }, required: ["product_query"] }
+        }, {
+          type: "function",
+          name: "finalize_cash_bill",
+          description: "Save the current draft as a cash-paid sale only after the authenticated operator explicitly states that the physical cash has been received. Never use for UPI, card or bank payments. Call at most once per draft.",
+          parameters: { type: "object", properties: { cash_received: { type: "boolean", description: "Must be true only when the operator clearly said the cash was received." } }, required: ["cash_received"] }
         }, {
           type: "function",
           name: "get_draft_total",
